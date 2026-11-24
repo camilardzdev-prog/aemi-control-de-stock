@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Iniciar sesión · AEMICODE Stock{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('css/login.css') }}">{% endblock %}
 {% block body_class %}pagina-login{% endblock %}
 {% block body %}
 <main class="login">
@@ -41,4 +41,4 @@
   <p class="login-pie">Sistema privado · acceso solo para personal autorizado</p>
 </main>
 {% endblock %}
-{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/pages/login.js') }}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{{ estatico('js/pages/login.js') }}"></script>{% endblock %}

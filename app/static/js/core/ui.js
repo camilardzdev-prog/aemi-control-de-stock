@@ -1,4 +1,4 @@
-// Utilidades de interfaz: avisos (toasts), errores por campo y estado de botones.
+// Utilidades de interfaz: avisos (toasts), errores por campo, estado de botones y espera al tipear.
 
 export function aviso(mensaje, tipo = "exito", duracionMs = 4000) {
   const contenedor = document.getElementById("toasts");
@@ -32,4 +32,22 @@ export function ocupado(boton, estado, texto = "Procesando…") {
   }
   boton.disabled = estado;
   boton.setAttribute("aria-busy", String(estado));
+}
+
+/**
+ * Espera a que el usuario deje de tipear: ejecuta fn una sola vez, `ms` después del último
+ * llamado. `.ahora()` la ejecuta ya (Enter) y `.cancelar()` la descarta.
+ */
+export function esperar(fn, ms = 300) {
+  let temporizador;
+  const envuelta = (...args) => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => fn(...args), ms);
+  };
+  envuelta.ahora = (...args) => {
+    clearTimeout(temporizador);
+    return fn(...args);
+  };
+  envuelta.cancelar = () => clearTimeout(temporizador);
+  return envuelta;
 }

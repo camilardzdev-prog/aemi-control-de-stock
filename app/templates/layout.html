@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_iconos.html" import icono %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('css/app.css') }}">{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <div class="panel" id="panel" data-moneda="{{ moneda }}" data-permisos="{{ permisos_usuario|join(' ') }}">
@@ -34,6 +34,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script type="module" src="{{ url_for('static', filename='js/core/panel.js') }}"></script>
+<script type="module" src="{{ estatico('js/core/panel.js') }}"></script>
 {% block scripts_pagina %}{% endblock %}
 {% endblock %}

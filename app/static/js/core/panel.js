@@ -1,5 +1,6 @@
 // Comportamiento común del panel: menú en celular (con teclado y Escape) y cierre de sesión.
 import { api } from "./api.js";
+import { olvidarCache } from "./cache.js";
 import { aviso } from "./ui.js";
 
 const panel = document.getElementById("panel");
@@ -30,5 +31,6 @@ document.getElementById("boton-salir")?.addEventListener("click", async () => {
       return;
     }
   }
+  olvidarCache();
   location.assign("/login");
 });

@@ -1,6 +1,6 @@
 import { api } from "../core/api.js";
 import { atributosTexto, dinero, fechaHora, h, insignia, numero, tabla } from "../core/formato.js";
-import { aviso } from "../core/ui.js";
+import { cargador } from "../core/carga.js";
 
 function kpi(valor, etiqueta, extra) {
   return h("div", { class: "tarjeta kpi" },
@@ -54,22 +54,26 @@ function grafico(serie) {
   return svg;
 }
 
-async function cargar() {
-  try {
-    const { data: d } = await api("GET", "/api/v1/dashboard");
-    const kpis = document.getElementById("kpis");
-    kpis.append(
+// Un solo pedido arma todo el tablero. Los indicadores muestran "Cargando…" y, si falla,
+// el error con "Reintentar"; el resto de los bloques se completa cuando llegan los datos.
+const cargarTablero = cargador(document.getElementById("kpis"));
+const zona = (id) => document.getElementById(id);
+
+function cargar() {
+  return cargarTablero(async (signal) => {
+    const { data: d } = await api("GET", "/api/v1/dashboard", { signal });
+    const kpis = [
       kpi(numero(d.stock.productos_activos), "Productos activos"),
       kpi(numero(d.stock.unidades_disponibles), "Unidades disponibles"),
       kpi(numero(d.stock.variantes_stock_bajo), "Con stock bajo"),
       kpi(numero(d.stock.variantes_agotadas), "Agotados"),
-    );
-    if (d.stock.valor_inventario_costo !== undefined) kpis.append(kpi(dinero(d.stock.valor_inventario_costo), "Valor del inventario (costo)"));
+    ];
+    if (d.stock.valor_inventario_costo !== undefined) kpis.push(kpi(dinero(d.stock.valor_inventario_costo), "Valor del inventario (costo)"));
     if (d.ventas) {
-      kpis.append(kpi(dinero(d.ventas.importe_total), `Ventas (${d.ventas.cantidad_ventas})`, variacion(d.ventas.variacion_importe_pct)));
-      document.getElementById("ventas-total").textContent = `Ticket promedio ${dinero(d.ventas.ticket_promedio)}`;
-      document.getElementById("grafico").append(grafico(d.ventas.serie));
-      document.getElementById("vendidos").append(tabla(
+      kpis.push(kpi(dinero(d.ventas.importe_total), `Ventas (${d.ventas.cantidad_ventas})`, variacion(d.ventas.variacion_importe_pct)));
+      zona("ventas-total").textContent = `Ticket promedio ${dinero(d.ventas.ticket_promedio)}`;
+      zona("grafico").replaceChildren(grafico(d.ventas.serie));
+      zona("vendidos").replaceChildren(tabla(
         [
           { titulo: "Producto", celda: (p) => p.producto },
           { titulo: "Unidades", celda: (p) => numero(p.unidades), numero: true },
@@ -80,14 +84,14 @@ async function cargar() {
       ));
     }
     const alertas = d.alertas.primeras;
-    document.getElementById("alertas").append(alertas.length
+    zona("alertas").replaceChildren(alertas.length
       ? h("ul", { class: "lista" }, alertas.map((a) => h("li", {},
           h("div", {}, h("div", { text: a.producto }), h("div", { class: "ayuda", text: [a.sku, atributosTexto(a.atributos)].filter(Boolean).join(" · ") })),
           h("div", { class: "acciones" }, h("span", { class: "ayuda", text: `${a.stock_actual} u.` }), insignia(a.estado)))))
       : h("p", { class: "vacio", text: "No hay productos agotados ni con stock bajo." }));
     if (d.ultimos_movimientos) {
-      document.getElementById("bloque-movimientos").hidden = false;
-      document.getElementById("movimientos").append(tabla(
+      zona("bloque-movimientos").hidden = false;
+      zona("movimientos").replaceChildren(tabla(
         [
           { titulo: "Fecha", celda: (m) => fechaHora(m.fecha) },
           { titulo: "Tipo", celda: (m) => m.tipo_etiqueta },
@@ -98,11 +102,8 @@ async function cargar() {
         { vacio: "Todavía no hay movimientos." },
       ));
     }
-  } catch (error) {
-    aviso(error.message, "error");
-  } finally {
-    document.getElementById("kpis").setAttribute("aria-busy", "false");
-  }
+    return kpis;
+  });
 }
 
 cargar();

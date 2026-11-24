@@ -34,11 +34,13 @@ export function nuevaClave() {
 /**
  * @param {string} metodo  GET | POST | PATCH | DELETE
  * @param {string} ruta    p. ej. "/api/v1/usuarios"
- * @param {{cuerpo?: object, clave?: string, redirigirSiNoAutenticado?: boolean}} opciones
+ * @param {{cuerpo?: object, clave?: string, redirigirSiNoAutenticado?: boolean, signal?: AbortSignal}} opciones
  *   clave: Idempotency-Key. Generala UNA vez por intención (al abrir el formulario) y
  *   reutilizala en los reintentos.
+ *   signal: permite cancelar una consulta que quedó vieja (ver core/carga.js); la
+ *   cancelación se informa como ErrorApi con code "cancelado".
  */
-export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticado = true } = {}) {
+export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticado = true, signal } = {}) {
   const headers = { Accept: "application/json" };
   if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
   if (metodo !== "GET") headers["X-CSRFToken"] = metaCsrf()?.content || "";
@@ -51,15 +53,18 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
       headers,
       body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
       credentials: "same-origin",
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === "AbortError") throw new ErrorApi(0, { code: "cancelado", message: "Consulta cancelada." });
     throw new ErrorApi(0, { code: "sin_conexion", message: "No hay conexión con el servidor." });
   }
 
   let datos = null;
   try {
     datos = await respuesta.json();
-  } catch {
+  } catch (error) {
+    if (error?.name === "AbortError") throw new ErrorApi(0, { code: "cancelado", message: "Consulta cancelada." });
     datos = null;
   }
 
@@ -71,3 +76,6 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
   if (datos?.csrf_token) actualizarCsrf(datos.csrf_token);
   return datos;
 }
+
+/** true si el error es solo la cancelación de una consulta reemplazada por otra más nueva. */
+export const esCancelado = (error) => error instanceof ErrorApi && error.code === "cancelado";

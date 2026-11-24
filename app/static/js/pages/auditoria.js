@@ -1,5 +1,7 @@
 import { api } from "../core/api.js";
-import { consulta, fechaHora, h, paginacion, tabla } from "../core/formato.js";
+import { cargador } from "../core/carga.js";
+import { consulta, fechaHora, paginacion, tabla } from "../core/formato.js";
+import { esperar } from "../core/ui.js";
 
 const filtros = document.getElementById("filtros");
 let pagina = 1;
@@ -14,11 +16,12 @@ function resumen(datos) {
   return texto || "—";
 }
 
-async function cargar() {
-  const lista = document.getElementById("lista");
-  try {
-    const r = await api("GET", `/api/v1/auditoria?${consulta({ ...Object.fromEntries(new FormData(filtros)), pagina, por_pagina: 25 })}`);
-    lista.replaceChildren(tabla(
+const cargarLista = cargador(document.getElementById("lista"));
+function cargar() {
+  const parametros = consulta({ ...Object.fromEntries(new FormData(filtros)), pagina, por_pagina: 25 });
+  return cargarLista(async (signal) => {
+    const r = await api("GET", `/api/v1/auditoria?${parametros}`, { signal });
+    return [tabla(
       [
         { titulo: "Fecha", celda: (a) => fechaHora(a.fecha) },
         { titulo: "Usuario", celda: (a) => a.usuario?.nombre || "Sistema" },
@@ -27,11 +30,11 @@ async function cargar() {
       ],
       r.data,
       { vacio: "Sin registros en ese período." },
-    ), paginacion(r.meta, (n) => { pagina = n; cargar(); }));
-  } catch (error) {
-    lista.replaceChildren(h("p", { class: "campo-error", text: error.message }));
-  }
+    ), paginacion(r.meta, (n) => { pagina = n; cargar(); })];
+  });
 }
 
-filtros.addEventListener("change", () => { pagina = 1; cargar(); });
+const filtrar = esperar(() => { pagina = 1; cargar(); }, 300);
+filtros.addEventListener("input", filtrar);
+filtros.addEventListener("submit", (e) => { e.preventDefault(); filtrar.ahora(); });
 cargar();

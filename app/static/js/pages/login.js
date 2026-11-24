@@ -1,4 +1,5 @@
 import { api, ErrorApi } from "../core/api.js";
+import { olvidarCache } from "../core/cache.js";
 import { mostrarErrorCampo, ocupado } from "../core/ui.js";
 
 const form = document.getElementById("form-login");
@@ -54,6 +55,7 @@ form.addEventListener("submit", async (evento) => {
       "/api/v1/auth/login",
       { cuerpo: { email: email.value.trim(), password: password.value }, redirigirSiNoAutenticado: false },
     );
+    olvidarCache(); // nada de la sesión anterior en esta pestaña
     location.assign(destinoSeguro(form.dataset.siguiente));
   } catch (error) {
     password.value = "";

@@ -59,3 +59,23 @@ Las excepciones no controladas devuelven `error_interno` sin detalles; el detall
 CSP sin scripts/estilos inline ni terceros, `X-Frame-Options: DENY`, `nosniff`,
 `Referrer-Policy: same-origin`, `X-Robots-Tag: noindex`, `Cache-Control: no-store` en API y
 páginas, y HSTS en producción bajo HTTPS.
+
+## Interfaz y archivos estáticos
+
+- **Estáticos versionados** (`app/estaticos.py`): las plantillas usan `estatico('js/...')`,
+  que genera `/static/v/<version>/...`. La versión es un resumen del contenido de toda la
+  carpeta `static`, así que cambia sola con cada actualización. Esas URL se guardan un año
+  en el navegador (`Cache-Control: public, max-age=31536000, immutable`); los módulos JS
+  se importan con rutas relativas y heredan la versión. Una versión que no es la actual se
+  sirve sin caché larga. En desarrollo (`APP_ENV=development`) la versión se recalcula en
+  cada página. Si delante hay un servidor web (proxy) que sirve `/static/` por su cuenta,
+  debe reenviar `/static/v/` a la aplicación o quitar ese prefijo y la versión.
+- **Carga de datos** (`static/js/core/carga.js`): cada zona que se llena con la API cancela
+  la consulta anterior (AbortController), conserva el contenido previo atenuado mientras
+  espera y muestra estados uniformes de "Cargando…", vacío y error con "Reintentar".
+- **Actualizaciones parciales**: el carrito de ventas y los ítems de un movimiento cambian
+  de a una fila (`tablaViva`); una venta anulada se reemplaza en su fila sin recargar.
+- **Espera al tipear** (`esperar` en `core/ui.js`): los filtros de texto consultan 300 ms
+  después de la última tecla; Enter consulta en el momento.
+- **Caché de categorías** (`core/cache.js`): en `sessionStorage` por 5 minutos, se borra al
+  iniciar o cerrar sesión. Solo guarda id y nombre.

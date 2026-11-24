@@ -21,7 +21,7 @@ from app.extensions import db, login_manager
 
 # Endpoints accesibles sin sesión.
 API_PUBLICOS = frozenset({"api_v1.health", "api_v1.auth_login"})
-PAGINAS_PUBLICAS = frozenset({"pages.login", "pages.robots", "static"})
+PAGINAS_PUBLICAS = frozenset({"pages.login", "pages.robots", "static", "estatico_versionado"})
 
 
 def _es_api() -> bool:

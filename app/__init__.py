@@ -69,6 +69,10 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(api_v1)
     app.register_blueprint(pages)
 
+    from app import estaticos
+
+    estaticos.registrar(app)
+
     from app.cli import register_cli
 
     register_cli(app)

@@ -44,23 +44,73 @@ export function atributosTexto(atributos) {
   return Object.entries(atributos || {}).map(([k, v]) => `${k}: ${v}`).join(" · ");
 }
 
-/** Tabla accesible. columnas: [{titulo, celda: (fila) => texto|Node, numero?: bool}] */
-export function tabla(columnas, filas, { vacio = "Sin resultados." } = {}) {
-  if (!filas.length) return h("p", { class: "vacio", text: vacio });
-  return h(
-    "div",
-    { class: "tabla-contenedor" },
-    h(
-      "table",
-      { class: "tabla" },
+/** Fila de tabla. Con `clave` queda marcada (data-clave) para reemplazarla sola después. */
+export function filaTabla(columnas, fila, clave) {
+  return h("tr", { "data-clave": clave ? clave(fila) : null },
+    columnas.map((c) => h("td", { class: c.numero ? "numero" : null }, c.celda(fila))));
+}
+
+function armazonTabla(columnas, cuerpo) {
+  return h("div", { class: "tabla-contenedor" },
+    h("table", { class: "tabla" },
       h("thead", {}, h("tr", {}, columnas.map((c) => h("th", { scope: "col", class: c.numero ? "numero" : null, text: c.titulo })))),
-      h(
-        "tbody",
-        {},
-        filas.map((f) => h("tr", {}, columnas.map((c) => h("td", { class: c.numero ? "numero" : null }, c.celda(f))))),
-      ),
-    ),
-  );
+      cuerpo));
+}
+
+/**
+ * Tabla accesible. columnas: [{titulo, celda: (fila) => texto|Node, numero?: bool}]
+ * clave: (fila) => id, para poder reemplazar una fila sin redibujar la tabla (reemplazarFila).
+ */
+export function tabla(columnas, filas, { vacio = "Sin resultados.", clave } = {}) {
+  if (!filas.length) return h("p", { class: "vacio", text: vacio });
+  return armazonTabla(columnas, h("tbody", {}, filas.map((f) => filaTabla(columnas, f, clave))));
+}
+
+/** Reemplaza solo la fila con esa clave (por ejemplo, una venta recién anulada). */
+export function reemplazarFila(zona, columnas, fila, clave) {
+  const actual = zona.querySelector(`tr[data-clave="${CSS.escape(String(clave(fila)))}"]`);
+  if (!actual) return false;
+  actual.replaceWith(filaTabla(columnas, fila, clave));
+  return true;
+}
+
+/**
+ * Tabla que se actualiza de a una fila (carrito, ítems de un movimiento): agregar, cambiar
+ * o quitar un elemento toca solo su fila, sin redibujar el resto ni perder el foco.
+ */
+export function tablaViva(zona, columnas, { clave, vacio = "Sin elementos." }) {
+  const filas = new Map();
+  const cuerpo = h("tbody");
+  const completa = armazonTabla(columnas, cuerpo);
+  const textoVacio = h("p", { class: "vacio", text: vacio });
+  const mostrar = () => {
+    const objetivo = filas.size ? completa : textoVacio;
+    if (zona.firstChild !== objetivo || zona.childNodes.length !== 1) zona.replaceChildren(objetivo);
+  };
+  mostrar();
+  return {
+    poner(fila) {
+      const k = clave(fila);
+      const nueva = filaTabla(columnas, fila, clave);
+      const vieja = filas.get(k);
+      if (vieja) vieja.replaceWith(nueva);
+      else cuerpo.append(nueva);
+      filas.set(k, nueva);
+      mostrar();
+      return nueva;
+    },
+    quitar(k) {
+      filas.get(k)?.remove();
+      filas.delete(k);
+      mostrar();
+    },
+    vaciar() {
+      cuerpo.replaceChildren();
+      filas.clear();
+      mostrar();
+    },
+    fila: (k) => filas.get(k),
+  };
 }
 
 export function paginacion(meta, alCambiar) {

@@ -1,7 +1,9 @@
 import { api, ErrorApi, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
 import { aCentavos, aTexto } from "../core/decimal.js";
-import { aviso, ocupado } from "../core/ui.js";
+import { categorias } from "../core/cache.js";
+import { cargador } from "../core/carga.js";
+import { aviso, esperar, ocupado } from "../core/ui.js";
 
 // "1.500,50" -> "1500.50" exacto; si no es un importe válido se envía tal cual y el servidor lo informa.
 const importeTexto = (texto) => {
@@ -19,22 +21,22 @@ const botonAgregar = document.getElementById("agregar-variante");
 const dialogoDetalle = document.getElementById("dialogo-detalle");
 let pagina = 1;
 let clave = null;
+const cargarLista = cargador(lista);
 
 for (const d of [dialogo, dialogoDetalle]) d.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", () => d.close()));
 
 async function cargarCategorias() {
-  const { data } = await api("GET", "/api/v1/categorias?por_pagina=100");
+  const data = await categorias(); // en caché por sesión: no se pide en cada página
   for (const select of [document.getElementById("f-categoria"), document.getElementById("p-categoria")]) {
     for (const c of data) select.append(h("option", { value: c.id, text: c.nombre }));
   }
 }
 
-async function cargar() {
+function cargar() {
   const datos = Object.fromEntries(new FormData(filtros));
-  lista.setAttribute("aria-busy", "true");
-  try {
-    const r = await api("GET", `/api/v1/productos?${consulta({ ...datos, pagina, por_pagina: 20 })}`);
-    lista.replaceChildren(
+  return cargarLista(async (signal) => {
+    const r = await api("GET", `/api/v1/productos?${consulta({ ...datos, pagina, por_pagina: 20 })}`, { signal });
+    return [
       tabla(
         [
           { titulo: "Producto", celda: (p) => h("button", { type: "button", class: "boton-enlace", text: p.nombre, onclick: () => verDetalle(p.id) }) },
@@ -48,15 +50,11 @@ async function cargar() {
             : []),
         ],
         r.data,
-        { vacio: "No hay productos que coincidan con los filtros." },
+        { vacio: "No hay productos que coincidan con los filtros.", clave: (p) => p.id },
       ),
       paginacion(r.meta, (n) => { pagina = n; cargar(); }),
-    );
-  } catch (error) {
-    lista.replaceChildren(h("p", { class: "campo-error", text: error.message }));
-  } finally {
-    lista.setAttribute("aria-busy", "false");
-  }
+    ];
+  });
 }
 
 async function cambiarActivo(producto) {
@@ -72,7 +70,13 @@ async function cambiarActivo(producto) {
 }
 
 async function verDetalle(id) {
-  const { data: p } = await api("GET", `/api/v1/productos/${id}`);
+  let p;
+  try {
+    ({ data: p } = await api("GET", `/api/v1/productos/${id}`));
+  } catch (error) {
+    aviso(error.message, "error");
+    return;
+  }
   document.getElementById("t-detalle").textContent = p.nombre;
   const columnas = [
     { titulo: "SKU", celda: (v) => v.sku },
@@ -200,9 +204,9 @@ form.addEventListener("submit", async (evento) => {
 
 conVariantes.addEventListener("change", actualizarModo);
 botonAgregar.addEventListener("click", filaVariante);
-let temporizador;
-filtros.addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(() => { pagina = 1; cargar(); }, 300); });
-filtros.addEventListener("submit", (e) => e.preventDefault());
+const filtrar = esperar(() => { pagina = 1; cargar(); }, 300);
+filtros.addEventListener("input", filtrar);
+filtros.addEventListener("submit", (e) => { e.preventDefault(); filtrar.ahora(); });
 
 if (puede("productos.editar")) {
   const boton = document.getElementById("nuevo-producto");

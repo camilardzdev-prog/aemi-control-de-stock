@@ -4,6 +4,27 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Etapa 3 (ciclo de mejoras) — Renderizado
+- **Cancelación de consultas viejas** (`AbortController`): al tipear rápido o cambiar un
+  filtro, la consulta anterior se cancela; una respuesta tardía nunca pisa a la nueva.
+  `api()` acepta `signal` y la cancelación no se muestra como error.
+- **Estados uniformes** (`core/carga.js`): "Cargando…" en la primera carga o si la
+  respuesta tarda más de 250 ms; mientras tanto el contenido anterior queda atenuado, sin
+  parpadeo. Errores en la misma zona con botón "Reintentar". Aplicado a Inicio, Productos,
+  Ventas, Movimientos, Informes, Auditoría y al buscador.
+- **Espera al tipear** en todos los filtros de texto (300 ms; Enter consulta ya). En
+  Ventas el filtro de cliente ya no espera a salir del campo.
+- **Actualizaciones parciales**: agregar o quitar productos del carrito o de un movimiento
+  toca solo esa fila; anular una venta actualiza solo su fila. Informes carga sus bloques
+  en paralelo y cambiar el formato de exportación ya no vuelve a consultar.
+- **Categorías en caché** por sesión (5 minutos, `sessionStorage`), borrada al iniciar o
+  cerrar sesión.
+- **Estáticos versionados** con caché larga (`/static/v/<version>/...`, un año,
+  `immutable`): la versión sale del contenido y cambia sola al actualizar.
+- Cantidades de movimientos siempre enteras en pantalla (como en Ventas).
+- Tests: rutas versionadas, caché y rutas inválidas (Python); espera al tipear,
+  cancelación y caché (JavaScript con Node).
+
 ### Etapa 2 (ciclo de mejoras) — Búsqueda rápida
 - Nuevo `GET /api/v1/variantes?q=&con_stock=&limite=` (`services/busqueda.py`): devuelve
   cada variante con el nombre de su producto en **una sola consulta**. El buscador de

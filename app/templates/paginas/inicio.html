@@ -2,8 +2,9 @@
 {% block title %}Inicio · AEMICODE Stock{% endblock %}
 {% block titulo_pagina %}¡Hola, {{ usuario.nombre.split(' ')[0] }}!{% endblock %}
 {% block contenido %}
-<section aria-labelledby="t-resumen" class="grilla-kpi" id="kpis" aria-busy="true">
+<section aria-labelledby="t-resumen">
   <h2 id="t-resumen" class="sr-solo">Resumen</h2>
+  <div class="grilla-kpi" id="kpis" aria-live="polite"></div>
 </section>
 <div class="grilla-2">
   <section class="tarjeta" aria-labelledby="t-ventas">
@@ -26,4 +27,4 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/inicio.js') }}"></script>{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/inicio.js') }}"></script>{% endblock %}

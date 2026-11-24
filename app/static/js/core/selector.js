@@ -1,6 +1,8 @@
 // Buscador de variantes reutilizable (ventas, movimientos): por nombre, SKU o código de barras.
-import { api } from "./api.js";
+import { api, esCancelado } from "./api.js";
+import { estadoCargando } from "./carga.js";
 import { atributosTexto, dinero, h } from "./formato.js";
+import { esperar } from "./ui.js";
 
 /**
  * @param {HTMLElement} contenedor
@@ -17,20 +19,23 @@ export function selectorVariantes(contenedor, alElegir, { soloConStock = false, 
     resultados,
   );
 
-  let temporizador;
-  let consultaActual = 0;
+  let enCurso = null; // AbortController de la búsqueda en vuelo
 
   // Una sola petición: el servidor devuelve cada variante con el nombre de su producto
   // (antes se pedía el detalle de cada producto encontrado, uno por uno).
   async function buscar() {
     const texto = entrada.value.trim();
-    resultados.replaceChildren();
-    if (texto.length < 2) return;
-    const numeroConsulta = ++consultaActual;
+    enCurso?.abort(); // la búsqueda anterior ya no sirve: se cancela en el servidor también
+    enCurso = null;
+    if (texto.length < 2) { resultados.replaceChildren(); return; }
+    const controlador = new AbortController();
+    enCurso = controlador;
+    const indicador = setTimeout(() => resultados.replaceChildren(estadoCargando("Buscando…")), 250);
     try {
       const parametros = new URLSearchParams({ q: texto, limite: 20, con_stock: soloConStock ? 1 : 0 });
-      const { data } = await api("GET", `/api/v1/variantes?${parametros}`);
-      if (numeroConsulta !== consultaActual) return;
+      const { data } = await api("GET", `/api/v1/variantes?${parametros}`, { signal: controlador.signal });
+      if (enCurso !== controlador) return;
+      resultados.replaceChildren();
       if (!data.length) {
         resultados.append(h("p", { class: "ayuda", text: soloConStock ? "Sin coincidencias con stock disponible." : "Sin coincidencias." }));
         return;
@@ -48,13 +53,17 @@ export function selectorVariantes(contenedor, alElegir, { soloConStock = false, 
             h("span", { class: "ayuda", text: `Stock: ${v.stock_actual} · ${dinero(v.precio_venta)}` })),
           h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Agregar",
             "aria-label": `Agregar ${producto.nombre} ${v.sku}`,
-            onclick: () => { alElegir(v, producto); entrada.value = ""; resultados.replaceChildren(); entrada.focus(); } })))))));
+            onclick: () => { alElegir(v, producto); buscarAlTipear.cancelar(); enCurso?.abort(); entrada.value = ""; resultados.replaceChildren(); entrada.focus(); } })))))));
     } catch (error) {
-      if (numeroConsulta === consultaActual) resultados.append(h("p", { class: "campo-error", text: error.message }));
+      if (!esCancelado(error) && enCurso === controlador) resultados.replaceChildren(h("p", { class: "campo-error", role: "alert", text: error.message }));
+    } finally {
+      clearTimeout(indicador);
     }
   }
 
-  entrada.addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 300); });
-  entrada.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(temporizador); buscar(); } });
+  const buscarAlTipear = esperar(buscar, 300);
+  entrada.addEventListener("input", buscarAlTipear);
+  // Enter (o el lector de código de barras, que termina con Enter) busca sin esperar.
+  entrada.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buscarAlTipear.ahora(); } });
   return { foco: () => entrada.focus() };
 }
