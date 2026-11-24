@@ -1,0 +1,165 @@
+# Changelog
+
+Formato basado en *Keep a Changelog*; versionado semántico.
+
+## [Sin publicar]
+
+### Etapa 8 — Dashboard, alertas e informes
+- `GET /dashboard`: indicadores de stock, resumen de ventas del período con variación
+  contra el período anterior y serie diaria continua, top 5 más vendidos y alertas.
+  Valor del inventario y márgenes solo con `productos.ver_costos`; últimos movimientos
+  solo con `movimientos.ver`.
+- `GET /alertas`: agotados (stock 0) y stock bajo (0 < stock ≤ mínimo), con reposición
+  sugerida (hasta 2 × mínimo) y proveedores asociados.
+- Informes (`informes.ver`): inventario con totales, entradas/salidas por tipo y por
+  variante, ventas (agrupadas por día, mes, medio de pago o usuario; anuladas aparte),
+  más vendidos (por unidades o importe) y valor del inventario por categoría, también
+  reconstruido a una fecha pasada desde el libro de movimientos.
+- Filtros por período y categoría; agrupamiento en la zona horaria del negocio (una venta
+  a las 23:30 locales no se cuenta en el día siguiente).
+- Verificado en MySQL real con un escenario armado por la API: cada informe coincide con
+  valores calculados a mano y con consultas independientes sobre las tablas.
+
+### Etapa 7 — Ventas, compras y proveedores
+- **Ventas** con varios ítems: precios vigentes y totales calculados en el servidor (el
+  cliente no puede enviar precios ni totales); descuento ≤ subtotal; `total_esperado`
+  opcional que detecta cambios de precio (409 `total_cambio`). Stock insuficiente → 409
+  con detalle por ítem, sin registrar nada. Productos o variantes desactivados no se venden.
+- **Numeración sin huecos** (`services/numeracion.py`): el número se toma al final de la
+  transacción; si la venta falla no se consume. Verificado con 6 ventas simultáneas.
+- Cada venta descuenta stock con movimientos `salida_venta` referenciados y guarda el
+  costo de cada ítem al momento de la venta (márgenes visibles solo con
+  `productos.ver_costos`). Idempotencia con UUID, guardado también en la venta.
+- **Anulación** (`ventas.anular`): motivo obligatorio, movimientos compensatorios
+  `anulacion_venta`, estado `anulada`; nada se borra y no se puede anular dos veces.
+- **Proveedores**: alta, edición y activación; CUIT opcional con dígito verificador y único;
+  productos asociados (manual y automáticamente al comprar).
+- **Compras** (`compras.registrar`, incluye al empleado): entradas `entrada_compra`
+  referenciadas, total del servidor, comprobante único por proveedor, actualización
+  opcional de costos (solo admin, auditada). El empleado registra sin ver importes.
+- Nuevo permiso `compras.ver` (solo admin) para consultar compras y sus costos.
+- Compras: la anulación queda fuera de la v1; para revertir mercadería se usa un
+  movimiento `devolucion_proveedor`.
+
+### Etapa 6 — Movimientos de stock
+- `services/stock.py` ampliado: **lotes** de movimientos manuales "todo o nada" (hasta 200
+  ítems), bloqueo de variantes en orden ascendente de id (sin deadlocks entre lotes), y
+  **conteo físico** que genera el ajuste por la diferencia (o ninguno si coincide).
+- Tipos manuales con permiso propio: `entrada_compra` (`compras.registrar`, incluye al
+  empleado); ajustes, pérdidas, dañados y devoluciones (`stock.ajustar`, solo admin).
+  `stock_inicial`, `salida_venta` y `anulacion_venta` no se cargan a mano.
+- Motivo obligatorio (3–255 caracteres), usuario responsable en cada movimiento,
+  auditoría por operación; stock insuficiente → 409 con el detalle por ítem y sin aplicar
+  nada; variante desactivada → solo salidas.
+- Historial `GET /movimientos` paginado con filtros por tipo (varios), producto, variante,
+  usuario, texto (SKU, producto, motivo) y rango de fechas en la zona horaria del negocio.
+- `GET /stock/conciliacion` para el administrador (nuevo permiso `movimientos.ver`).
+- **Corregido:** la conciliación devolvía `stock_calculado` como texto (DECIMAL de `SUM`);
+  ahora es entero.
+- Verificado en MySQL real: lotes concurrentes con orden inverso terminan ambos sin
+  deadlock; tres salidas simultáneas sobre 3 unidades → una pasa, dos se rechazan, stock
+  final 1; una manipulación directa de la base (saltando triggers) es detectada.
+
+### Etapa 5 — Productos, variantes, categorías e imágenes
+- Categorías: alta, edición, activación; nombre único sin distinguir mayúsculas; conteo de
+  productos activos por categoría.
+- Productos con una o varias variantes (atributos libres normalizados, combinación única
+  por producto). SKU y código de barras únicos en todo el sistema: duplicado → **422** en
+  el campo exacto (`variantes.N.sku`). Importes exactos con 2 decimales (`Dinero`).
+- **Stock inicial como movimiento** `stock_inicial` a través del nuevo servicio único
+  `services/stock.py` (bloqueo `FOR UPDATE`); `stock_actual` no es editable por la API.
+- Listado paginado con búsqueda por nombre, prefijo de SKU o código de barras exacto
+  (comodines de LIKE escapados), filtros por categoría, estado (`agotado`/`bajo`) y activos,
+  orden por nombre/fecha/stock. Desactivar nunca borra: el historial se conserva.
+- Imágenes: solo JPEG/PNG/WEBP verificados por contenido, re-codificados a WEBP (sin
+  EXIF/GPS, sin contenido incrustado), límite de tamaño y de píxeles, máximo 1600 px;
+  guardadas en `instance/uploads/` con nombre aleatorio y servidas solo con sesión
+  (`/api/v1/archivos/...`, sin acceso a rutas fuera de la carpeta).
+- El empleado no recibe `precio_compra`, `margen` ni `margen_porcentaje` en ninguna respuesta.
+- Auditoría de altas y cambios de catálogo con estado anterior (incluidos precios).
+- **Corregido:** las columnas JSON opcionales guardaban `None` como el valor JSON `null`
+  en lugar de `NULL`; el `CHECK` de `variantes.atributos` lo detectó. Ahora se usa
+  `JSON(none_as_null=True)` (sin cambios de esquema).
+- **Robustez:** si la imagen reemplazada está en uso (Windows), no se interrumpe la
+  operación; el archivo viejo queda sin referencia y se informa en el log.
+- Nueva dependencia: Pillow (fijada con hash en `requirements.lock`).
+
+### Etapa 4 — Autenticación y permisos
+- Login/logout por sesión (Flask-Login) con CSRF real, Argon2id y rehash automático.
+- **Acceso denegado por defecto:** toda ruta de `/api` exige sesión salvo `health` y
+  `auth/login`; toda página exige sesión salvo el login (un test recorre todas las rutas).
+- Roles `admin`/`empleado` con matriz de permisos (`security/permisos.py`,
+  `docs/PERMISOS.md`, sincronizados por test) y decorador `@requiere_permiso`.
+- Mensaje de error de login idéntico exista o no la cuenta, con tiempo de respuesta
+  similar; límite por IP y por email (uniforme) y bloqueo temporal persistente tras 5
+  fallos (`LOGIN_MAX_INTENTOS`, `LOGIN_BLOQUEO_MINUTOS`).
+- Revocación real de sesiones con `version_sesion`: logout (todos los dispositivos),
+  cambio/restablecimiento de contraseña, cambio de rol y desactivación invalidan cookies
+  existentes, incluidas copias. Vencimiento por inactividad y máximo absoluto
+  (`SESSION_MAX_HORAS`).
+- API de usuarios para administradores: listado paginado/filtrado, alta, edición,
+  activación/desactivación y restablecimiento de contraseña (idempotentes; la contraseña
+  se excluye del hash de idempotencia). Un admin no puede degradarse; siempre queda un
+  administrador activo. Validación con Marshmallow que rechaza campos desconocidos.
+- Primera pantalla: login con el diseño del producto (tokens CSS, JS en módulos, sin
+  estilos ni scripts inline; validación en el cliente y en el servidor, redirección
+  segura con `siguiente`). Cliente `static/js/core/api.js` con CSRF e idempotencia.
+
+### Etapa 3 — Núcleo backend y API
+- `services/transacciones.py`: transacción con commit/rollback y **reintento automático**
+  ante deadlock (1213) y lock wait timeout (1205), con backoff y jitter. Traducción de
+  errores de MySQL a errores de dominio (SIGNAL de triggers → 409 con código; CHECK → 422;
+  duplicado → 409 sin exponer el valor; FK, largo y formato → 422).
+- `services/idempotencia.py` + decorador `@idempotente`: header `Idempotency-Key`,
+  `hash_payload` SHA-256 de JSON canónico; repetición → misma respuesta con
+  `Idempotent-Replayed: true`; otra carga útil, usuario o endpoint → 409; pedidos
+  simultáneos con la misma clave no duplican.
+- `services/auditoria.py`: auditoría en la misma transacción, con enmascarado de
+  contraseñas/hashes/tokens, IP, user-agent y `request_id`.
+- Convención de API (`api/respuestas.py`, `docs/API.md`): `{"data"}`/`{"data","meta"}`,
+  paginación validada (máx. 100), orden por lista blanca, fechas ISO-8601 UTC y decimales
+  como texto exacto (`json_provider.py`).
+- `flask stock instalar`: instalación limpia e interactiva (negocio, moneda ARS por
+  defecto, CUIT con dígito verificador, primer admin con Argon2id y política de 12+
+  caracteres). Atómica; se niega si ya está instalado; sin datos de ejemplo.
+- `flask stock verificar`: conexión, versión de esquema, instalación, conciliación de stock
+  y detección de privilegios excesivos del usuario de la aplicación.
+- **Decisión:** la prueba de permisos previa a instalar usa `INSERT … SELECT … WHERE 1 = 0`
+  (valida el privilegio sin insertar filas), para no consumir `AUTO_INCREMENT`: el primer
+  administrador de una instalación limpia queda con `id = 1`.
+
+### Etapa 1 — Esqueleto
+- Fábrica de la aplicación, configuración solo por entorno (`instance/.env`).
+- Bloqueo de arranque inseguro en producción (DEBUG, SECRET_KEY débil, usuario root).
+- Errores JSON uniformes con `request_id`; headers de seguridad (CSP estricta, noindex).
+- Logging rotativo en `instance/logs/` con redacción de secretos.
+- `GET /api/v1/health`; CLI `flask stock verificar-config`.
+- Lista blanca de entrega y escáner de datos sensibles (`scripts/release_check.py`).
+
+### Etapa 2 — Base de datos
+- Migración `0001`: 16 tablas con FK (RESTRICT), índices, FULLTEXT y CHECK.
+- Triggers: historial inmutable; ventas/compras solo anulables; el stock solo cambia
+  insertando un movimiento (`stock_actual = Σ movimientos` garantizado por la base).
+- `sql/grants.sql.template` y `sql/grants_app.sql.template` (mínimo privilegio).
+- CLI: `flask stock migrar`, `estado-migracion`, `sql-migracion`.
+- Consultas de conciliación (`app/services/conciliacion.py`).
+
+### Etapa 2 — Verificación contra MySQL 8.4.9 real
+- La migración `0001` se aplicó sin cambios: los 32 `CHECK` (incluido el `REGEXP` del
+  CUIT), las 19 FK y los 16 triggers funcionan tal como se diseñaron. No fue necesario
+  ajustar ninguna restricción ni trigger.
+- **Corregido (modelo):** el valor por defecto de `ventas.descuento` se declara como
+  `0.00` (constante `CERO_MONEY`), que es como MySQL lo informa para `DECIMAL(14,2)`.
+  Antes, `alembic check` detectaba una diferencia falsa que habría generado una
+  migración innecesaria. El esquema en la base no cambia y la migración `0001` no se toca.
+- Permisos de `stock_app` verificados con `SHOW GRANTS`: idénticos a
+  `sql/grants_app.sql.template`. Intentos de `DELETE`/`UPDATE`/`TRUNCATE`/`DROP`/`ALTER`
+  sobre el historial y de leer `mysql.user` son rechazados (error 1142).
+- Tests de `tests/mysql/` más estrictos: ahora verifican el código de error y el nombre de
+  la restricción violada (no solo que "hubo un error"). Nuevos tests: validación del CUIT
+  por `REGEXP` y **salidas concurrentes** sobre la misma variante (la base rechaza la
+  segunda y el stock no se pisa).
+- Notas de MySQL 8.4 documentadas: con binlog activo hace falta
+  `log_bin_trust_function_creators=1` para que `stock_migrator` cree triggers; un valor
+  más largo que la columna (p. ej. un CUIT con guiones) se rechaza por modo estricto
+  (error 1406) antes de evaluar el `CHECK`.

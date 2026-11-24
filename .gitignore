@@ -1,0 +1,32 @@
+# Datos y configuración de cada instalación: NUNCA se versionan ni se entregan.
+instance/
+.env
+*.env
+!.env.example
+
+# Entornos y cachés
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Artefactos de build / respaldos / volcados
+dist/
+build/
+*.zip
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.log
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

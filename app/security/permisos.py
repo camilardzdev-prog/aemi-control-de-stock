@@ -1,0 +1,80 @@
+"""Roles y permisos.
+
+Regla: TODO se niega por defecto. Cada ruta exige sesión (app/security/auth.py) y, si
+modifica o expone información sensible, un permiso explícito de esta matriz.
+La matriz se documenta para el comprador en docs/PERMISOS.md (un test verifica que
+ambos coincidan).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from functools import wraps
+
+from flask import g
+
+from app.errors import PermisoDenegadoError
+
+PERMISOS: dict[str, str] = {
+    "productos.ver": "Ver productos, variantes y stock",
+    "productos.ver_costos": "Ver precios de compra, márgenes y valor del inventario",
+    "productos.editar": "Crear, editar y desactivar productos y variantes",
+    "categorias.editar": "Crear y editar categorías",
+    "ventas.registrar": "Registrar ventas",
+    "ventas.ver": "Consultar ventas",
+    "ventas.anular": "Anular ventas",
+    "compras.registrar": "Registrar entradas por compra",
+    "compras.ver": "Consultar compras y sus costos",
+    "stock.ajustar": "Registrar ajustes, pérdidas, dañados, devoluciones y conteos físicos",
+    "movimientos.ver": "Consultar el historial de movimientos y la conciliación de stock",
+    "proveedores.ver": "Ver proveedores",
+    "proveedores.editar": "Crear y editar proveedores",
+    "informes.ver": "Ver informes",
+    "informes.exportar": "Exportar a Excel/CSV",
+    "importacion.ejecutar": "Importar productos desde Excel/CSV",
+    "usuarios.administrar": "Crear, editar, desactivar usuarios y restablecer contraseñas",
+    "configuracion.administrar": "Datos del negocio, moneda y preferencias",
+    "backups.administrar": "Crear y descargar copias de seguridad",
+    "auditoria.ver": "Consultar el registro de auditoría",
+}
+
+ROLES: dict[str, frozenset[str]] = {
+    "admin": frozenset(PERMISOS),
+    "empleado": frozenset(
+        {
+            "productos.ver",
+            "ventas.registrar",
+            "ventas.ver",
+            "compras.registrar",
+            "proveedores.ver",
+        }
+    ),
+}
+
+
+def permisos_de(rol: str | None) -> frozenset[str]:
+    return ROLES.get(rol or "", frozenset())
+
+
+def puede(permiso: str) -> bool:
+    """¿El usuario del request actual tiene el permiso? (False si no hay sesión)."""
+    if permiso not in PERMISOS:
+        raise ValueError(f"Permiso desconocido: {permiso}")
+    return permiso in permisos_de(g.get("usuario_rol"))
+
+
+def requiere_permiso(permiso: str):
+    if permiso not in PERMISOS:
+        raise ValueError(f"Permiso desconocido: {permiso}")
+
+    def decorador(vista: Callable):
+        @wraps(vista)
+        def envoltura(*args, **kwargs):
+            if not puede(permiso):
+                raise PermisoDenegadoError()
+            return vista(*args, **kwargs)
+
+        envoltura.permiso_requerido = permiso  # usado por los tests de cobertura
+        return envoltura
+
+    return decorador

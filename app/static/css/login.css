@@ -1,0 +1,71 @@
+.pagina-login {
+  background:
+    radial-gradient(900px 520px at 12% -10%, rgba(162, 115, 222, 0.22), transparent 60%),
+    radial-gradient(700px 480px at 110% 110%, rgba(199, 155, 240, 0.14), transparent 60%),
+    var(--color-fondo);
+}
+
+.login {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  gap: var(--espacio-5);
+  padding: var(--espacio-6) var(--espacio-4);
+}
+
+.login-tarjeta {
+  width: min(420px, 100%);
+  padding: var(--espacio-6);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-xl);
+  background: linear-gradient(180deg, rgba(37, 30, 49, 0.92), rgba(29, 23, 39, 0.92));
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-6);
+}
+
+.logo-estrella {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.marca-nombre {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.marca-sub {
+  font-size: 13px;
+  color: var(--color-texto-suave);
+}
+
+.login h1 {
+  font-family: var(--fuente-titulo);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.login-ayuda {
+  margin: var(--espacio-2) 0 var(--espacio-5);
+  color: var(--color-texto-suave);
+}
+
+.login-pie {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-texto-tenue);
+}
+
+@media (max-width: 480px) {
+  .login-tarjeta {
+    padding: var(--espacio-5);
+    border-radius: var(--radio-l);
+  }
+}

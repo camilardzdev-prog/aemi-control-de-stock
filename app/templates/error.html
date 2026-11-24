@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Error {{ status }} · AEMICODE Stock</title>
+</head>
+<body>
+  <main>
+    <h1>Error {{ status }}</h1>
+    <p>{{ message }}</p>
+    {% if request_id %}<p><small>Código de referencia: {{ request_id }}</small></p>{% endif %}
+  </main>
+</body>
+</html>

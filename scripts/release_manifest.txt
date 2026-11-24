@@ -1,0 +1,19 @@
+# Lista BLANCA de lo que se entrega al comprador (patrones glob relativos a la raíz).
+# Todo lo que no figure acá queda afuera del paquete. Las líneas con "!" excluyen
+# y tienen prioridad. NUNCA agregar: instance/, tests/, devtools/, scripts/, .venv/, *.env
+app/**
+migrations/**
+sql/*.sql.template
+docs/**
+alembic.ini
+wsgi.py
+.flaskenv
+.env.example
+requirements.in
+requirements.lock
+VERSION
+CHANGELOG.md
+LICENSE
+README.md
+!**/__pycache__/**
+!**/*.pyc

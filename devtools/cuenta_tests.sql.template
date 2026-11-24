@@ -1,0 +1,15 @@
+-- =====================================================================
+-- SOLO DESARROLLO (no se entrega). Cuenta aislada para tests/mysql/.
+-- =====================================================================
+-- Solo tiene permisos sobre bases cuyo nombre empieza con aemicode_stock_test_
+-- (los tests crean una base temporal con ese prefijo y la borran al terminar).
+-- No puede ver ni modificar la base real `aemicode_stock` ni ninguna otra.
+--
+-- Reemplazar __TEST_PASSWORD__, ejecutar como root y borrar la copia completada.
+-- En instance/.env:  STOCK_TEST_DB_USER=stock_test  y  STOCK_TEST_DB_PASSWORD=...
+-- =====================================================================
+
+CREATE USER IF NOT EXISTS 'stock_test'@'127.0.0.1' IDENTIFIED BY '__TEST_PASSWORD__';
+
+-- Los guiones bajos se escapan: en GRANT, "_" es comodín de un carácter.
+GRANT ALL PRIVILEGES ON `aemicode\_stock\_test\_%`.* TO 'stock_test'@'127.0.0.1';

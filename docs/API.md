@@ -1,0 +1,128 @@
+# API REST — convenciones
+
+Base: `/api/v1`. Todas las respuestas son JSON (UTF-8). La API es privada: desde la
+Etapa 4 todas las rutas, salvo `GET /api/v1/health`, requieren sesión iniciada.
+
+## Respuestas
+
+| Caso | Forma |
+|---|---|
+| Un recurso | `{"data": {...}}` |
+| Una lista | `{"data": [...], "meta": {"pagina", "por_pagina", "total", "paginas"}}` |
+| Error | `{"error": {"code", "message", "details"?, "request_id"}}` |
+
+- Fechas y horas: ISO-8601 en UTC con `Z` (`"2026-11-23T15:30:00Z"`).
+- Importes: texto decimal exacto (`"1500.50"`), nunca número de punto flotante.
+- Cada respuesta incluye el header `X-Request-ID`; el mismo valor aparece en los errores
+  y en el log del servidor, para rastrear un problema sin exponer detalles internos.
+
+## Listados
+
+`?pagina=1&por_pagina=25&orden=-fecha,nombre`
+
+- `pagina` ≥ 1; `por_pagina` entre 1 y 100 (por defecto 25).
+- `orden`: campos separados por coma; `-` delante = descendente. Solo se aceptan los
+  campos que cada listado declara; cualquier otro devuelve 422.
+
+## Códigos de error
+
+| HTTP | `code` | Significado |
+|---|---|---|
+| 400 | `csrf_invalido` | Falta o venció el token CSRF (header `X-CSRFToken`) |
+| 401 | `no_autenticado` | Sesión inexistente o vencida |
+| 403 | `permiso_denegado` | El rol no permite la acción |
+| 404 | `no_encontrado` | El recurso no existe |
+| 409 | `duplicado` | Ya existe un registro con esa clave única (`details.restriccion`) |
+| 409 | `clave_idempotencia_reutilizada` | La clave ya se usó con otros datos |
+| 409 | `ya_instalado`, `stock_sin_movimiento`, `inmutable`, `venta_anulada`, … | Regla de negocio protegida por la base de datos |
+| 422 | `validacion`, `restriccion_violada`, `clave_idempotencia_invalida`, … | Datos inválidos (`details.campos`) |
+| 429 | `demasiados_intentos` | Límite de intentos superado |
+| 500 | `error_interno` | Error inesperado (detalle solo en el log, por `request_id`) |
+
+## Idempotencia de escrituras
+
+Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
+(8 a 80 caracteres: letras, dígitos, `-`, `_`, `:`; se recomienda un UUID).
+
+- El cliente genera **una clave por intención** (por ejemplo, al abrir el formulario de
+  venta) y la reenvía si tiene que reintentar (corte de red, doble clic).
+- Misma clave y mismos datos: se devuelve la respuesta original con el header
+  `Idempotent-Replayed: true`, **sin** repetir la operación.
+- Misma clave con otros datos: `409 clave_idempotencia_reutilizada`.
+- El orden de las claves del JSON no importa.
+
+## Endpoints disponibles
+
+| Método y ruta | Acceso | Descripción |
+|---|---|---|
+| `GET /api/v1/health` | público | Estado del servicio y de la base |
+| `POST /api/v1/auth/login` | público | `{email, password}` → datos de la sesión y nuevo `csrf_token` |
+| `POST /api/v1/auth/logout` | sesión | Cierra la sesión en todos los dispositivos |
+| `GET /api/v1/auth/sesion` | sesión | Usuario actual y sus permisos |
+| `POST /api/v1/auth/cambiar-password` | sesión | `{actual, nueva}`; cierra las demás sesiones |
+| `GET /api/v1/usuarios` | `usuarios.administrar` | Listado (`q`, `rol`, `activo`, paginación, `orden`) |
+| `GET /api/v1/usuarios/{id}` | `usuarios.administrar` | Detalle |
+| `POST /api/v1/usuarios` | `usuarios.administrar` | Alta (idempotente) |
+| `PATCH /api/v1/usuarios/{id}` | `usuarios.administrar` | `nombre`, `rol`, `activo` (idempotente) |
+| `POST /api/v1/usuarios/{id}/password` | `usuarios.administrar` | Restablece la contraseña y cierra sus sesiones |
+
+| `GET /api/v1/categorias` | `productos.ver` | Listado con `productos_activos` (`q`, `activo`) |
+| `GET /api/v1/categorias/{id}` | `productos.ver` | Detalle |
+| `POST /api/v1/categorias` | `categorias.editar` | Alta (idempotente) |
+| `PATCH /api/v1/categorias/{id}` | `categorias.editar` | `nombre`, `descripcion`, `activo` |
+| `GET /api/v1/productos` | `productos.ver` | Listado: `q` (nombre, prefijo de SKU o código de barras), `categoria_id`, `estado` (`agotado`, `bajo`), `activo` (`1`, `0`, `todos`), `orden` (`nombre`, `creado_en`, `stock`) |
+| `GET /api/v1/productos/{id}` | `productos.ver` | Detalle con variantes |
+| `POST /api/v1/productos` | `productos.editar` | Alta con variantes y `stock_inicial` (idempotente) |
+| `PATCH /api/v1/productos/{id}` | `productos.editar` | `nombre`, `descripcion`, `categoria_id`, `activo`, `tiene_variantes: true` |
+| `POST /api/v1/productos/{id}/variantes` | `productos.editar` | Nueva variante (solo productos con variantes) |
+| `GET /api/v1/variantes/{id}` | `productos.ver` | Detalle de variante |
+| `PATCH /api/v1/variantes/{id}` | `productos.editar` | `sku`, `codigo_barras`, `atributos`, precios, `stock_minimo`, `activo` |
+| `POST /api/v1/productos/{id}/imagen` | `productos.editar` | `multipart/form-data`, campo `imagen` (JPEG/PNG/WEBP) |
+| `DELETE /api/v1/productos/{id}/imagen` | `productos.editar` | Quita la imagen |
+| `GET /api/v1/archivos/productos/{archivo}` | `productos.ver` | Imagen (solo con sesión) |
+
+| `POST /api/v1/movimientos` | según el tipo¹ | Lote `{tipo, motivo, items: [{variante_id, cantidad}]}` (idempotente, todo o nada) |
+| `POST /api/v1/movimientos/conteo` | `stock.ajustar` | `{variante_id, cantidad_contada, motivo}` → ajuste por la diferencia |
+| `GET /api/v1/movimientos` | `movimientos.ver` | Historial: `tipo` (lista separada por comas), `producto_id`, `variante_id`, `usuario_id`, `q`, `desde`, `hasta` (AAAA-MM-DD, hora del negocio), `orden` (`fecha`, `id`, `cantidad`) |
+| `GET /api/v1/movimientos/{id}` | `movimientos.ver` | Detalle |
+| `GET /api/v1/stock/conciliacion` | `movimientos.ver` | `ok` y diferencias entre stock y movimientos |
+
+| `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID) |
+| `GET /api/v1/ventas` | `ventas.ver` | Listado: `estado`, `metodo_pago`, `usuario_id`, `numero`, `q` (cliente), `desde`, `hasta`, `orden` |
+| `GET /api/v1/ventas/{id}` | `ventas.ver` | Detalle (costos y margen solo con `productos.ver_costos`) |
+| `POST /api/v1/ventas/{id}/anular` | `ventas.anular` | `{motivo}` → movimientos compensatorios |
+| `GET /api/v1/proveedores` | `proveedores.ver` | Listado (`q`: nombre, razón social o CUIT; `activo`) |
+| `GET /api/v1/proveedores/{id}` | `proveedores.ver` | Detalle con productos asociados (resumen de compras con `compras.ver`) |
+| `POST /api/v1/proveedores` | `proveedores.editar` | Alta |
+| `PATCH /api/v1/proveedores/{id}` | `proveedores.editar` | Edición / `activo` |
+| `POST /api/v1/proveedores/{id}/productos` | `proveedores.editar` | `{producto_id, codigo_proveedor?}` |
+| `DELETE /api/v1/proveedores/{id}/productos/{producto_id}` | `proveedores.editar` | Desasociar |
+| `POST /api/v1/compras` | `compras.registrar` | `{proveedor_id, nro_comprobante?, notas?, actualizar_costos?, items: [{variante_id, cantidad, costo_unitario}]}` (Idempotency-Key UUID) |
+| `GET /api/v1/compras` | `compras.ver` | Listado (`proveedor_id`, `nro_comprobante`, `orden`) |
+| `GET /api/v1/compras/{id}` | `compras.ver` | Detalle con costos |
+
+| `GET /api/v1/dashboard` | `productos.ver` | Indicadores; bloques según permisos (`dias`, 1–366, por defecto 30) |
+| `GET /api/v1/alertas` | `productos.ver` | `tipo` (`todas`, `agotado`, `bajo`), `categoria_id`, paginación |
+| `GET /api/v1/informes/inventario` | `informes.ver` | Por variante + `totales` (`categoria_id`, `incluir_inactivos=1`, `orden`) |
+| `GET /api/v1/informes/movimientos` | `informes.ver` | `resumen` por tipo + detalle por variante (`desde`, `hasta`, `categoria_id`) |
+| `GET /api/v1/informes/ventas` | `informes.ver` | Totales, anuladas y `serie` (`agrupar`: `dia`, `mes`, `metodo_pago`, `usuario`) |
+| `GET /api/v1/informes/mas-vendidos` | `informes.ver` | `por` (`unidades`, `importe`), `limite` (1–100) |
+| `GET /api/v1/informes/valor-inventario` | `informes.ver` + `productos.ver_costos` | Por categoría; `al=AAAA-MM-DD` reconstruye las unidades a esa fecha |
+
+Períodos: `desde`/`hasta` en formato AAAA-MM-DD, en la hora del negocio, máximo 3 años;
+por defecto, los últimos 30 días. Con `categoria_id`, el informe de ventas suma los ítems
+de esa categoría antes de descuentos (el descuento corresponde a la venta completa).
+
+¹ `entrada_compra` requiere `compras.registrar`; `ajuste_positivo`, `ajuste_negativo`,
+`perdida`, `danado`, `devolucion_cliente` y `devolucion_proveedor` requieren
+`stock.ajustar`. `stock_inicial`, `salida_venta` y `anulacion_venta` no se cargan a mano.
+
+Las respuestas nunca incluyen el hash de la contraseña ni datos internos de sesión.
+`precio_compra`, `margen` y `margen_porcentaje` solo se incluyen con `productos.ver_costos`.
+El stock (`stock_actual`) es de solo lectura: cambia únicamente con movimientos.
+
+## Concurrencia
+
+Las transacciones que chocan con otras (deadlock o espera de bloqueo agotada) se
+reintentan automáticamente hasta 3 veces. Si aun así no se puede completar, la operación
+no se aplica y se informa el error; nunca queda a medias.

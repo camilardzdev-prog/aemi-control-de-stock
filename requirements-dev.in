@@ -1,0 +1,6 @@
+# Dependencias SOLO de desarrollo. No se entregan.
+#   pip-compile --generate-hashes --strip-extras -o requirements-dev.lock requirements-dev.in
+-c requirements.lock
+pytest>=8
+ruff>=0.8
+pip-tools>=7.4

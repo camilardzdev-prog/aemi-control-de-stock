@@ -1,0 +1,43 @@
+-- =====================================================================
+-- aemicode-stock · PASO 2 de 2 · Permisos por tabla del usuario stock_app
+-- =====================================================================
+-- Ejecutar como administrador de MySQL DESPUÉS de `flask stock migrar`
+-- (MySQL no permite otorgar permisos sobre tablas que todavía no existen).
+-- Reemplazar __DB_NAME__ y __APP_HOST__ con los mismos valores del PASO 1.
+--
+-- Principio: mínimo privilegio.
+--   * Ninguna tabla admite DROP, ALTER ni TRUNCATE desde la aplicación.
+--   * Historial inmutable (movimientos, auditoría, detalles): solo SELECT e INSERT.
+--   * DELETE únicamente donde es parte del funcionamiento normal:
+--     producto_proveedor (desasociar) e idempotencia (limpieza de claves vencidas).
+--
+-- Si una migración futura agrega tablas, este archivo se actualiza en la
+-- misma versión (lo verifica tests/unit/test_grants.py).
+-- =====================================================================
+
+-- Catálogo y configuración (se desactivan, no se borran)
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`usuarios`      TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`categorias`    TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`productos`     TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`variantes`     TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`proveedores`   TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`configuracion` TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`importaciones` TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, DELETE ON `__DB_NAME__`.`producto_proveedor` TO 'stock_app'@'__APP_HOST__';
+
+-- Operaciones (UPDATE solo para anular; lo restringen los triggers)
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`ventas`  TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`compras` TO 'stock_app'@'__APP_HOST__';
+
+-- Historial inmutable
+GRANT SELECT, INSERT ON `__DB_NAME__`.`detalle_ventas`    TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT ON `__DB_NAME__`.`detalle_compras`   TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT ON `__DB_NAME__`.`movimientos_stock` TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT ON `__DB_NAME__`.`auditoria`         TO 'stock_app'@'__APP_HOST__';
+
+-- Soporte
+GRANT SELECT, UPDATE         ON `__DB_NAME__`.`secuencias`   TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, DELETE ON `__DB_NAME__`.`idempotencia` TO 'stock_app'@'__APP_HOST__';
+
+-- Versión del esquema (la app verifica que coincida con el código)
+GRANT SELECT ON `__DB_NAME__`.`alembic_version` TO 'stock_app'@'__APP_HOST__';

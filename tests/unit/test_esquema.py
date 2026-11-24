@@ -1,0 +1,136 @@
+"""Verificación OFFLINE del esquema: la migración 0001 genera SQL coherente con los modelos.
+
+No se conecta a MySQL. La verificación contra un servidor real está en tests/mysql/.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.dialects import mysql
+from sqlalchemy.schema import CreateTable
+
+import app.models  # noqa: F401
+from app.extensions import db
+
+RAIZ = Path(__file__).resolve().parents[2]
+
+TABLAS_ESPERADAS = {
+    "usuarios",
+    "categorias",
+    "productos",
+    "variantes",
+    "proveedores",
+    "producto_proveedor",
+    "compras",
+    "detalle_compras",
+    "ventas",
+    "detalle_ventas",
+    "movimientos_stock",
+    "auditoria",
+    "configuracion",
+    "secuencias",
+    "idempotencia",
+    "importaciones",
+}
+
+TRIGGERS_ESPERADOS = {
+    "trg_movimientos_stock_bu",
+    "trg_movimientos_stock_bd",
+    "trg_auditoria_bu",
+    "trg_auditoria_bd",
+    "trg_detalle_ventas_bu",
+    "trg_detalle_ventas_bd",
+    "trg_detalle_compras_bu",
+    "trg_detalle_compras_bd",
+    "trg_ventas_bd",
+    "trg_compras_bd",
+    "trg_ventas_bu",
+    "trg_compras_bu",
+    "trg_variantes_bi",
+    "trg_variantes_bu",
+    "trg_movimientos_stock_bi",
+    "trg_movimientos_stock_ai",
+}
+
+
+@pytest.fixture(scope="module")
+def sql_migracion() -> str:
+    cfg = Config(str(RAIZ / "alembic.ini"))
+    cfg.attributes["configurar_logging"] = False
+    buffer = io.StringIO()
+    cfg.output_buffer = buffer
+    command.upgrade(cfg, "head", sql=True)
+    return buffer.getvalue()
+
+
+def _bloque_create_table(sql: str, tabla: str) -> str:
+    m = re.search(rf"CREATE TABLE {tabla} \((.*?)\n\)[^;]*;", sql, re.S)
+    assert m, f"no se encontró CREATE TABLE {tabla}"
+    return m.group(1)
+
+
+def test_metadata_contiene_todas_las_tablas():
+    assert set(db.metadata.tables) == TABLAS_ESPERADAS
+
+
+def test_ddl_de_modelos_compila_para_mysql():
+    for tabla in db.metadata.sorted_tables:
+        ddl = str(CreateTable(tabla).compile(dialect=mysql.dialect()))
+        assert "ENGINE=InnoDB" in ddl and "CHARSET=utf8mb4" in ddl, tabla.name
+
+
+def test_migracion_crea_cada_tabla_con_las_columnas_del_modelo(sql_migracion):
+    for nombre, tabla in db.metadata.tables.items():
+        bloque = _bloque_create_table(sql_migracion, nombre)
+        for columna in tabla.columns:
+            assert re.search(rf"^\s*{columna.name} ", bloque, re.M), f"{nombre}.{columna.name}"
+
+
+def test_migracion_incluye_checks_e_indices_del_modelo(sql_migracion):
+    for tabla in db.metadata.tables.values():
+        for restriccion in tabla.constraints:
+            nombre = getattr(restriccion, "name", None)
+            if restriccion.__class__.__name__ == "CheckConstraint":
+                assert f"CONSTRAINT {nombre} CHECK" in sql_migracion, nombre
+            if restriccion.__class__.__name__ in {"UniqueConstraint", "ForeignKeyConstraint"}:
+                assert f"CONSTRAINT {nombre} " in sql_migracion, nombre
+        for indice in tabla.indexes:
+            assert f"INDEX {indice.name} ON {tabla.name}" in sql_migracion, indice.name
+    assert "CREATE FULLTEXT INDEX ft_productos_nombre_descripcion" in sql_migracion
+
+
+def test_sin_borrado_en_cascada(sql_migracion):
+    assert "CASCADE" not in sql_migracion.upper()
+    assert "SET NULL" not in sql_migracion.upper()
+
+
+def test_triggers_de_integridad(sql_migracion):
+    creados = set(re.findall(r"CREATE TRIGGER (\w+)", sql_migracion))
+    assert creados == TRIGGERS_ESPERADOS
+    # El stock solo cambia por el trigger AFTER INSERT de movimientos.
+    assert re.search(
+        r"trg_movimientos_stock_ai AFTER INSERT ON movimientos_stock FOR EACH ROW "
+        r"UPDATE variantes SET stock_actual = NEW.stock_posterior",
+        sql_migracion,
+    )
+
+
+def test_mensajes_de_signal_respetan_limite_de_mysql(sql_migracion):
+    for mensaje in re.findall(r"MESSAGE_TEXT = '([^']*)'", sql_migracion):
+        assert len(mensaje) <= 128, mensaje
+
+
+def test_secuencias_base(sql_migracion):
+    assert re.search(r"INSERT INTO secuencias .*'venta', 0", sql_migracion)
+    assert re.search(r"INSERT INTO secuencias .*'compra', 0", sql_migracion)
+
+
+def test_migracion_no_contiene_datos_de_prueba(sql_migracion):
+    inserts = re.findall(r"INSERT INTO (\w+)", sql_migracion)
+    assert set(inserts) <= {"secuencias", "alembic_version"}

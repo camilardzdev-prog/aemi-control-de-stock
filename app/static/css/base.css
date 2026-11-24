@@ -1,0 +1,222 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--fuente);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-primario);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--enfoque);
+}
+
+/* ---- Formularios -------------------------------------------------------- */
+.formulario {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.campo {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.campo label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-suave);
+}
+
+.campo input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-m);
+  background: var(--color-fondo-2);
+  color: var(--color-texto);
+  font: inherit;
+  transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+
+.campo input:hover {
+  border-color: var(--color-borde-fuerte);
+}
+
+.campo input:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  box-shadow: var(--enfoque);
+}
+
+.campo input[aria-invalid="true"] {
+  border-color: var(--color-peligro);
+}
+
+.campo-error {
+  font-size: 13px;
+  color: var(--color-peligro);
+}
+
+.campo-password {
+  position: relative;
+}
+
+.campo-password input {
+  padding-right: 52px;
+}
+
+.campo-password .boton-icono {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+}
+
+/* ---- Botones ------------------------------------------------------------ */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  min-height: 46px;
+  padding: 0 var(--espacio-5);
+  border: 1px solid transparent;
+  border-radius: var(--radio-m);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--transicion), background var(--transicion), border-color var(--transicion);
+}
+
+.boton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.boton-primario {
+  background: var(--gradiente-primario);
+  color: #1a1024;
+}
+
+.boton-primario:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.boton-secundario {
+  background: transparent;
+  border-color: var(--color-borde-fuerte);
+  color: var(--color-texto);
+}
+
+.boton-secundario:hover:not(:disabled) {
+  background: var(--color-superficie-2);
+}
+
+.boton-bloque {
+  width: 100%;
+}
+
+.boton-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radio-s);
+  background: transparent;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+}
+
+.boton-icono:hover {
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+}
+
+.boton-icono svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+/* ---- Alertas y avisos --------------------------------------------------- */
+.alerta {
+  padding: var(--espacio-3) var(--espacio-4);
+  border-radius: var(--radio-m);
+  font-size: 14px;
+}
+
+.alerta-error {
+  background: var(--color-peligro-suave);
+  border: 1px solid rgba(236, 111, 141, 0.35);
+  color: #ffc9d6;
+}
+
+.toasts {
+  position: fixed;
+  right: var(--espacio-4);
+  bottom: var(--espacio-4);
+  left: var(--espacio-4);
+  display: grid;
+  justify-items: end;
+  gap: var(--espacio-2);
+  pointer-events: none;
+  z-index: 50;
+}
+
+.toast {
+  max-width: 420px;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  box-shadow: var(--sombra-tarjeta);
+  pointer-events: auto;
+}
+
+.toast-exito {
+  border-color: rgba(99, 214, 160, 0.5);
+}
+
+.toast-error {
+  border-color: rgba(236, 111, 141, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

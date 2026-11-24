@@ -1,0 +1,58 @@
+-- =====================================================================
+-- aemicode-stock · PASO 1 de 2 · Base de datos y usuarios de MySQL
+-- =====================================================================
+-- Lo ejecuta UNA VEZ el administrador del servidor MySQL (root u otra cuenta
+-- con privilegios de administración), ANTES de `flask stock migrar`.
+--
+-- Antes de ejecutar, reemplazar TODOS los marcadores __ASI__:
+--   __DB_NAME__             nombre de la base           (ej.: aemicode_stock)
+--   __APP_HOST__            host desde donde conecta la app (ej.: localhost)
+--   __APP_PASSWORD__        contraseña de stock_app
+--   __MIGRATOR_PASSWORD__   contraseña de stock_migrator
+--   __BACKUP_PASSWORD__     contraseña de stock_backup
+--
+-- Contraseñas: generar una distinta para cada usuario, por ejemplo con
+--   python -c "import secrets; print(secrets.token_urlsafe(24))"
+-- y copiarlas SOLO a instance/.env. No guardar este archivo completado:
+-- borrarlo después de ejecutarlo.
+--
+-- PASO 2 (después de migrar): sql/grants_app.sql.template
+-- =====================================================================
+
+CREATE DATABASE IF NOT EXISTS `__DB_NAME__`
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------------
+-- Usuario de MIGRACIONES: crea y modifica el esquema (tablas, índices,
+-- triggers). Solo lo usa `flask stock migrar`. Es el DEFINER de los
+-- triggers: no eliminar esta cuenta mientras exista la base.
+-- ---------------------------------------------------------------------
+CREATE USER IF NOT EXISTS 'stock_migrator'@'__APP_HOST__'
+  IDENTIFIED BY '__MIGRATOR_PASSWORD__';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES,
+      TRIGGER, CREATE VIEW, SHOW VIEW, LOCK TABLES
+  ON `__DB_NAME__`.* TO 'stock_migrator'@'__APP_HOST__';
+
+-- ---------------------------------------------------------------------
+-- Usuario de RESPALDOS: lectura + lo necesario para mysqldump
+-- (--single-transaction --routines --triggers --no-tablespaces).
+-- ---------------------------------------------------------------------
+CREATE USER IF NOT EXISTS 'stock_backup'@'__APP_HOST__'
+  IDENTIFIED BY '__BACKUP_PASSWORD__';
+GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES, EVENT
+  ON `__DB_NAME__`.* TO 'stock_backup'@'__APP_HOST__';
+
+-- ---------------------------------------------------------------------
+-- Usuario de la APLICACIÓN: se crea acá SIN privilegios sobre tablas.
+-- Sus permisos por tabla se otorgan en el PASO 2, cuando las tablas existen.
+-- ---------------------------------------------------------------------
+CREATE USER IF NOT EXISTS 'stock_app'@'__APP_HOST__'
+  IDENTIFIED BY '__APP_PASSWORD__';
+
+-- ---------------------------------------------------------------------
+-- Solo si `flask stock migrar` falla con el error 1419
+-- ("You do not have the SUPER privilege and binary logging is enabled"):
+-- MySQL exige permitir que cuentas sin SUPER creen triggers cuando el
+-- binlog está activo. Descomentar y ejecutar como administrador:
+-- SET PERSIST log_bin_trust_function_creators = 1;
+-- ---------------------------------------------------------------------

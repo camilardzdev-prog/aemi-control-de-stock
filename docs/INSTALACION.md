@@ -1,0 +1,116 @@
+# Instalación
+
+> Estado: cubre la instalación completa de la base y del primer administrador
+> (Etapas 1–3). La puesta en servicio (servidor web, HTTPS, tareas programadas) se
+> completa en la Etapa 12.
+
+## Requisitos
+
+- Python 3.12
+- MySQL 8.0 o superior (recomendado 8.4 LTS), instalado y administrado por el negocio
+- Un usuario administrador de MySQL para el paso de creación de usuarios
+
+## 1. Copiar el sistema
+
+Descomprimir el paquete en una carpeta **que no sea pública en un servidor web**
+(por ejemplo `C:\aemicode-stock` o `/opt/aemicode-stock`).
+
+## 2. Entorno de Python
+
+```powershell
+cd C:\aemicode-stock
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
+```
+
+En Linux: `python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.lock`.
+
+## 3. Base de datos y usuarios (paso 1 de 2)
+
+1. Abrir `sql/grants.sql.template`, guardar una copia, reemplazar los marcadores
+   `__DB_NAME__`, `__APP_HOST__` y las tres contraseñas.
+2. Ejecutarla como administrador de MySQL:
+   ```powershell
+   mysql -u root -p < grants_completado.sql
+   ```
+3. **Borrar** la copia completada (contiene contraseñas).
+
+Se crean tres usuarios con permisos mínimos:
+
+| Usuario | Uso |
+|---|---|
+| `stock_app` | La aplicación en funcionamiento |
+| `stock_migrator` | Solo `flask stock migrar` (crea/actualiza el esquema) |
+| `stock_backup` | Solo respaldos |
+
+## 4. Configuración
+
+```powershell
+mkdir instance
+copy .env.example instance\.env
+```
+
+Completar `instance/.env`: `SECRET_KEY` (generar con el comando indicado en el archivo),
+datos de conexión y las contraseñas de los tres usuarios. Verificar:
+
+```powershell
+.\.venv\Scripts\flask.exe stock verificar-config --probar-db
+```
+
+## 5. Crear el esquema
+
+```powershell
+.\.venv\Scripts\flask.exe stock migrar
+.\.venv\Scripts\flask.exe stock estado-migracion
+```
+
+Para revisar el SQL sin ejecutarlo: `flask stock sql-migracion --salida esquema.sql`.
+
+Si `migrar` falla con el error **1419** (binlog activo), ver el comentario final de
+`sql/grants.sql.template`.
+
+## 6. Permisos de la aplicación (paso 2 de 2)
+
+Completar `sql/grants_app.sql.template` con los mismos `__DB_NAME__` y `__APP_HOST__` y
+ejecutarlo como administrador de MySQL. Desde ese momento `stock_app` puede operar, pero
+**no puede** borrar ni modificar movimientos de stock, auditoría ni detalles de ventas y compras.
+
+## 7. Datos del negocio y primer administrador
+
+```powershell
+.\.venv\Scripts\flask.exe stock instalar
+```
+
+El comando:
+
+1. aplica el esquema si falta (es seguro repetirlo);
+2. verifica la conexión y que `stock_app` tenga los permisos del paso 6;
+3. pide nombre del negocio, CUIT (opcional, se valida el dígito verificador), moneda
+   (ARS por defecto), zona horaria y los datos del primer administrador;
+4. crea **solo** la configuración del negocio y ese administrador. No carga productos,
+   categorías, proveedores ni datos de ejemplo.
+
+La contraseña no se muestra al escribirla, debe tener al menos 12 caracteres y se guarda
+con Argon2id (nunca en texto legible). Si algún dato es inválido no se guarda nada.
+Si el sistema ya está instalado, el comando se niega y no modifica ningún dato.
+
+## 8. Verificación integral
+
+```powershell
+.\.venv\Scripts\flask.exe stock verificar
+```
+
+Revisa conexión, versión del esquema, instalación, que el stock de cada variante coincida
+con la suma de sus movimientos y que el usuario de la aplicación no tenga privilegios de
+más. Termina con código 0 si todo está bien. Conviene ejecutarlo después de instalar, de
+actualizar y periódicamente.
+
+## Qué protege la base de datos por sí misma
+
+Aun ante un error de programación o un acceso directo con el usuario de la aplicación:
+
+- el stock nunca queda negativo y solo cambia registrando un movimiento;
+- los movimientos, la auditoría y los detalles de ventas y compras no se pueden modificar
+  ni borrar;
+- una venta o compra no se borra: solo se anula, y una vez anulada no cambia más;
+- los totales de ventas y compras deben cuadrar con sus importes.

@@ -1,0 +1,21 @@
+# Configuración de herramientas de desarrollo (no es un paquete instalable).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "mysql: requiere una base MySQL 8 de prueba (STOCK_TEST_DB_* en el entorno); se omite si no está configurada",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "instance"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S608", "E501"]
+# S608: los triggers se arman con nombres de tabla constantes, no con datos externos.
+"migrations/**" = ["E501", "S608"]

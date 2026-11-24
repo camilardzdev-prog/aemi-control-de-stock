@@ -1,0 +1,44 @@
+/* Tokens de diseño de AEMICODE Stock (tema oscuro violeta). */
+:root {
+  --color-fondo: #120e19;
+  --color-fondo-2: #17121f;
+  --color-superficie: #1d1727;
+  --color-superficie-2: #251e31;
+  --color-borde: #2f2640;
+  --color-borde-fuerte: #463a5c;
+
+  --color-texto: #efeaf6;
+  --color-texto-suave: #b3a9c4;
+  --color-texto-tenue: #857a98;
+
+  --color-primario: #b68ae6;
+  --color-primario-fuerte: #9a66d6;
+  --color-primario-suave: rgba(182, 138, 230, 0.16);
+  --gradiente-primario: linear-gradient(135deg, #a273de 0%, #c79bf0 100%);
+
+  --color-exito: #63d6a0;
+  --color-alerta: #f2c86b;
+  --color-peligro: #ec6f8d;
+  --color-peligro-suave: rgba(236, 111, 141, 0.12);
+
+  --radio-s: 8px;
+  --radio-m: 12px;
+  --radio-l: 18px;
+  --radio-xl: 24px;
+
+  --sombra-tarjeta: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --enfoque: 0 0 0 3px rgba(182, 138, 230, 0.45);
+
+  --fuente: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --fuente-titulo: Georgia, "Times New Roman", serif;
+
+  --espacio-1: 4px;
+  --espacio-2: 8px;
+  --espacio-3: 12px;
+  --espacio-4: 16px;
+  --espacio-5: 24px;
+  --espacio-6: 32px;
+  --espacio-7: 48px;
+
+  --transicion: 160ms ease;
+}

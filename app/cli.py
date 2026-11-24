@@ -1,0 +1,199 @@
+"""Comandos de administración:  flask stock <comando>
+
+Pensados para que el comprador opere su instalación de forma autónoma.
+Ninguno recibe contraseñas por argumento (quedarían en el historial de la consola).
+"""
+
+from __future__ import annotations
+
+import click
+from flask import Flask, current_app
+from flask.cli import AppGroup
+
+stock_cli = AppGroup("stock", help="Administración de aemicode-stock.")
+
+
+@stock_cli.command("verificar-config")
+@click.option("--probar-db", is_flag=True, help="Además, intenta conectarse a MySQL.")
+def verificar_config(probar_db: bool) -> None:
+    """Muestra la configuración efectiva (sin secretos) y valida la conexión opcionalmente."""
+    cfg = current_app.config
+    url = cfg["SQLALCHEMY_DATABASE_URI"]
+    click.echo(f"Versión ............ {cfg['APP_VERSION']}")
+    click.echo(f"Entorno ............ {cfg['APP_ENV']}")
+    click.echo(f"Carpeta instance ... {current_app.instance_path}")
+    click.echo(f"Zona horaria ....... {cfg['APP_TIMEZONE']}")
+    click.echo(f"Cookie segura ...... {'sí' if cfg['SESSION_COOKIE_SECURE'] else 'no'}")
+    click.echo(
+        "MySQL .............. "
+        f"{getattr(url, 'username', '?')}@{getattr(url, 'host', '?')}:"
+        f"{getattr(url, 'port', '?')}/{getattr(url, 'database', '?')}"
+    )
+    if probar_db:
+        from app.services.salud import base_de_datos_disponible
+
+        if base_de_datos_disponible():
+            click.secho("Conexión a MySQL .. OK", fg="green")
+        else:
+            click.secho("Conexión a MySQL .. FALLÓ (ver instance/logs/app.log)", fg="red")
+            raise SystemExit(1)
+
+
+def _alembic_config():
+    from alembic.config import Config
+
+    from app.config import PROJECT_ROOT
+
+    cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
+    cfg.attributes["configurar_logging"] = True
+    # Solo en tests: URL de migración explícita (en uso normal sale de DB_MIGRATOR_*).
+    if current_app.config.get("MIGRACION_URL") is not None:
+        cfg.attributes["url"] = current_app.config["MIGRACION_URL"]
+        cfg.attributes["configurar_logging"] = False
+    return cfg
+
+
+@stock_cli.command("migrar")
+def migrar() -> None:
+    """Aplica las migraciones pendientes con el usuario DB_MIGRATOR_USER."""
+    from alembic import command
+
+    click.echo("Aplicando migraciones con el usuario de migraciones…")
+    command.upgrade(_alembic_config(), "head")
+    click.secho("Esquema actualizado.", fg="green")
+
+
+@stock_cli.command("estado-migracion")
+def estado_migracion() -> None:
+    """Muestra la versión de esquema aplicada en la base y la esperada por el código."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    click.echo("Versión esperada por el código:")
+    command.heads(cfg)
+    click.echo("Versión aplicada en la base:")
+    command.current(cfg)
+
+
+@stock_cli.command("sql-migracion")
+@click.option(
+    "--salida",
+    type=click.Path(dir_okay=False, writable=True),
+    help="Archivo donde guardar el SQL (por defecto se imprime en pantalla).",
+)
+def sql_migracion(salida: str | None) -> None:
+    """Genera el SQL de las migraciones SIN conectarse a la base (para revisión)."""
+    import io
+
+    from alembic import command
+
+    cfg = _alembic_config()
+    buffer = io.StringIO()
+    cfg.output_buffer = buffer
+    command.upgrade(cfg, "head", sql=True)
+    if salida:
+        with open(salida, "w", encoding="utf-8") as archivo:
+            archivo.write(buffer.getvalue())
+        click.echo(f"SQL guardado en {salida}")
+    else:
+        click.echo(buffer.getvalue())
+
+
+@stock_cli.command("instalar")
+@click.option("--sin-migrar", is_flag=True, help="No aplicar migraciones (ya están aplicadas).")
+def instalar(sin_migrar: bool) -> None:
+    """Instalación limpia: esquema + datos del negocio + primer administrador.
+
+    No carga datos de ejemplo. Se niega a ejecutarse si el sistema ya está instalado.
+    """
+    from app.extensions import db
+    from app.services import instalacion
+    from app.services.salud import base_de_datos_disponible
+    from app.services.transacciones import ejecutar_transaccion
+
+    cfg = current_app.config
+    click.secho("== Instalación de AEMICODE Stock ==", bold=True)
+
+    if not sin_migrar:
+        click.echo("1/4 Aplicando el esquema de base de datos…")
+        from alembic import command
+
+        command.upgrade(_alembic_config(), "head")
+
+    click.echo("2/4 Verificando conexión y permisos del usuario de la aplicación…")
+    if not base_de_datos_disponible():
+        _fallar("No hay conexión con MySQL usando DB_APP_USER (ver instance/logs/app.log).")
+    faltantes = instalacion.permisos_de_escritura_faltantes(db.engine)
+    if faltantes:
+        _fallar(
+            f"El usuario de la aplicación no puede escribir en: {', '.join(faltantes)}.\n"
+            "Ejecutá sql/grants_app.sql.template como administrador de MySQL "
+            "y volvé a correr `flask stock instalar`."
+        )
+    if ejecutar_transaccion(instalacion.ya_instalado):
+        _fallar("El sistema ya está instalado. No se modificó ningún dato.")
+
+    click.echo("3/4 Datos del negocio")
+    negocio = click.prompt("  Nombre del negocio")
+    cuit = click.prompt("  CUIT (opcional, Enter para omitir)", default="", show_default=False)
+    moneda = click.prompt("  Moneda (código ISO 4217)", default="ARS")
+    simbolo = click.prompt("  Símbolo de la moneda", default="$")
+    zona = click.prompt("  Zona horaria", default=cfg["APP_TIMEZONE"])
+
+    click.echo("4/4 Primer administrador")
+    nombre = click.prompt("  Nombre y apellido")
+    email = click.prompt("  Email (se usa para iniciar sesión)")
+    click.echo("  Contraseña: mínimo 12 caracteres; no se muestra al escribir.")
+    password = click.prompt("  Contraseña", hide_input=True, confirmation_prompt="  Repetila")
+
+    datos = instalacion.DatosInstalacion(
+        negocio_nombre=negocio,
+        negocio_cuit=cuit,
+        moneda_codigo=moneda,
+        moneda_simbolo=simbolo,
+        zona_horaria=zona,
+        admin_nombre=nombre,
+        admin_email=email,
+        admin_password=password,
+    )
+    from app.errors import AppError
+
+    try:
+        admin = ejecutar_transaccion(
+            lambda s: instalacion.instalar(s, datos, version=cfg["APP_VERSION"])
+        )
+    except AppError as exc:
+        click.secho(f"No se instaló: {exc.message}", fg="red")
+        campos = (exc.details or {}).get("campos", {})
+        for campo, problema in campos.items():
+            problemas = problema if isinstance(problema, list) else [problema]
+            for p in problemas:
+                click.secho(f"  - {campo}: {p}", fg="red")
+        raise SystemExit(1) from None
+
+    click.secho("Instalación completada.", fg="green")
+    click.echo(f"  Administrador: {admin.email}")
+    click.echo("  Siguiente paso recomendado: `flask stock verificar`.")
+
+
+@stock_cli.command("verificar")
+def verificar() -> None:
+    """Chequeo integral: conexión, esquema, instalación, conciliación de stock y privilegios."""
+    from app.services.verificacion import ejecutar_chequeos
+
+    chequeos = ejecutar_chequeos()
+    for c in chequeos:
+        click.secho(
+            f"[{'OK' if c.ok else 'FALLA'}] {c.nombre}: {c.detalle}", fg="green" if c.ok else "red"
+        )
+    if not all(c.ok for c in chequeos):
+        raise SystemExit(1)
+
+
+def _fallar(mensaje: str) -> None:
+    click.secho(mensaje, fg="red")
+    raise SystemExit(1)
+
+
+def register_cli(app: Flask) -> None:
+    app.cli.add_command(stock_cli)
