@@ -70,11 +70,12 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `GET /api/v1/categorias/{id}` | `productos.ver` | Detalle |
 | `POST /api/v1/categorias` | `categorias.editar` | Alta (idempotente) |
 | `PATCH /api/v1/categorias/{id}` | `categorias.editar` | `nombre`, `descripcion`, `activo` |
-| `GET /api/v1/productos` | `productos.ver` | Listado: `q` (nombre, prefijo de SKU o código de barras), `categoria_id`, `estado` (`agotado`, `bajo`), `activo` (`1`, `0`, `todos`), `orden` (`nombre`, `creado_en`, `stock`) |
+| `GET /api/v1/productos` | `productos.ver` | Listado: `q` (palabras del nombre o la descripción, prefijo de SKU o código de barras exacto; ver *Búsqueda*), `categoria_id`, `estado` (`agotado`, `bajo`), `activo` (`1`, `0`, `todos`), `orden` (`nombre`, `creado_en`, `stock`) |
 | `GET /api/v1/productos/{id}` | `productos.ver` | Detalle con variantes |
 | `POST /api/v1/productos` | `productos.editar` | Alta con variantes y `stock_inicial` (idempotente) |
 | `PATCH /api/v1/productos/{id}` | `productos.editar` | `nombre`, `descripcion`, `categoria_id`, `activo`, `tiene_variantes: true` |
 | `POST /api/v1/productos/{id}/variantes` | `productos.editar` | Nueva variante (solo productos con variantes) |
+| `GET /api/v1/variantes` | `productos.ver` | Buscador rápido: `q` (obligatorio, hasta 100 caracteres), `con_stock` (`0`, `1`), `limite` (1–50, por defecto 20). Variantes activas de productos activos, cada una con `producto` (`id`, `nombre`, `imagen_url`); costos solo con `productos.ver_costos`. Orden: código exacto, prefijo de SKU, nombre por relevancia |
 | `GET /api/v1/variantes/{id}` | `productos.ver` | Detalle de variante |
 | `PATCH /api/v1/variantes/{id}` | `productos.editar` | `sku`, `codigo_barras`, `atributos`, precios, `stock_minimo`, `activo` |
 | `POST /api/v1/productos/{id}/imagen` | `productos.editar` | `multipart/form-data`, campo `imagen` (JPEG/PNG/WEBP) |
@@ -128,6 +129,22 @@ de esa categoría antes de descuentos (el descuento corresponde a la venta compl
 Las respuestas nunca incluyen el hash de la contraseña ni datos internos de sesión.
 `precio_compra`, `margen` y `margen_porcentaje` solo se incluyen con `productos.ver_costos`.
 El stock (`stock_actual`) es de solo lectura: cambia únicamente con movimientos.
+
+## Búsqueda
+
+`GET /api/v1/variantes?q=` y el filtro `q` de `GET /api/v1/productos` buscan por tres
+caminos, cada uno con su índice (nunca `LIKE '%texto%'`, que recorre la tabla completa):
+
+- **Código de barras**: coincidencia exacta.
+- **SKU**: por prefijo (`REM-00` encuentra `REM-0012-M`).
+- **Nombre y descripción**: índice FULLTEXT. Cada palabra se busca como comienzo de
+  palabra y todas deben aparecer, en cualquier orden y sin importar tildes ni mayúsculas
+  (`azul rem` encuentra "Remera de algodón azul").
+
+Límites del índice FULLTEXT de MySQL con su configuración por defecto: las palabras de
+menos de 3 letras y las palabras vacías de su lista (en inglés: "the", "with"...) se
+ignoran. Si el texto no tiene ninguna palabra útil (por ejemplo `ab`), el nombre se busca
+por prefijo. Un fragmento del medio de una palabra (`mera` dentro de "Remera") no coincide.
 
 ## Concurrencia
 

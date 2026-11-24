@@ -23,7 +23,7 @@ from app.schemas.catalogo import (
 )
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import catalogo, imagenes
+from app.services import busqueda, catalogo, imagenes
 from app.services.transacciones import ejecutar_transaccion
 
 ESTADOS = ("agotado", "bajo")
@@ -126,6 +126,38 @@ def variantes_actualizar(payload, session, variante_id: int):
         session, variante_id, cambios, actor_id=usuario_actual_id()
     )
     return 200, catalogo.serializar_variante(variante, ver_costos=True)
+
+
+@bp.get("/variantes")
+@requiere_permiso("productos.ver")
+def variantes_buscar():
+    """Buscador de ventas y movimientos: variantes con el nombre de su producto, en una
+    sola consulta (código de barras exacto, SKU por prefijo o palabras del nombre)."""
+    texto = (request.args.get("q") or "").strip()
+    errores = {}
+    if not texto:
+        errores["q"] = "Escribí qué buscar."
+    elif len(texto) > busqueda.LONGITUD_MAXIMA:
+        errores["q"] = f"Máximo {busqueda.LONGITUD_MAXIMA} caracteres."
+    con_stock = request.args.get("con_stock", "0")
+    if con_stock not in ("0", "1"):
+        errores["con_stock"] = "Valores: 0, 1"
+    limite = _entero_opcional("limite")
+    if limite is None:
+        limite = busqueda.LIMITE_DEFECTO
+    elif not 1 <= limite <= busqueda.LIMITE_MAXIMO:
+        errores["limite"] = f"Entre 1 y {busqueda.LIMITE_MAXIMO}."
+    if errores:
+        raise ValidacionError(details={"campos": errores})
+    return ok(
+        busqueda.buscar_variantes(
+            db.session,
+            texto,
+            con_stock=con_stock == "1",
+            limite=limite,
+            ver_costos=_ver_costos(),
+        )
+    )
 
 
 @bp.get("/variantes/<int:variante_id>")

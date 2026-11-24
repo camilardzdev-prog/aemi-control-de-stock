@@ -4,6 +4,24 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Etapa 2 (ciclo de mejoras) — Búsqueda rápida
+- Nuevo `GET /api/v1/variantes?q=&con_stock=&limite=` (`services/busqueda.py`): devuelve
+  cada variante con el nombre de su producto en **una sola consulta**. El buscador de
+  Ventas y Movimientos (`core/selector.js`) hace ahora 1 petición en lugar de 1 + N
+  (antes pedía el detalle de cada producto encontrado, uno por uno).
+- La búsqueda usa solo índices: código de barras exacto, prefijo de SKU y el índice
+  FULLTEXT ya existente sobre nombre y descripción (palabras en cualquier orden, por
+  prefijo, sin importar tildes). Se eliminó `LIKE '%texto%'` del listado de productos.
+- El listado de productos con `q` calcula stock y precios solo de los productos
+  encontrados, no de todo el catálogo.
+- Medido con 20.000 productos y 35.000 variantes: buscador de 130–305 ms a 3–28 ms;
+  listado con búsqueda de 130–295 ms a 6–92 ms. `EXPLAIN` confirma uso de
+  `ft_productos_nombre_descripcion`, `uq_variantes_sku` y claves primarias.
+- Cambio de comportamiento: un fragmento del medio de una palabra ya no coincide
+  (`mera` no encuentra "Remera"); a cambio, las palabras se encuentran en cualquier orden
+  ("remera azul" encuentra "Remera de algodón azul") y también en la descripción.
+- Sin migraciones: el índice FULLTEXT ya existía desde la migración 0001.
+
 ### Etapa 1 (ciclo de mejoras) — Precisión y redondeo comercial
 - Nuevo módulo único `app/precision.py`: todo redondeo pasa por ahí, con **redondeo
   comercial `ROUND_HALF_UP`** (0,125 → 0,13; 12,25 % → 12,3 %) en lugar del bancario por

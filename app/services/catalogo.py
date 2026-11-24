@@ -10,7 +10,7 @@ Reglas:
 
 from __future__ import annotations
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app import precision
@@ -418,7 +418,19 @@ def consulta_productos(
     activo: str = "1",
     estado: str | None = None,
 ):
-    """Consulta del listado con agregados de variantes activas (sin costos)."""
+    """Consulta del listado con agregados de variantes activas (sin costos).
+
+    Con texto, primero se obtienen los productos que coinciden (nombre por FULLTEXT, SKU
+    por prefijo y código exacto, cada uno con su índice: services/busqueda.py) y los
+    agregados se calculan solo sobre ellos, no sobre todo el catálogo.
+    """
+    coincidentes = None
+    if texto:
+        from app.services.busqueda import ids_productos  # diferido: busqueda usa este módulo
+
+        candidatos = ids_productos(texto).subquery()
+        coincidentes = select(candidatos.c.id).distinct().subquery()
+
     agregados = (
         select(
             Variante.producto_id.label("producto_id"),
@@ -442,8 +454,10 @@ def consulta_productos(
         )
         .where(Variante.activo.is_(True))
         .group_by(Variante.producto_id)
-        .subquery()
     )
+    if coincidentes is not None:
+        agregados = agregados.join(coincidentes, coincidentes.c.id == Variante.producto_id)
+    agregados = agregados.subquery()
     consulta = (
         select(
             Producto,
@@ -458,19 +472,8 @@ def consulta_productos(
         .outerjoin(agregados, agregados.c.producto_id == Producto.id)
         .outerjoin(Categoria, Categoria.id == Producto.categoria_id)
     )
-    if texto:
-        coincide_variante = select(Variante.producto_id).where(
-            or_(
-                Variante.sku.like(patron_like(texto, prefijo=True), escape="\\"),
-                Variante.codigo_barras == texto,
-            )
-        )
-        consulta = consulta.where(
-            or_(
-                Producto.nombre.like(patron_like(texto), escape="\\"),
-                Producto.id.in_(coincide_variante),
-            )
-        )
+    if coincidentes is not None:
+        consulta = consulta.join(coincidentes, coincidentes.c.id == Producto.id)
     if categoria_id is not None:
         consulta = consulta.where(Producto.categoria_id == categoria_id)
     if activo in ("0", "1"):
