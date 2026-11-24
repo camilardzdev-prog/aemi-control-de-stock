@@ -134,6 +134,30 @@ def test_importe_maximo_exacto_y_excedido_sin_error_500(admin, engine_directo):
     assert r.status_code == 422
 
 
+def test_notacion_cientifica_rechazada_en_la_api(admin, engine_directo):
+    productos_antes = (
+        engine_directo.connect().execute(text("SELECT COUNT(*) FROM productos")).scalar()
+    )
+    for precio in ("1e3", "1E3", "+100", "1_000"):
+        r = admin.post(
+            "/api/v1/productos",
+            {
+                "nombre": "Científico",
+                "variantes": [
+                    {"sku": "PRE-CIENT", "precio_compra": "1.00", "precio_venta": precio}
+                ],
+            },
+        )
+        assert r.status_code == 422, precio
+        assert "precio_venta" in str(r.get_json()["error"]["details"]), precio
+    r = _vender(admin, [{"variante_id": V["PRE-A"], "cantidad": 1}], descuento="1e0")
+    assert r.status_code == 422 and "descuento" in r.get_json()["error"]["details"]["campos"]
+    assert (
+        engine_directo.connect().execute(text("SELECT COUNT(*) FROM productos")).scalar()
+        == productos_antes
+    )
+
+
 def test_compra_con_costos_exactos_y_tope(admin, engine_directo):
     proveedor = admin.post(
         "/api/v1/proveedores", {"nombre_comercial": "Proveedor Precisión"}

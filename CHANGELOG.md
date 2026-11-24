@@ -4,6 +4,22 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Cierre de los hallazgos de la auditoría de la Etapa 1
+- **Importes en el servidor**: el campo `Dinero` acepta como texto solo dígitos ASCII
+  con punto o coma decimal, igual que el navegador. Se rechazan la notación científica
+  (`1e3`), `+5`, `1_000`, `.5`, separadores de miles, `Infinity`/`NaN` y dígitos de otros
+  alfabetos, con el mensaje "Importe inválido". Aplica a precios, costos de compra,
+  descuentos, totales esperados e importación de planillas.
+- **Aviso de importe máximo en pantalla** (999.999.999.999,99, el mismo tope del
+  servidor): en Ventas, si el subtotal lo supera se muestra el aviso y no se puede
+  confirmar; el descuento y los precios del alta de productos se validan al escribir y
+  no se envían si son inválidos o superan el máximo. Un test comprueba que el tope del
+  navegador y el del servidor sean el mismo.
+- **`docs/BACKUPS.md`**: orden de restauración (crear los usuarios de MySQL antes, cargar
+  como administrador), por qué importa el DEFINER de los triggers (errores 1227 y 1449),
+  cómo verificarlo y qué hacer si cambió el host. La carga en Windows usa `cmd /c` con `<`
+  en lugar de `Get-Content | mysql`, que puede alterar tildes y eñes en PowerShell 5.1.
+
 ### Etapa 4 (ciclo de mejoras) — Gmail y cierre autónomo
 - **Gmail / Google Workspace**: detección automática (`smtp.gmail.com`, relay de
   Workspace o cuenta `@gmail.com`) y guía en `.env.example` (contraseña de aplicación con

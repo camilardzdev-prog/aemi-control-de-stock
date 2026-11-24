@@ -1,7 +1,7 @@
 import { api, ErrorApi, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
-import { aCentavos, aTexto, lineaCentavos, sumarCentavos } from "../core/decimal.js";
+import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -51,14 +51,19 @@ function vaciarCarrito() {
 }
 
 function actualizarTotal() {
-  const { total, descuento } = totalEstimado();
+  const { subtotal, total } = totalEstimado();
   const errorDescuento = form.querySelector('[data-error="descuento"]');
-  const invalido = descuento === null || descuento < 0n;
-  errorDescuento.textContent = invalido ? "Importe inválido: usá hasta 2 decimales (ej. 1500,50)." : "";
-  errorDescuento.hidden = !invalido;
-  form.descuento.toggleAttribute("aria-invalid", invalido);
-  document.getElementById("total").textContent = dinero(total > 0n ? total : 0n);
-  document.getElementById("confirmar").disabled = carrito.size === 0 || invalido;
+  const mensajeDescuento = errorImporte(form.descuento.value);
+  errorDescuento.textContent = mensajeDescuento || "";
+  errorDescuento.hidden = !mensajeDescuento;
+  form.descuento.toggleAttribute("aria-invalid", Boolean(mensajeDescuento));
+  // El servidor rechaza una venta cuyo subtotal pase el máximo: se avisa antes de enviarla.
+  const errorTotal = document.getElementById("error-total");
+  const excedido = excedeMaximo(subtotal);
+  errorTotal.textContent = excedido ? `${MENSAJE_MAXIMO} Reducí cantidades o dividí la venta.` : "";
+  errorTotal.hidden = !excedido;
+  document.getElementById("total").textContent = excedido ? "—" : dinero(total > 0n ? total : 0n);
+  document.getElementById("confirmar").disabled = carrito.size === 0 || Boolean(mensajeDescuento) || excedido;
 }
 
 function agregar(variante, producto) {

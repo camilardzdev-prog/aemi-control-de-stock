@@ -31,22 +31,95 @@ Ver `SERVICIO.md`. Cada ejecución queda registrada en `instance/logs/tareas.log
 
 ## Restaurar (operación destructiva)
 
-Restaurar **reemplaza** los datos actuales por los del respaldo. Hacelo solo si estás
-segura de que es necesario y, antes, hacé un respaldo del estado actual.
+Restaurar **reemplaza** los datos actuales por los del respaldo. Hacelo solo si es
+necesario y, antes, respaldá el estado actual.
 
-1. Detené el sistema (cerrá el servidor web).
-2. Respaldá el estado actual: `flask stock backup`.
-3. Como administrador de MySQL, recreá la base y cargá el respaldo:
+### Por qué importa el orden
+
+El respaldo incluye los triggers que protegen el stock y el historial. Cada trigger guarda
+su **DEFINER**: la cuenta de MySQL que lo creó (`stock_migrator`) **con su host**, por
+ejemplo `` `stock_migrator`@`127.0.0.1` ``. Eso tiene dos consecuencias:
+
+- **El respaldo se carga como administrador de MySQL** (`root` u otra cuenta con privilegios
+  de administración). Crear triggers a nombre de otra cuenta requiere el privilegio
+  `SET_ANY_DEFINER` (`SET_USER_ID` en MySQL 8.0); con una cuenta común la carga falla con
+  el **error 1227**.
+- **Esa cuenta tiene que existir en el servidor, con ese mismo host.** Si no existe, la
+  restauración termina sin error, pero la primera venta o movimiento falla con el
+  **error 1449** ("The user specified as a definer does not exist").
+
+Por eso los usuarios de MySQL se crean **antes** de cargar el respaldo.
+
+### Paso a paso
+
+1. **Detené el sistema** (el servicio o la tarea `servidor`, ver `SERVICIO.md`).
+2. **Respaldá el estado actual**, si la base todavía existe: `flask stock backup`.
+3. **Averiguá el DEFINER del respaldo** (no muestra contraseñas):
    ```powershell
-   mysql -u root -p -e "DROP DATABASE aemicode_stock; CREATE DATABASE aemicode_stock CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+   Select-String -Path .\instance\backups\ARCHIVO.sql -Pattern 'DEFINER=`[^`]+`@`[^`]+`' | Select-Object -First 1 | ForEach-Object { $_.Matches[0].Value }
+   ```
+   En Linux: `grep -o -m1 'DEFINER=`[^`]*`@`[^`]*`' ARCHIVO.sql`. Anotá el host (lo que
+   va después de `@`).
+4. **Comprobá que existan los usuarios**, como administrador de MySQL:
+   ```sql
+   SELECT user, host FROM mysql.user WHERE user IN ('stock_app', 'stock_migrator', 'stock_backup');
+   ```
+   - **Mismo servidor de siempre:** ya existen; seguí con el paso 5.
+   - **Servidor nuevo o reinstalado:** creálos con `sql/grants.sql.template` (paso 3 de
+     `INSTALACION.md`), usando como `__APP_HOST__` **el host del paso 3**, y completá
+     `instance/.env` con las contraseñas nuevas. **No** ejecutes `flask stock migrar`: el
+     esquema viene en el respaldo.
+   - **El host cambió** (por ejemplo, antes `127.0.0.1` y ahora `localhost`, o la aplicación
+     pasó a otro equipo): ver "Si cambió el host", más abajo.
+5. **Recreá la base y cargá el respaldo como administrador.** En Windows usá `cmd /c` con
+   `<`: pasa el archivo byte por byte. (Con `Get-Content ... | mysql`, PowerShell 5.1 puede
+   cambiar las tildes y las eñes por `?`.)
+   ```powershell
+   mysql -u root -p -e "DROP DATABASE IF EXISTS aemicode_stock; CREATE DATABASE aemicode_stock CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
    ```
    ```powershell
-   Get-Content .\instance\backups\ARCHIVO.sql | mysql -u root -p aemicode_stock
+   cmd /c "mysql -u root -p --default-character-set=utf8mb4 aemicode_stock < .\instance\backups\ARCHIVO.sql"
    ```
-4. Volvé a otorgar los permisos de la aplicación (`sql/grants_app.sql.template`).
-5. Verificá: `flask stock estado-migracion` y `flask stock verificar`
-   (la conciliación de stock debe dar OK).
-6. Iniciá el sistema.
+   En Linux: `mysql -u root -p --default-character-set=utf8mb4 aemicode_stock < ARCHIVO.sql`.
+6. **Otorgá los permisos de la aplicación** con `sql/grants_app.sql.template` (mismo
+   `__APP_HOST__` con el que se conecta la aplicación). Repetirlo no causa problemas.
+7. **Verificá:**
+   - `flask stock estado-migracion` y `flask stock verificar`: todo OK, incluida la
+     conciliación de stock;
+   - que el DEFINER exista: 
+     ```sql
+     SELECT DISTINCT t.DEFINER, (SELECT COUNT(*) FROM mysql.user u
+       WHERE CONCAT(u.user, '@', u.host) = t.DEFINER) AS existe
+     FROM information_schema.TRIGGERS t WHERE t.TRIGGER_SCHEMA = 'aemicode_stock';
+     ```
+     Tiene que dar `existe = 1`.
+8. **Iniciá el sistema.**
+
+### Si cambió el host
+
+La aplicación se conecta con las cuentas del **host nuevo**, pero los triggers siguen
+ejecutándose como `stock_migrator` del **host original**. Lo recomendado es no editar el
+respaldo y crear, además, una cuenta `stock_migrator` para el host original, **bloqueada**:
+nadie puede iniciar sesión con ella, pero los triggers funcionan (MySQL usa el mismo
+mecanismo para sus cuentas internas).
+
+Como administrador de MySQL, reemplazando `HOST_ORIGINAL` (paso 3) y la base si no es
+`aemicode_stock`:
+
+```sql
+CREATE USER IF NOT EXISTS 'stock_migrator'@'HOST_ORIGINAL' ACCOUNT LOCK;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES,
+      TRIGGER, CREATE VIEW, SHOW VIEW, LOCK TABLES
+  ON `aemicode_stock`.* TO 'stock_migrator'@'HOST_ORIGINAL';
+```
+
+Después creá las cuentas del host nuevo con `sql/grants.sql.template` (si no existen) y
+seguí desde el paso 5. Si la base ya estaba restaurada y aparece el error 1449, alcanza con
+crear esta cuenta: **no** hace falta volver a restaurar.
+
+Mientras existan triggers creados por esa cuenta, no la borres. Si más adelante se aplica
+una migración nueva con `flask stock migrar`, los triggers que se vuelvan a crear quedan a
+nombre de la cuenta del host nuevo.
 
 ## Retención
 

@@ -4,6 +4,27 @@
 
 const PATRON = /^(-)?(\d{1,15})(?:[.,](\d{0,2}))?$/;
 
+// Mismo tope que el servidor (app/precision.py, columnas DECIMAL(14,2)): 999.999.999.999,99.
+export const IMPORTE_MAXIMO_CENTAVOS = 99999999999999n;
+export const MENSAJE_MAXIMO = "Supera el importe máximo permitido ($ 999.999.999.999,99).";
+
+/** true si el importe (en centavos) pasa el máximo que acepta el sistema. */
+export const excedeMaximo = (centavos) => centavos !== null && centavos > IMPORTE_MAXIMO_CENTAVOS;
+
+/**
+ * Valida un importe escrito por el usuario. Devuelve null si es válido o el mensaje a
+ * mostrar: formato inválido, negativo (salvo `permitirNegativo`) o mayor al máximo.
+ */
+export function errorImporte(texto, { obligatorio = false, permitirNegativo = false } = {}) {
+  const limpio = String(texto ?? "").trim();
+  if (limpio === "") return obligatorio ? "Obligatorio." : null;
+  const centavos = aCentavos(limpio);
+  if (centavos === null) return "Importe inválido: usá hasta 2 decimales (ej. 1500,50).";
+  if (!permitirNegativo && centavos < 0n) return "No puede ser negativo.";
+  if (excedeMaximo(centavos)) return MENSAJE_MAXIMO;
+  return null;
+}
+
 /** "1.500,50" / "1500.50" / "1500,5" / "1500" -> 150050n. Devuelve null si es inválido. */
 export function aCentavos(texto) {
   if (texto === null || texto === undefined) return null;

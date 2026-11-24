@@ -1,6 +1,6 @@
 import { api, ErrorApi, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
-import { aCentavos, aTexto } from "../core/decimal.js";
+import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
 import { cargador } from "../core/carga.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
@@ -10,6 +10,15 @@ const importeTexto = (texto) => {
   const centavos = aCentavos(texto);
   return centavos === null ? texto : aTexto(centavos);
 };
+
+// Muestra al instante si un precio es inválido o supera el máximo que acepta el sistema.
+function validarPrecio(input) {
+  const mensaje = errorImporte(input.value, { obligatorio: true });
+  const error = input.parentElement.querySelector(".campo-error");
+  input.toggleAttribute("aria-invalid", Boolean(mensaje));
+  if (error) { error.textContent = mensaje || ""; error.hidden = !mensaje; }
+  return !mensaje;
+}
 
 const filtros = document.getElementById("filtros");
 const lista = document.getElementById("lista");
@@ -114,8 +123,8 @@ function filaVariante() {
       campo("codigo_barras", "Código de barras", { maxlength: 64 }),
     ),
     h("div", { class: "fila-form" },
-      campo("precio_compra", "Precio de compra", { inputmode: "decimal", required: true }),
-      campo("precio_venta", "Precio de venta", { inputmode: "decimal", required: true }),
+      campo("precio_compra", "Precio de compra", { inputmode: "decimal", required: true, oninput: (e) => validarPrecio(e.target) }),
+      campo("precio_venta", "Precio de venta", { inputmode: "decimal", required: true, oninput: (e) => validarPrecio(e.target) }),
       campo("stock_minimo", "Stock mínimo", { inputmode: "numeric", value: "0" }),
       campo("stock_inicial", "Stock inicial", { inputmode: "numeric", value: "0" }),
     ),
@@ -185,6 +194,12 @@ function aplanarErrores(campos) {
 
 form.addEventListener("submit", async (evento) => {
   evento.preventDefault();
+  const precios = [...form.querySelectorAll('[name="precio_compra"], [name="precio_venta"]')];
+  const invalidos = precios.filter((input) => !validarPrecio(input));
+  if (invalidos.length) {
+    invalidos[0].focus(); // el aviso ya está junto al campo; no se envía nada
+    return;
+  }
   const boton = form.querySelector("[type=submit]");
   ocupado(boton, true, "Guardando…");
   try {

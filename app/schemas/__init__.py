@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+import math
+import re
+from decimal import Decimal
 from typing import Any
 
 from marshmallow import RAISE, Schema, ValidationError, fields, pre_load
@@ -34,18 +36,33 @@ class EsquemaBase(Schema):
 
 
 class Dinero(fields.Field):
-    """Importe no negativo con hasta 2 decimales. Acepta número o texto ("1500.50")."""
+    """Importe no negativo con hasta 2 decimales. Acepta número o texto ("1500.50").
+
+    Como texto solo se aceptan dígitos con punto o coma decimal, igual que el navegador
+    (``static/js/core/decimal.js``): se rechazan la notación científica ("1e3"), los
+    separadores de miles, "_", "+", ".5", "Infinity" y "NaN". Un número JSON (por ejemplo
+    1500.5) se toma por su valor exacto.
+    """
 
     MAXIMO = precision.IMPORTE_MAXIMO
     CENTAVOS = Decimal("0.01")
+    TEXTO = re.compile(r"-?[0-9]+(?:[.,][0-9]*)?")  # solo dígitos ASCII (no "١٢٣" ni "１２")
+    MENSAJE_TEXTO = "Importe inválido: usá solo números y hasta 2 decimales (ej. 1500.50)."
 
     def _deserialize(self, value, attr, data, **kwargs) -> Decimal:
         if isinstance(value, bool) or not isinstance(value, (int, float, str)):
             raise ValidationError("Debe ser un importe numérico.")
-        try:
-            importe = Decimal(str(value).strip().replace(",", "."))
-        except InvalidOperation:
-            raise ValidationError("Importe inválido.") from None
+        if isinstance(value, str):
+            texto = value.strip()
+            if not self.TEXTO.fullmatch(texto):
+                raise ValidationError(self.MENSAJE_TEXTO)
+            importe = Decimal(texto.replace(",", "."))
+        elif isinstance(value, float):
+            if not math.isfinite(value):
+                raise ValidationError("Importe inválido.")
+            importe = precision.a_decimal(value)
+        else:
+            importe = Decimal(value)
         if not importe.is_finite():
             raise ValidationError("Importe inválido.")
         if importe != importe.quantize(self.CENTAVOS):

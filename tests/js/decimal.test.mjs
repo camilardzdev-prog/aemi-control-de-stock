@@ -2,7 +2,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { aCentavos, aTexto, lineaCentavos, sumarCentavos } from "../../app/static/js/core/decimal.js";
+import {
+  aCentavos, aTexto, errorImporte, excedeMaximo, IMPORTE_MAXIMO_CENTAVOS, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos,
+} from "../../app/static/js/core/decimal.js";
+
+test("el tope coincide con el del servidor y se avisa al superarlo", () => {
+  assert.equal(aTexto(IMPORTE_MAXIMO_CENTAVOS), "999999999999.99"); // app/precision.py IMPORTE_MAXIMO
+  assert.equal(excedeMaximo(aCentavos("999999999999.99")), false);
+  assert.equal(excedeMaximo(aCentavos("1000000000000")), true);
+  assert.equal(excedeMaximo(lineaCentavos("999999999999.99", 2)), true);
+  assert.equal(excedeMaximo(null), false);
+  assert.equal(errorImporte("999.999.999.999,99"), null);
+  assert.equal(errorImporte("1.000.000.000.000,00"), MENSAJE_MAXIMO);
+  assert.equal(errorImporte("1000000000000"), MENSAJE_MAXIMO);
+});
+
+test("errorImporte: formato, negativos y obligatorio con mensajes claros", () => {
+  assert.equal(errorImporte("1500,50"), null);
+  assert.equal(errorImporte(""), null);
+  assert.equal(errorImporte("  ", { obligatorio: true }), "Obligatorio.");
+  assert.match(errorImporte("1e3"), /Importe inválido/); // igual que el servidor
+  assert.match(errorImporte("10,999"), /Importe inválido/);
+  assert.equal(errorImporte("-5"), "No puede ser negativo.");
+  assert.equal(errorImporte("-5", { permitirNegativo: true }), null);
+});
 
 test("parsea formatos argentinos e internacionales a centavos exactos", () => {
   assert.equal(aCentavos("1500.50"), 150050n);
