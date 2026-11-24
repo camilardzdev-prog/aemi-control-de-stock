@@ -5,7 +5,29 @@
 <section class="tarjeta" aria-labelledby="t-correo">
   <div class="tarjeta-titulo"><h2 id="t-correo">Correo de la instalación</h2></div>
   <div id="estado-correo"></div>
+  <ul class="lista-advertencias" id="advertencias-correo" hidden></ul>
   <p class="ayuda">El servidor de correo se configura en <code>instance/.env</code> (ver docs/INSTALACION.md). Las contraseñas nunca se muestran ni se guardan en la base.</p>
+  <form id="form-prueba" class="fila-form" novalidate>
+    <div class="campo"><label for="p-para">Enviar un correo de prueba a</label><input id="p-para" name="para" type="email" maxlength="190" required autocomplete="email" value="{{ usuario.email }}"><p class="campo-error" data-error="para" hidden></p></div>
+    <div class="acciones"><button type="submit" class="boton boton-secundario"><span class="boton-texto">Enviar prueba</span></button></div>
+  </form>
+  <p id="resultado-prueba" role="status" hidden></p>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-resumen">
+  <div class="tarjeta-titulo"><h2 id="t-resumen">Resumen diario de ventas</h2></div>
+  <p class="ayuda">Solo para usuarios activos del sistema. Quien puede ver costos (administrador) recibe costo y margen; el resto, sin costos. Se envía con <code>flask stock resumen-diario</code> programado cada mañana (resume el día anterior).</p>
+  <form id="form-resumen" novalidate>
+    <label class="ayuda"><input type="checkbox" name="activo" id="r-activo"> Enviar el resumen diario</label>
+    <div class="campo"><label for="r-destinatarios">Destinatarios (emails de usuarios, uno por línea)</label><textarea id="r-destinatarios" name="destinatarios"></textarea><p class="campo-error" data-error="destinatarios" hidden></p></div>
+    <p class="ayuda" id="r-audiencias"></p>
+    <div class="acciones">
+      <button type="button" class="boton boton-secundario" id="resumen-previa">Vista previa (ayer)</button>
+      <button type="button" class="boton boton-secundario" id="resumen-enviar">Enviar el de ayer</button>
+      <button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar</span></button>
+    </div>
+  </form>
+  <pre class="tarjeta" id="resumen-vista" hidden></pre>
 </section>
 
 <section class="tarjeta" aria-labelledby="t-avisos">

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import NoEncontradoError, ValidacionError
-from app.models import Configuracion, ProductoProveedor, Proveedor
+from app.models import Configuracion, ProductoProveedor, Proveedor, Usuario
 from app.services import auditoria, correo, informes
 from app.validacion import normalizar_email
 
@@ -65,7 +65,7 @@ def guardar_configuracion(session: Session, datos: dict, *, actor_id: int) -> di
     return nuevo
 
 
-def _nombre_negocio(session: Session) -> str:
+def nombre_negocio(session: Session) -> str:
     registro = session.get(Configuracion, "negocio")
     return (
         (registro.valor or {}).get("nombre") if registro else None
@@ -90,7 +90,7 @@ def armar_aviso_stock(session: Session) -> correo.Mensaje | None:
     alertas = _alertas(session)
     if not alertas:
         return None
-    negocio = _nombre_negocio(session)
+    negocio = nombre_negocio(session)
     agotadas = sum(1 for a in alertas if a["estado"] == "agotado")
     contexto = {
         "negocio": negocio,
@@ -128,7 +128,7 @@ def armar_pedido_reposicion(session: Session, proveedor_id: int) -> correo.Mensa
         raise ValidacionError(
             "No hay productos de este proveedor que necesiten reposición.", code="sin_reposicion"
         )
-    negocio = _nombre_negocio(session)
+    negocio = nombre_negocio(session)
     configuracion = obtener_configuracion(session)
     contexto = {"negocio": negocio, "proveedor": proveedor, "alertas": alertas}
     return correo.Mensaje(
@@ -174,3 +174,15 @@ def enviar_y_auditar(
         "destinatarios": resultado.destinatarios,
         "archivo": resultado.archivo,
     }
+
+
+def enviar_prueba(session: Session, destinatario: str, *, usuario_id: int | None) -> dict:
+    """Correo de prueba de la configuración (respeta MAIL_MODO y queda en la auditoría)."""
+    email = normalizar_email(destinatario)
+    if email is None:
+        raise ValidacionError(details={"campos": {"para": ["Email inválido."]}})
+    solicitante = session.get(Usuario, usuario_id).nombre if usuario_id else "la consola"
+    mensaje = correo.mensaje_prueba(
+        email, negocio=nombre_negocio(session), solicitado_por=solicitante
+    )
+    return enviar_y_auditar(session, mensaje, tipo="prueba", usuario_id=usuario_id)

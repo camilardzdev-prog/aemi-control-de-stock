@@ -622,7 +622,8 @@ fieldset.variante {
   text-align: right;
 }
 
-pre#previa {
+pre#previa,
+pre#resumen-vista {
   white-space: pre-wrap;
   font-family: inherit;
   font-size: 14px;
@@ -667,4 +668,15 @@ code {
   .cargando {
     transition: none;
   }
+}
+
+/* ---- Configuración de correo ------------------------------------------- */
+.lista-advertencias {
+  margin: var(--espacio-3) 0;
+  padding-left: 1.2em;
+  color: var(--color-advertencia, #e0b04a);
+}
+
+.lista-advertencias li + li {
+  margin-top: 4px;
 }

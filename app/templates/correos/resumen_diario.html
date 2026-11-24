@@ -1,0 +1,45 @@
+{%- set pagos = {"efectivo": "Efectivo", "debito": "Débito", "credito": "Crédito", "transferencia": "Transferencia", "otro": "Otro"} -%}
+<!doctype html>
+<html lang="es">
+<body style="margin:0;padding:24px;background:#f6f3fa;font-family:Arial,Helvetica,sans-serif;color:#2a2233">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px">
+    <tr><td>
+      <h1 style="margin:0 0 4px;font-size:20px;color:#5b3a86">{{ negocio }}</h1>
+      <p style="margin:0 0 16px;color:#6b6177">Resumen de ventas del <strong>{{ fecha.strftime("%d/%m/%Y") }}</strong></p>
+      <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+        <tr><td>Ventas confirmadas</td><td style="text-align:right"><strong>{{ totales.cantidad_ventas }}</strong></td></tr>
+        <tr><td>Importe total</td><td style="text-align:right"><strong>{{ moneda(totales.importe_total) }}</strong></td></tr>
+        <tr><td>Unidades vendidas</td><td style="text-align:right">{{ totales.unidades }}</td></tr>
+        <tr><td>Ticket promedio</td><td style="text-align:right">{{ moneda(totales.ticket_promedio) }}</td></tr>
+        <tr><td>Descuentos</td><td style="text-align:right">{{ moneda(totales.descuentos) }}</td></tr>
+        {% if ver_costos %}
+        <tr><td>Costo de lo vendido</td><td style="text-align:right">{{ moneda(totales.costo_total) }}</td></tr>
+        <tr><td>Margen</td><td style="text-align:right"><strong>{{ moneda(totales.margen) }}</strong></td></tr>
+        {% endif %}
+        <tr><td>Anuladas</td><td style="text-align:right">{{ anuladas.cantidad_ventas }} ({{ moneda(anuladas.importe_total) }})</td></tr>
+      </table>
+      {% if por_pago %}
+      <h2 style="margin:20px 0 8px;font-size:16px;color:#5b3a86">Por medio de pago</h2>
+      <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+        {% for g in por_pago %}
+        <tr style="border-bottom:1px solid #eee"><td>{{ pagos.get(g.etiqueta, g.etiqueta) }}</td><td style="text-align:right">{{ g.cantidad_ventas }} venta(s)</td><td style="text-align:right">{{ moneda(g.importe_total) }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+      <h2 style="margin:20px 0 8px;font-size:16px;color:#5b3a86">Más vendidos</h2>
+      {% if productos %}
+      <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+        <tr style="background:#efe6f9;text-align:left"><th>#</th><th>Producto</th><th style="text-align:right">Unidades</th><th style="text-align:right">Importe</th>{% if ver_costos %}<th style="text-align:right">Margen</th>{% endif %}</tr>
+        {% for p in productos %}
+        <tr style="border-bottom:1px solid #eee"><td>{{ p.posicion }}</td><td>{{ p.producto }}</td><td style="text-align:right">{{ p.unidades }}</td><td style="text-align:right">{{ moneda(p.importe) }}</td>{% if ver_costos %}<td style="text-align:right">{{ moneda(p.margen) }}</td>{% endif %}</tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p style="margin:0;color:#6b6177">No hubo ventas confirmadas ese día.</p>
+      {% endif %}
+      <p style="margin:20px 0 0;font-size:14px">Stock hoy: <strong>{{ stock.variantes_agotadas }}</strong> agotado(s) y <strong>{{ stock.variantes_stock_bajo }}</strong> con stock bajo.</p>
+      <p style="margin:16px 0 0;font-size:12px;color:#8a8096">Resumen generado automáticamente por el sistema de stock. Es información interna del negocio: no lo reenvíes fuera de la empresa.</p>
+    </td></tr>
+  </table>
+</body>
+</html>

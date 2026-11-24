@@ -1,8 +1,10 @@
-"""Auditoría (con filtro por semanas), avisos por correo y retención configurable."""
+"""Auditoría (con filtro por semanas), avisos por correo, correo de prueba, resumen diario
+de ventas y retención configurable."""
 
 from __future__ import annotations
 
 import ipaddress
+from datetime import date
 
 from flask import request
 from marshmallow import fields, validate
@@ -13,12 +15,12 @@ from app.api.fechas import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import ValidacionError
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import Auditoria, Usuario
 from app.schemas import EsquemaBase, cargar
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import requiere_permiso
-from app.services import avisos, correo, retencion, stock
+from app.services import avisos, correo, resumen_diario, retencion, stock
 from app.services.catalogo import patron_like
 from app.services.transacciones import ejecutar_transaccion
 
@@ -135,6 +137,87 @@ def avisos_reposicion_enviar(payload, session, proveedor_id: int):
     mensaje = avisos.armar_pedido_reposicion(session, proveedor_id)
     return 200, avisos.enviar_y_auditar(
         session, mensaje, tipo="reposicion", usuario_id=usuario_actual_id()
+    )
+
+
+# ------------------------------------------------------------------ correo de prueba
+class PruebaCorreoEsquema(EsquemaBase):
+    para = fields.String(required=True, validate=validate.Length(min=3, max=190))
+
+
+@bp.post("/configuracion/correo/prueba")
+@requiere_permiso("configuracion.administrar")
+@limiter.limit("5 per minute")  # cada prueba puede ser un envío real: sin ráfagas
+@idempotente("correo.prueba")
+def correo_prueba(payload, session):
+    datos = cargar(PruebaCorreoEsquema(), payload)
+    return 200, avisos.enviar_prueba(session, datos["para"], usuario_id=usuario_actual_id())
+
+
+# ------------------------------------------------------------------ resumen diario de ventas
+class ResumenDiarioEsquema(EsquemaBase):
+    activo = fields.Boolean(required=True, truthy={True}, falsy={False})
+    destinatarios = fields.List(
+        fields.String(validate=validate.Length(max=190)),
+        required=True,
+        validate=validate.Length(max=50),
+    )
+
+
+class EnviarResumenEsquema(EsquemaBase):
+    fecha = fields.Date(load_default=None)
+    forzar = fields.Boolean(load_default=False, truthy={True}, falsy={False})
+
+
+def _fecha_resumen(valor: date | None) -> date:
+    fecha = valor or resumen_diario.dia_por_defecto(db.session)
+    hoy = resumen_diario.dia_por_defecto(db.session).toordinal() + 1
+    if fecha.toordinal() > hoy:
+        raise ValidacionError(details={"campos": {"fecha": ["No puede ser una fecha futura."]}})
+    return fecha
+
+
+@bp.get("/configuracion/resumen-diario")
+@requiere_permiso("configuracion.administrar")
+def resumen_diario_ver():
+    return ok(
+        {
+            **resumen_diario.obtener_configuracion(db.session),
+            "audiencias": resumen_diario.destinatarios_por_audiencia(db.session),
+        }
+    )
+
+
+@bp.put("/configuracion/resumen-diario")
+@requiere_permiso("configuracion.administrar")
+@idempotente("resumen_diario.configurar")
+def resumen_diario_guardar(payload, session):
+    datos = cargar(ResumenDiarioEsquema(), payload)
+    return 200, resumen_diario.guardar_configuracion(session, datos, actor_id=usuario_actual_id())
+
+
+@bp.get("/resumen-diario/vista-previa")
+@requiere_permiso("configuracion.administrar")
+def resumen_diario_vista_previa():
+    valor = request.args.get("fecha")
+    try:
+        fecha = date.fromisoformat(valor) if valor else None
+    except ValueError:
+        raise ValidacionError(details={"campos": {"fecha": ["Formato AAAA-MM-DD."]}}) from None
+    return ok(resumen_diario.vista_previa(db.session, _fecha_resumen(fecha)))
+
+
+@bp.post("/resumen-diario/enviar")
+@requiere_permiso("configuracion.administrar")
+@limiter.limit("5 per minute")
+@idempotente("resumen_diario.enviar")
+def resumen_diario_enviar(payload, session):
+    datos = cargar(EnviarResumenEsquema(), payload or {})
+    return 200, resumen_diario.enviar(
+        session,
+        _fecha_resumen(datos["fecha"]),
+        forzar=datos["forzar"],
+        usuario_id=usuario_actual_id(),
     )
 
 

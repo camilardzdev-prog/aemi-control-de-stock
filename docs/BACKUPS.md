@@ -25,10 +25,9 @@ Un respaldo en la misma computadora no sirve si esa computadora se pierde o se d
 
 ### Programarlo
 
-- **Windows:** Programador de tareas → tarea diaria que ejecute
-  `C:\ruta\aemicode-stock\.venv\Scripts\flask.exe stock backup` con "Iniciar en"
-  = la carpeta del sistema.
-- **Linux:** `cron`, por ejemplo `30 2 * * * cd /opt/aemicode-stock && .venv/bin/flask stock backup`.
+El respaldo diario (y el resto de las tareas) se programa con los scripts de `tareas/`:
+`tareas\windows\registrar_tareas.ps1` en Windows o `tareas/linux/crontab.ejemplo` en Linux.
+Ver `SERVICIO.md`. Cada ejecución queda registrada en `instance/logs/tareas.log`.
 
 ## Restaurar (operación destructiva)
 

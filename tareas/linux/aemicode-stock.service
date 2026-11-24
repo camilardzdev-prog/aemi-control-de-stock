@@ -1,0 +1,40 @@
+# aemicode-stock como servicio de systemd (Linux).
+#
+# 1. Reemplazá /opt/aemicode-stock y el usuario "aemicode" por los reales.
+#    El usuario debe ser una cuenta sin privilegios, dueña de la carpeta del sistema.
+# 2. Copiá este archivo a /etc/systemd/system/aemicode-stock.service y ejecutá:
+#      sudo systemctl daemon-reload
+#      sudo systemctl enable --now aemicode-stock
+#      systemctl status aemicode-stock
+# 3. La aplicación escucha en STOCK_HOST:STOCK_PORT (instance/.env, por defecto
+#    127.0.0.1:8000). Para acceder desde otros equipos o desde Internet, poné delante un
+#    servidor web con HTTPS (ver docs/SERVICIO.md).
+[Unit]
+Description=aemicode-stock (sistema de stock)
+After=network-online.target mysql.service mysqld.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aemicode
+Group=aemicode
+WorkingDirectory=/opt/aemicode-stock
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/opt/aemicode-stock/.venv/bin/python wsgi.py
+Restart=on-failure
+RestartSec=5
+
+# Endurecimiento: solo puede escribir en instance/ (logs, imágenes, respaldos, correos).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/aemicode-stock/instance
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

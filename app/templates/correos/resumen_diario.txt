@@ -1,0 +1,30 @@
+{%- set pagos = {"efectivo": "Efectivo", "debito": "Débito", "credito": "Crédito", "transferencia": "Transferencia", "otro": "Otro"} -%}
+{{ negocio }} — Resumen de ventas del {{ fecha.strftime("%d/%m/%Y") }}
+
+Ventas confirmadas: {{ totales.cantidad_ventas }}
+Importe total: {{ moneda(totales.importe_total) }}
+Unidades vendidas: {{ totales.unidades }}
+Ticket promedio: {{ moneda(totales.ticket_promedio) }}
+Descuentos: {{ moneda(totales.descuentos) }}
+{%- if ver_costos %}
+Costo de lo vendido: {{ moneda(totales.costo_total) }}
+Margen: {{ moneda(totales.margen) }}
+{%- endif %}
+Anuladas: {{ anuladas.cantidad_ventas }} ({{ moneda(anuladas.importe_total) }})
+{% if por_pago %}
+Por medio de pago:
+{% for g in por_pago -%}
+- {{ pagos.get(g.etiqueta, g.etiqueta) }}: {{ g.cantidad_ventas }} venta(s), {{ moneda(g.importe_total) }}
+{% endfor -%}
+{% endif %}
+{%- if productos %}
+Más vendidos:
+{% for p in productos -%}
+{{ p.posicion }}. {{ p.producto }} — {{ p.unidades }} u. · {{ moneda(p.importe) }}{% if ver_costos %} · margen {{ moneda(p.margen) }}{% endif %}
+{% endfor -%}
+{% else %}
+No hubo ventas confirmadas ese día.
+{% endif %}
+Stock hoy: {{ stock.variantes_agotadas }} agotado(s) y {{ stock.variantes_stock_bajo }} con stock bajo.
+
+Resumen generado automáticamente por el sistema de stock. Es información interna del negocio: no lo reenvíes fuera de la empresa.

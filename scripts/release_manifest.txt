@@ -5,6 +5,7 @@ app/**
 migrations/**
 sql/*.sql.template
 docs/**
+tareas/**
 alembic.ini
 wsgi.py
 .flaskenv

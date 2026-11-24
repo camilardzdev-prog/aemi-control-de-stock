@@ -1,8 +1,8 @@
 # Instalación
 
-> Estado: cubre la instalación completa de la base y del primer administrador
-> (Etapas 1–3). La puesta en servicio (servidor web, HTTPS, tareas programadas) se
-> completa en la Etapa 12.
+> Cubre la instalación completa de la base y del primer administrador. La puesta en
+> servicio (arranque automático, tareas programadas y HTTPS) está en `SERVICIO.md`, y la
+> lista de control de la entrega en `ENTREGA.md`.
 
 ## Requisitos
 
@@ -115,10 +115,28 @@ tener SPF, DKIM y DMARC configurados (lo hace quien administra el dominio).
 
 Mientras tanto, `MAIL_MODO=archivo` guarda cada correo en `instance/correos/` sin enviarlo,
 para revisar cómo se ven. Los destinatarios se cargan desde el sistema
-(**Configuración → Avisos**), no en archivos.
+(**Configuración → Avisos de stock** y **Resumen diario de ventas**), no en archivos.
 
-Para enviar el resumen de stock todos los días, programá `flask stock avisar-stock`
-(igual que el respaldo, ver `BACKUPS.md`).
+**Gmail o Google Workspace:** `.env.example` trae los valores y los pasos. En resumen: se
+necesita una *contraseña de aplicación* (requiere la verificación en 2 pasos activa; la
+contraseña normal de la cuenta no sirve), que se puede pegar con o sin los espacios con que
+la muestra Google. Al arrancar, el sistema advierte si el remitente no coincide con la
+cuenta o si la contraseña no parece de aplicación.
+
+**Probar el correo** (respeta `MAIL_MODO`; con `archivo` no sale nada):
+
+```powershell
+.\.venv\Scripts\flask.exe stock probar-correo --para [tu-email]
+```
+
+o desde **Configuración → Enviar prueba**. Si falla, el mensaje indica la causa probable
+(contraseña de aplicación rechazada, límite diario de envíos superado, puerto o seguridad
+incorrectos, sin conexión). Fuera de producción (`APP_ENV` distinto de `production`) los
+correos nunca salen del equipo salvo que se agregue `MAIL_PERMITIR_ENVIO_REAL=1`.
+
+El aviso de stock (`flask stock avisar-stock`) y el resumen diario de ventas
+(`flask stock resumen-diario`) se programan como se explica en `SERVICIO.md`. El resumen
+solo se envía a usuarios activos del sistema, y los costos solo a quien puede verlos.
 
 ## 10. Respaldos
 

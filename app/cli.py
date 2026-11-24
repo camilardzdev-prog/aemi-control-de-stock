@@ -212,8 +212,83 @@ def avisar_stock() -> None:
             return {"enviado": False, "motivo": "No hay alertas de stock."}
         return avisos.enviar_y_auditar(session, mensaje, tipo="stock", usuario_id=None)
 
-    resultado = ejecutar_transaccion(_tx)
+    from app.errors import AppError
+
+    try:
+        resultado = ejecutar_transaccion(_tx)
+    except AppError as exc:
+        _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
     click.echo(", ".join(f"{k}: {v}" for k, v in resultado.items() if v is not None))
+
+
+@stock_cli.command("probar-correo")
+@click.option("--para", "para", required=True, help="Dirección que recibe el correo de prueba.")
+def probar_correo(para: str) -> None:
+    """Envía un correo de prueba con la configuración de instance/.env.
+
+    Respeta MAIL_MODO: con "archivo" lo guarda en instance/correos sin enviarlo, y fuera de
+    producción no envía de verdad salvo MAIL_PERMITIR_ENVIO_REAL=1.
+    """
+    from app.errors import AppError
+    from app.services import avisos, correo
+    from app.services.transacciones import ejecutar_transaccion
+
+    estado = correo.estado()
+    click.echo(
+        f"Modo: {estado['modo']} · Servidor: {estado['servidor'] or '-'}:{estado['puerto']} "
+        f"({estado['seguridad']}) · Remitente: {estado['remitente'] or '-'}"
+        + (" · Proveedor: Gmail" if estado["proveedor"] == "gmail" else "")
+    )
+    for advertencia in estado["advertencias"]:
+        click.secho(f"Atención: {advertencia}", fg="yellow")
+    try:
+        resultado = ejecutar_transaccion(lambda s: avisos.enviar_prueba(s, para, usuario_id=None))
+    except AppError as exc:
+        _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
+    if resultado["enviado"]:
+        click.secho("Correo de prueba enviado. Revisá la bandeja de entrada (y spam).", fg="green")
+    elif resultado["modo"] == "archivo":
+        click.secho(
+            f"Modo archivo: guardado en instance/correos/{resultado['archivo']} (no se envió).",
+            fg="yellow",
+        )
+    else:
+        click.secho("MAIL_MODO=desactivado: no se envió nada.", fg="yellow")
+
+
+@stock_cli.command("resumen-diario")
+@click.option(
+    "--fecha",
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+    help="Día a resumir (AAAA-MM-DD). Por defecto, ayer en la zona horaria del negocio.",
+)
+@click.option("--forzar", is_flag=True, help="Reenvía aunque ese día ya se haya enviado.")
+def resumen_diario_cmd(fecha, forzar: bool) -> None:
+    """Envía el resumen de ventas del día a los destinatarios internos configurados.
+
+    Solo envía si está activado en Configuración. Pensado para programarse cada mañana.
+    """
+    from app.errors import AppError
+    from app.services import resumen_diario
+    from app.services.transacciones import ejecutar_transaccion
+
+    def _tx(session):
+        if not resumen_diario.obtener_configuracion(session)["activo"]:
+            return {"enviado": False, "motivo": "Resumen diario desactivado en la configuración."}
+        dia = fecha.date() if fecha else resumen_diario.dia_por_defecto(session)
+        return resumen_diario.enviar(session, dia, forzar=forzar)
+
+    try:
+        resultado = ejecutar_transaccion(_tx)
+    except AppError as exc:
+        _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
+    if resultado.get("motivo"):
+        click.echo(resultado["motivo"])
+    for envio in resultado.get("envios", []):
+        click.echo(
+            f"{envio['audiencia']}: {envio['destinatarios']} destinatario(s), modo {envio['modo']}"
+            f"{', enviado' if envio['enviado'] else ''}"
+        )
 
 
 @stock_cli.command("depurar")

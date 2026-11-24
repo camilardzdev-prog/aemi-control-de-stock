@@ -8,6 +8,14 @@ Modos (variable MAIL_MODO, por instalación):
   solo en el entorno (instance/.env), nunca en la base ni en el código.
 
 Remitente y servidor son de cada negocio comprador; el producto no trae ninguno.
+
+Fuera de producción, ``smtp`` solo envía con ``MAIL_PERMITIR_ENVIO_REAL=1`` (si no, la
+configuración lo pasa a ``archivo``). Además, ``_enviar_smtp`` vuelve a comprobarlo justo
+antes de conectarse: un cambio de configuración en caliente tampoco puede enviar.
+
+Los errores del servidor se traducen a mensajes claros (contraseña de aplicación de Gmail
+inválida, límite diario superado, conexión) sin repetir el texto del servidor, que a veces
+incluye la cuenta.
 """
 
 from __future__ import annotations
@@ -23,6 +31,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from app.config import advertencias_correo, es_gmail
 from app.errors import AppError, ValidacionError
 from app.validacion import normalizar_email
 
@@ -31,6 +40,85 @@ class CorreoNoDisponibleError(AppError):
     status = 503
     code = "correo_no_disponible"
     message = "No se pudo enviar el correo. Revisá la configuración de correo de la instalación."
+
+
+class EnvioRealBloqueadoError(AppError):
+    status = 409
+    code = "envio_real_bloqueado"
+    message = (
+        "Esta copia no está en producción: el envío real está bloqueado. "
+        "Usá MAIL_MODO=archivo o agregá MAIL_PERMITIR_ENVIO_REAL=1."
+    )
+
+
+# Diagnóstico: (code, mensaje). Los textos explican qué hacer, sin datos de la cuenta.
+_GMAIL_CREDENCIALES = (
+    "credenciales_invalidas",
+    "Google rechazó el usuario o la contraseña de aplicación. Revisá que MAIL_SMTP_USUARIO "
+    "sea la cuenta completa y generá una contraseña de aplicación nueva (Cuenta de Google → "
+    "Seguridad → Contraseñas de aplicaciones; requiere la verificación en 2 pasos activa).",
+)
+_GMAIL_REQUIERE_APP = (
+    "requiere_password_aplicacion",
+    "Gmail no acepta la contraseña normal de la cuenta para enviar desde otros programas: "
+    "generá una contraseña de aplicación (requiere la verificación en 2 pasos activa). En "
+    "Google Workspace, el administrador del dominio puede tenerlas deshabilitadas.",
+)
+_LIMITE = (
+    "limite_envios",
+    "El proveedor de correo rechazó el envío por límite de envíos o por demasiados intentos. "
+    "Esperá unas horas (los límites diarios de Google se reinician en 24 h) y reintentá.",
+)
+_CREDENCIALES = (
+    "credenciales_invalidas",
+    "El servidor rechazó el usuario o la contraseña (MAIL_SMTP_USUARIO / MAIL_SMTP_PASSWORD).",
+)
+
+
+def diagnosticar(exc: BaseException, *, gmail: bool) -> tuple[str, str]:
+    """Traduce un error de smtplib o de red a (code, mensaje para el usuario)."""
+    codigo = getattr(exc, "smtp_code", None)
+    texto = getattr(exc, "smtp_error", b"")
+    texto = (texto.decode("utf-8", "replace") if isinstance(texto, bytes) else str(texto)).lower()
+    if (
+        "5.4.5" in texto
+        or "daily" in texto
+        or "limit" in texto
+        or "quota" in texto
+        or ("4.7.0" in texto and ("too many" in texto or "temporar" in texto))
+    ):
+        return _LIMITE
+    if isinstance(exc, smtplib.SMTPAuthenticationError) or codigo in (534, 535):
+        if gmail and ("5.7.9" in texto or "application-specific" in texto):
+            return _GMAIL_REQUIERE_APP
+        return _GMAIL_CREDENCIALES if gmail else _CREDENCIALES
+    if isinstance(exc, smtplib.SMTPNotSupportedError):
+        return (
+            "autenticacion_no_soportada",
+            "El servidor no ofrece autenticación con esta seguridad: revisá MAIL_SMTP_SEGURIDAD "
+            "(587 con starttls o 465 con ssl).",
+        )
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        return ("destinatario_rechazado", "El servidor rechazó la dirección de destino.")
+    if isinstance(exc, smtplib.SMTPSenderRefused):
+        return (
+            "remitente_rechazado",
+            "El servidor rechazó el remitente (MAIL_REMITENTE): debe ser la cuenta autenticada "
+            "o una dirección autorizada para enviar con ella.",
+        )
+    if isinstance(exc, ssl.SSLError):
+        return (
+            "error_tls",
+            "Falló la conexión segura: revisá que MAIL_SMTP_SEGURIDAD coincida con el puerto "
+            "(587 con starttls o 465 con ssl).",
+        )
+    if isinstance(exc, (OSError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+        return (
+            "sin_conexion_smtp",
+            "No se pudo conectar con el servidor de correo (MAIL_SMTP_HOST / MAIL_SMTP_PORT). "
+            "Revisá los datos y que la red o el firewall permitan la salida a ese puerto.",
+        )
+    return ("error_smtp", CorreoNoDisponibleError.message)
 
 
 @dataclass
@@ -63,6 +151,9 @@ def estado() -> dict:
         "seguridad": cfg["MAIL_SMTP_SEGURIDAD"],
         "remitente": cfg["MAIL_REMITENTE"] or None,
         "usuario_configurado": bool(cfg["MAIL_SMTP_USUARIO"]),
+        "proveedor": "gmail" if es_gmail(cfg["MAIL_SMTP_HOST"], cfg["MAIL_SMTP_USUARIO"]) else None,
+        "envio_real_permitido": cfg["APP_ENV"] == "production" or cfg["MAIL_PERMITIR_ENVIO_REAL"],
+        "advertencias": advertencias_correo(cfg),
         # La contraseña nunca se devuelve ni se registra.
     }
 
@@ -116,6 +207,8 @@ def _guardar_archivo(correo: EmailMessage) -> str:
 
 def _enviar_smtp(correo: EmailMessage) -> None:
     cfg = current_app.config
+    if cfg["APP_ENV"] != "production" and not cfg.get("MAIL_PERMITIR_ENVIO_REAL"):
+        raise EnvioRealBloqueadoError()
     contexto = ssl.create_default_context()
     try:
         if cfg["MAIL_SMTP_SEGURIDAD"] == "ssl":
@@ -136,9 +229,17 @@ def _enviar_smtp(correo: EmailMessage) -> None:
                 servidor.login(cfg["MAIL_SMTP_USUARIO"], cfg["MAIL_SMTP_PASSWORD"])
             servidor.send_message(correo)
     except (OSError, smtplib.SMTPException) as exc:
-        # Solo el tipo de error: los mensajes de algunos servidores repiten el usuario.
-        current_app.logger.error("Fallo de envío SMTP (%s)", exc.__class__.__name__)
-        raise CorreoNoDisponibleError() from None
+        code, mensaje = diagnosticar(
+            exc, gmail=es_gmail(cfg["MAIL_SMTP_HOST"], cfg["MAIL_SMTP_USUARIO"])
+        )
+        # Solo tipo, código SMTP y diagnóstico: el texto del servidor puede repetir el usuario.
+        current_app.logger.error(
+            "Fallo de envío SMTP (%s, código %s): %s",
+            exc.__class__.__name__,
+            getattr(exc, "smtp_code", "-"),
+            code,
+        )
+        raise CorreoNoDisponibleError(mensaje, code=code) from None
 
 
 def enviar(mensaje: Mensaje) -> ResultadoEnvio:
@@ -155,3 +256,23 @@ def enviar(mensaje: Mensaje) -> ResultadoEnvio:
     _enviar_smtp(correo)
     current_app.logger.info("Correo enviado por SMTP a %s destinatario(s)", destinatarios)
     return ResultadoEnvio(modo, True, destinatarios)
+
+
+def mensaje_prueba(destinatario: str, *, negocio: str, solicitado_por: str | None) -> Mensaje:
+    """Correo corto para comprobar la configuración (sin datos del negocio ni secretos)."""
+    cfg = current_app.config
+    momento = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    lineas = [
+        f"Este es un correo de prueba de {negocio}.",
+        "",
+        "Si lo recibiste, el sistema de stock puede enviar avisos por correo.",
+        f"Servidor: {cfg['MAIL_SMTP_HOST'] or '(no configurado)'}:{cfg['MAIL_SMTP_PORT']}",
+        f"Generado: {momento}" + (f" por {solicitado_por}" if solicitado_por else ""),
+        "",
+        "Si no esperabas este correo, podés ignorarlo.",
+    ]
+    return Mensaje(
+        destinatarios=[destinatario],
+        asunto=f"[{negocio}] Prueba de correo",
+        texto="\n".join(lineas),
+    )

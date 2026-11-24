@@ -4,6 +4,34 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Etapa 4 (ciclo de mejoras) — Gmail y cierre autónomo
+- **Gmail / Google Workspace**: detección automática (`smtp.gmail.com`, relay de
+  Workspace o cuenta `@gmail.com`) y guía en `.env.example` (contraseña de aplicación con
+  verificación en 2 pasos, alias "Enviar correo como", restricciones de Workspace, sin
+  OAuth2). La contraseña de aplicación se limpia de espacios al leerla (también los no
+  separables de copiar y pegar); nunca se muestra ni se registra.
+- **Advertencias de configuración** al arrancar, en `flask stock probar-correo` y en
+  Configuración: remitente distinto de la cuenta de Gmail, contraseña que no parece de
+  aplicación, falta de usuario, puerto y seguridad incompatibles, remitente de otro dominio.
+- **Modo seguro**: fuera de producción `MAIL_MODO=smtp` pasa a `archivo` salvo
+  `MAIL_PERMITIR_ENVIO_REAL=1`, y el envío SMTP lo vuelve a comprobar justo antes de
+  conectarse (`envio_real_bloqueado`).
+- **Errores claros** por causa (`credenciales_invalidas`, `requiere_password_aplicacion`,
+  `limite_envios`, `sin_conexion_smtp`, `error_tls`, `remitente_rechazado`,
+  `destinatario_rechazado`), sin repetir el texto del servidor.
+- **Probar el correo**: `flask stock probar-correo --para <email>` y botón "Enviar prueba"
+  en Configuración (pide confirmación si el envío es real; queda en la auditoría).
+- **Resumen diario de ventas** (`services/resumen_diario.py`, `flask stock resumen-diario`,
+  sección en Configuración): solo a usuarios activos; quien ve costos recibe costo y margen
+  en un correo aparte; una vez por día (`--forzar` para reenviar); sin cambios de esquema.
+- **Tareas programadas y servicio** (`tareas/`): `registrar_tareas.ps1` (Programador de
+  tareas de Windows, con `-Simular`, `-Quitar` e `-IncluirServidor`), `ejecutar.ps1`,
+  `ejecutar.sh`, `crontab.ejemplo` y unidad de systemd endurecida. Registro en
+  `instance/logs/tareas.log`.
+- Documentación nueva: `docs/SERVICIO.md` y `docs/ENTREGA.md`; actualizadas
+  `INSTALACION.md`, `BACKUPS.md`, `API.md` y `README.md`. `tareas/` entra en el paquete.
+- `flask stock avisar-stock` informa los errores de correo sin traza técnica.
+
 ### Etapa 3 (ciclo de mejoras) — Renderizado
 - **Cancelación de consultas viejas** (`AbortController`): al tipear rápido o cambiar un
   filtro, la consulta anterior se cancela; una respuesta tardía nunca pisa a la nueva.

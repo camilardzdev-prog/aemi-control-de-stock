@@ -205,6 +205,9 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
         "MAIL_SMTP_TIMEOUT": _int("MAIL_SMTP_TIMEOUT", 15, minimo=3, maximo=120),
         "MAIL_REMITENTE": _str("MAIL_REMITENTE"),
         "MAIL_REMITENTE_NOMBRE": _str("MAIL_REMITENTE_NOMBRE", "Sistema de stock"),
+        # Fuera de producción, MAIL_MODO=smtp solo envía de verdad si esto está en 1:
+        # evita que una copia de prueba o de desarrollo mande correos reales por error.
+        "MAIL_PERMITIR_ENVIO_REAL": _bool("MAIL_PERMITIR_ENVIO_REAL", False),
     }
     cfg.update(overrides)
 
@@ -215,23 +218,98 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
     return cfg, advertencias
 
 
-def _validar_correo(cfg: dict) -> None:
+# ---------------------------------------------------------------- correo
+SERVIDORES_GOOGLE = ("smtp.gmail.com", "smtp.googlemail.com", "smtp-relay.gmail.com")
+DOMINIOS_GMAIL = ("gmail.com", "googlemail.com")
+
+
+def es_gmail(host: str, usuario: str = "") -> bool:
+    """¿El SMTP es de Google (Gmail o Google Workspace)?"""
+    host = (host or "").strip().lower()
+    dominio = (usuario or "").rpartition("@")[2].strip().lower()
+    return host in SERVIDORES_GOOGLE or (not host and dominio in DOMINIOS_GMAIL)
+
+
+def limpiar_password_google(password: str) -> str:
+    """Google muestra la contraseña de aplicación en grupos ("abcd efgh ijkl mnop"):
+    se quitan todos los espacios (también los no separables que deja copiar y pegar).
+    Las contraseñas de aplicación de Google no tienen espacios propios."""
+    return "".join((password or "").split())
+
+
+def advertencias_correo(cfg: dict) -> list[str]:
+    """Problemas que no impiden arrancar pero suelen hacer fallar o rebotar los envíos.
+
+    Nunca incluyen la contraseña ni partes de ella.
+    """
+    avisos: list[str] = []
+    host, usuario = cfg["MAIL_SMTP_HOST"], cfg["MAIL_SMTP_USUARIO"]
+    remitente = (cfg["MAIL_REMITENTE"] or "").lower()
+    if not (host or usuario or remitente):
+        return avisos
+    puerto, seguridad = cfg["MAIL_SMTP_PORT"], cfg["MAIL_SMTP_SEGURIDAD"]
+    if (puerto == 465 and seguridad != "ssl") or (puerto == 587 and seguridad == "ssl"):
+        avisos.append(
+            f"Puerto {puerto} con MAIL_SMTP_SEGURIDAD={seguridad}: lo habitual es 587 con "
+            "starttls o 465 con ssl. Con otra combinación la conexión suele fallar."
+        )
+    if es_gmail(host, usuario):
+        if not usuario or not cfg["MAIL_SMTP_PASSWORD"]:
+            avisos.append(
+                "Gmail exige MAIL_SMTP_USUARIO (la cuenta completa) y MAIL_SMTP_PASSWORD "
+                "(una contraseña de aplicación)."
+            )
+        elif not (len(cfg["MAIL_SMTP_PASSWORD"]) == 16 and cfg["MAIL_SMTP_PASSWORD"].isalpha()):
+            avisos.append(
+                "MAIL_SMTP_PASSWORD no parece una contraseña de aplicación de Google (son 16 "
+                "letras). La contraseña normal de la cuenta no sirve para SMTP."
+            )
+        if remitente and usuario and remitente != usuario.lower():
+            avisos.append(
+                "MAIL_REMITENTE no coincide con la cuenta de Gmail (MAIL_SMTP_USUARIO). Gmail "
+                "reemplaza el remitente por la cuenta autenticada, salvo que esa dirección "
+                "esté agregada y verificada en Gmail como 'Enviar correo como'."
+            )
+    elif remitente and "@" in usuario:
+        dominio_usuario = usuario.rpartition("@")[2].lower()
+        if remitente.rpartition("@")[2] != dominio_usuario:
+            avisos.append(
+                "MAIL_REMITENTE es de otro dominio que la cuenta SMTP: muchos servidores lo "
+                "rechazan o los correos llegan como spam (SPF/DMARC)."
+            )
+    return avisos
+
+
+def _validar_correo(cfg: dict) -> list[str]:
     if cfg["MAIL_MODO"] not in ("desactivado", "archivo", "smtp"):
         raise ConfigError("MAIL_MODO debe ser desactivado, archivo o smtp.")
     if cfg["MAIL_SMTP_SEGURIDAD"] not in ("starttls", "ssl", "ninguna"):
         raise ConfigError("MAIL_SMTP_SEGURIDAD debe ser starttls, ssl o ninguna.")
+    if es_gmail(cfg["MAIL_SMTP_HOST"], cfg["MAIL_SMTP_USUARIO"]):
+        cfg["MAIL_SMTP_PASSWORD"] = limpiar_password_google(cfg["MAIL_SMTP_PASSWORD"])
+    advertencias: list[str] = []
     if cfg["MAIL_MODO"] == "smtp":
         faltantes = [v for v in ("MAIL_SMTP_HOST", "MAIL_REMITENTE") if not cfg[v]]
         if faltantes:
             raise ConfigError(f"Con MAIL_MODO=smtp faltan: {', '.join(faltantes)}.")
         if cfg["MAIL_SMTP_SEGURIDAD"] == "ninguna" and cfg["APP_ENV"] == "production":
             raise ConfigError("En producción el SMTP debe usar starttls o ssl.")
+        if cfg["APP_ENV"] != "production" and not cfg["MAIL_PERMITIR_ENVIO_REAL"]:
+            # Copia de prueba o desarrollo: nada sale del equipo salvo pedido explícito.
+            cfg["MAIL_MODO"] = "archivo"
+            advertencias.append(
+                f"MAIL_MODO=smtp con APP_ENV={cfg['APP_ENV']}: los correos se guardan en "
+                "instance/correos y NO se envían. Para enviar de verdad desde esta copia, "
+                "agregá MAIL_PERMITIR_ENVIO_REAL=1."
+            )
+    advertencias.extend(advertencias_correo(cfg))
+    return advertencias
 
 
 def _validar(cfg: dict) -> list[str]:
     advertencias: list[str] = []
     produccion = cfg["APP_ENV"] == "production"
-    _validar_correo(cfg)
+    advertencias.extend(_validar_correo(cfg))
 
     # Zona horaria
     try:

@@ -1,0 +1,14 @@
+# aemicode-stock — tareas programadas (Linux, cron).
+#
+# 1. Reemplazá /opt/aemicode-stock por la carpeta real del sistema.
+# 2. Instalalas para el usuario que ejecuta el sistema (NO root):
+#      crontab -u aemicode -e        y pegá estas líneas
+# 3. Los horarios usan la zona horaria del servidor (ver con: timedatectl).
+#    El resumen diario resume el día anterior según la zona horaria del negocio.
+# Resultado de cada ejecución: instance/logs/tareas.log
+#
+# min hora día mes día-semana  comando
+30   2    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh backup
+30   3    *   *   0           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh depurar
+0    7    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh resumen-diario
+0    8    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh avisar-stock

@@ -11,7 +11,9 @@ Panel administrativo interno: no es una tienda online ni tiene catálogo públic
 
 | Documento | Contenido |
 |---|---|
+| [docs/ENTREGA.md](docs/ENTREGA.md) | Qué incluye la entrega, qué pone el negocio y lista de control |
 | [docs/INSTALACION.md](docs/INSTALACION.md) | Instalación desde cero en el equipo del negocio |
+| [docs/SERVICIO.md](docs/SERVICIO.md) | Arranque automático, tareas programadas y HTTPS |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Estructura, capas y reglas de integridad |
 | [docs/ACTUALIZACION.md](docs/ACTUALIZACION.md) | Actualizar a una versión nueva y volver atrás |
 | [docs/BACKUPS.md](docs/BACKUPS.md) | Respaldos, restauración y retención |

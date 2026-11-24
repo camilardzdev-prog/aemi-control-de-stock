@@ -3,6 +3,9 @@ import { h, mostrarErrores } from "../core/formato.js";
 import { aviso, ocupado } from "../core/ui.js";
 
 const formAvisos = document.getElementById("form-avisos");
+const formPrueba = document.getElementById("form-prueba");
+const formResumen = document.getElementById("form-resumen");
+const vistaResumen = document.getElementById("resumen-vista");
 const formRetencion = document.getElementById("form-retencion");
 const previa = document.getElementById("previa");
 
@@ -19,13 +22,107 @@ async function cargar() {
     h("li", {}, h("span", { text: "Modo" }), h("strong", { text: MODOS[c.modo] || c.modo })),
     h("li", {}, h("span", { text: "Servidor" }), h("span", { text: c.servidor ? `${c.servidor}:${c.puerto} (${c.seguridad})` : "[a completar en instance/.env]" })),
     h("li", {}, h("span", { text: "Remitente" }), h("span", { text: c.remitente || "[a completar en instance/.env]" })),
+    c.proveedor === "gmail" ? h("li", {}, h("span", { text: "Proveedor" }), h("span", { text: "Gmail / Google Workspace (contraseña de aplicación)" })) : null,
+    c.modo === "smtp" && !c.envio_real_permitido ? h("li", {}, h("span", { text: "Envío real" }), h("strong", { text: "Bloqueado en esta copia (no es producción)" })) : null,
   ));
+  const advertencias = document.getElementById("advertencias-correo");
+  advertencias.replaceChildren(...(c.advertencias || []).map((t) => h("li", { text: t })));
+  advertencias.hidden = !c.advertencias?.length;
+  modoCorreo = c.modo;
   formAvisos.activo.checked = data.avisos.activo;
   formAvisos.destinatarios_stock.value = data.avisos.destinatarios_stock.join("\n");
   formAvisos.responder_a.value = data.avisos.responder_a || "";
   const { data: r } = await api("GET", "/api/v1/configuracion/retencion");
   for (const k of ["idempotencia_dias", "correos_archivo_dias", "logs_dias"]) formRetencion[k].value = r[k];
+  await cargarResumen();
 }
+
+// ------------------------------------------------------------------ correo de prueba
+let modoCorreo = null;
+const MENSAJES_PRUEBA = {
+  archivo: (d) => `Modo prueba: el correo se guardó en instance/correos/${d.archivo} y no salió del equipo.`,
+  desactivado: () => "El correo está desactivado (MAIL_MODO=desactivado): no se envió nada.",
+};
+
+formPrueba.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const resultado = document.getElementById("resultado-prueba");
+  resultado.hidden = true;
+  const para = formPrueba.para.value.trim();
+  if (modoCorreo === "smtp" && !confirm(`Se enviará un correo REAL a ${para}. ¿Continuar?`)) return;
+  const boton = formPrueba.querySelector("[type=submit]");
+  ocupado(boton, true, "Enviando…");
+  try {
+    const { data } = await api("POST", "/api/v1/configuracion/correo/prueba", { cuerpo: { para }, clave: nuevaClave() });
+    mostrarErrores(formPrueba, null);
+    resultado.className = "ayuda";
+    resultado.textContent = data.enviado ? `Correo de prueba enviado a ${para}. Revisá la bandeja de entrada y la carpeta de spam.` : (MENSAJES_PRUEBA[data.modo]?.(data) || "No se envió.");
+  } catch (error) {
+    mostrarErrores(formPrueba, error);
+    // Mensajes claros del servidor: contraseña de aplicación, límite diario, conexión…
+    resultado.className = "campo-error";
+    resultado.textContent = error.message;
+  } finally {
+    resultado.hidden = false;
+    ocupado(boton, false);
+  }
+});
+
+// ------------------------------------------------------------------ resumen diario
+async function cargarResumen() {
+  const { data } = await api("GET", "/api/v1/configuracion/resumen-diario");
+  formResumen.activo.checked = data.activo;
+  formResumen.destinatarios.value = data.destinatarios.join("\n");
+  const { con_costos: con, sin_costos: sin } = data.audiencias;
+  document.getElementById("r-audiencias").textContent = data.destinatarios.length
+    ? `Con costos: ${con.length ? con.join(", ") : "nadie"} · Sin costos: ${sin.length ? sin.join(", ") : "nadie"}`
+    : "";
+}
+
+formResumen.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const boton = formResumen.querySelector("[type=submit]");
+  ocupado(boton, true, "Guardando…");
+  try {
+    await api("PUT", "/api/v1/configuracion/resumen-diario", {
+      clave: nuevaClave(),
+      cuerpo: { activo: formResumen.activo.checked, destinatarios: formResumen.destinatarios.value.split(/\s*[\n,;]\s*/).filter(Boolean) },
+    });
+    mostrarErrores(formResumen, null);
+    aviso("Resumen diario guardado.");
+    await cargarResumen();
+  } catch (error) {
+    mostrarErrores(formResumen, error);
+    aviso(error.message, "error");
+  } finally {
+    ocupado(boton, false);
+  }
+});
+
+document.getElementById("resumen-previa").addEventListener("click", async () => {
+  try {
+    const { data } = await api("GET", "/api/v1/resumen-diario/vista-previa");
+    vistaResumen.textContent = data.mensajes.length
+      ? data.mensajes.map((m) => `${m.incluye_costos ? "CON COSTOS" : "SIN COSTOS"} · Para: ${m.destinatarios.join(", ")}\nAsunto: ${m.asunto}\n\n${m.texto}`).join("\n\n────────────\n\n")
+      : "No hay destinatarios activos guardados: no se enviaría nada.";
+    vistaResumen.hidden = false;
+  } catch (error) {
+    aviso(error.message, "error");
+  }
+});
+
+document.getElementById("resumen-enviar").addEventListener("click", async (e) => {
+  if (!confirm("¿Enviar ahora el resumen de ventas de ayer a los destinatarios guardados?")) return;
+  ocupado(e.currentTarget, true, "Enviando…");
+  try {
+    const { data } = await api("POST", "/api/v1/resumen-diario/enviar", { cuerpo: { forzar: true }, clave: nuevaClave() });
+    aviso(data.motivo || (data.enviado ? "Resumen enviado." : `Resumen generado sin enviar (modo ${data.modo}).`));
+  } catch (error) {
+    aviso(error.message, "error");
+  } finally {
+    ocupado(e.currentTarget, false);
+  }
+});
 
 formAvisos.addEventListener("submit", async (e) => {
   e.preventDefault();

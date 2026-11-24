@@ -130,6 +130,20 @@ Las respuestas nunca incluyen el hash de la contraseña ni datos internos de ses
 `precio_compra`, `margen` y `margen_porcentaje` solo se incluyen con `productos.ver_costos`.
 El stock (`stock_actual`) es de solo lectura: cambia únicamente con movimientos.
 
+## Correo y resumen diario
+
+| Endpoint | Permiso | Descripción |
+|---|---|---|
+| `POST /api/v1/configuracion/correo/prueba` | `configuracion.administrar` | `{"para": email}`. Correo de prueba según `MAIL_MODO` (idempotente, máximo 5 por minuto). Errores con `code`: `credenciales_invalidas`, `requiere_password_aplicacion`, `limite_envios`, `sin_conexion_smtp`, `error_tls`, `remitente_rechazado`, `destinatario_rechazado`, `envio_real_bloqueado` |
+| `GET /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` y `audiencias` (`con_costos` / `sin_costos` según el rol actual) |
+| `PUT /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` (solo emails de usuarios activos) |
+| `GET /api/v1/resumen-diario/vista-previa` | `configuracion.administrar` | `fecha` opcional (AAAA-MM-DD, por defecto ayer): un mensaje por audiencia |
+| `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, un mismo día no se reenvía |
+
+`GET /api/v1/configuracion/correo` informa además `proveedor` (`gmail` si corresponde),
+`envio_real_permitido` y `advertencias` (remitente distinto de la cuenta, contraseña que no
+parece de aplicación, puerto y seguridad incompatibles). Nunca devuelve la contraseña.
+
 ## Búsqueda
 
 `GET /api/v1/variantes?q=` y el filtro `q` de `GET /api/v1/productos` buscan por tres
