@@ -1,6 +1,32 @@
-from flask import Response, g, redirect, render_template, request, url_for
+"""Páginas del panel. El HTML es solo el armazón: los datos llegan por la API, que es la
+que aplica permisos. El menú muestra a cada rol solo lo que puede usar."""
 
+from __future__ import annotations
+
+from flask import Response, g, redirect, render_template, request, url_for
+from flask_login import current_user
+
+from app.errors import PermisoDenegadoError
+from app.extensions import db
+from app.models import Configuracion
 from app.pages import bp
+from app.security.permisos import puede
+
+# (endpoint, texto, icono, permisos: alcanza con uno)
+MENU = (
+    ("pages.inicio", "Inicio", "inicio", ("productos.ver",)),
+    ("pages.productos", "Productos", "productos", ("productos.ver",)),
+    ("pages.ventas", "Ventas", "ventas", ("ventas.ver", "ventas.registrar")),
+    (
+        "pages.movimientos",
+        "Movimientos",
+        "movimientos",
+        ("movimientos.ver", "compras.registrar", "stock.ajustar"),
+    ),
+    ("pages.informes", "Informes", "informes", ("informes.ver",)),
+    ("pages.auditoria", "Auditoría", "auditoria", ("auditoria.ver",)),
+    ("pages.configuracion", "Configuración", "configuracion", ("configuracion.administrar",)),
+)
 
 
 def _destino_seguro(valor: str | None) -> str:
@@ -8,6 +34,25 @@ def _destino_seguro(valor: str | None) -> str:
     if valor and valor.startswith("/") and not valor.startswith("//") and "\\" not in valor:
         return valor
     return url_for("pages.inicio")
+
+
+def _moneda() -> str:
+    registro = db.session.get(Configuracion, "moneda")
+    return ((registro.valor or {}).get("codigo") if registro else None) or "ARS"
+
+
+def _pagina(plantilla: str, endpoint: str):
+    entrada = next(e for e in MENU if e[0] == endpoint)
+    if not any(puede(p) for p in entrada[3]):
+        raise PermisoDenegadoError()
+    menu = [
+        {"url": url_for(e[0]), "texto": e[1], "icono": e[2], "activo": e[0] == endpoint}
+        for e in MENU
+        if any(puede(p) for p in e[3])
+    ]
+    return render_template(
+        plantilla, menu=menu, usuario=current_user, moneda=_moneda(), titulo=entrada[1]
+    )
 
 
 @bp.get("/robots.txt")
@@ -24,7 +69,34 @@ def login():
 
 @bp.get("/")
 def inicio():
-    # Etapa 4: panel mínimo con sesión. El dashboard completo llega en la Etapa 10.
-    from flask_login import current_user
+    return _pagina("paginas/inicio.html", "pages.inicio")
 
-    return render_template("inicio.html", usuario=current_user)
+
+@bp.get("/productos")
+def productos():
+    return _pagina("paginas/productos.html", "pages.productos")
+
+
+@bp.get("/ventas")
+def ventas():
+    return _pagina("paginas/ventas.html", "pages.ventas")
+
+
+@bp.get("/movimientos")
+def movimientos():
+    return _pagina("paginas/movimientos.html", "pages.movimientos")
+
+
+@bp.get("/informes")
+def informes():
+    return _pagina("paginas/informes.html", "pages.informes")
+
+
+@bp.get("/auditoria")
+def auditoria():
+    return _pagina("paginas/auditoria.html", "pages.auditoria")
+
+
+@bp.get("/configuracion")
+def configuracion():
+    return _pagina("paginas/configuracion.html", "pages.configuracion")

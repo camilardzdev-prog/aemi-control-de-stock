@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block title %}Ventas · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Ventas{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-nueva" id="bloque-nueva" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-nueva">Nueva venta</h2></div>
+  <div class="grilla-2">
+    <div id="buscador"></div>
+    <form id="form-venta" novalidate>
+      <div id="carrito" aria-live="polite"></div>
+      <div class="fila-form">
+        <div class="campo"><label for="v-metodo">Medio de pago</label>
+          <select id="v-metodo" name="metodo_pago" required>
+            <option value="efectivo">Efectivo</option><option value="debito">Débito</option>
+            <option value="credito">Crédito</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option>
+          </select></div>
+        <div class="campo"><label for="v-descuento">Descuento</label><input id="v-descuento" name="descuento" inputmode="decimal" placeholder="0,00"><p class="campo-error" data-error="descuento" hidden></p></div>
+      </div>
+      <div class="campo"><label for="v-cliente">Cliente (opcional)</label><input id="v-cliente" name="cliente_nombre" maxlength="120"></div>
+      <p class="ayuda">Total estimado</p>
+      <p class="total-grande" id="total">$ 0,00</p>
+      <p class="ayuda">El total final lo calcula el sistema con los precios vigentes; si cambiaron, te avisa antes de cobrar.</p>
+      <p class="alerta alerta-error" id="error-venta" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario" id="confirmar"><span class="boton-texto">Confirmar venta</span></button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-historial">
+  <div class="tarjeta-titulo"><h2 id="t-historial">Ventas registradas</h2></div>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" name="desde" type="date"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input id="f-hasta" name="hasta" type="date"></div>
+    <div class="campo"><label for="f-estado">Estado</label><select id="f-estado" name="estado"><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="anulada">Anuladas</option></select></div>
+    <div class="campo"><label for="f-q">Cliente</label><input id="f-q" name="q" type="search"></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+
+<dialog class="dialogo" id="dialogo-anular" aria-labelledby="t-anular">
+  <form method="dialog" id="form-anular" novalidate>
+    <div class="dialogo-cabecera"><h2 id="t-anular">Anular venta</h2><button type="button" class="boton-icono" data-cerrar aria-label="Cerrar">✕</button></div>
+    <div class="dialogo-cuerpo">
+      <p class="ayuda">La venta no se borra: queda registrada como anulada y el stock vuelve a sumarse.</p>
+      <div class="campo"><label for="a-motivo">Motivo</label><textarea id="a-motivo" name="motivo" required minlength="3" maxlength="255"></textarea><p class="campo-error" data-error="motivo" hidden></p></div>
+      <div class="acciones"><button type="button" class="boton boton-secundario" data-cerrar>Cancelar</button><button type="submit" class="boton boton-peligro"><span class="boton-texto">Anular venta</span></button></div>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/ventas.js') }}"></script>{% endblock %}

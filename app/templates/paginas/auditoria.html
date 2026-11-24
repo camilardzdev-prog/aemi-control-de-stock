@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block title %}Auditoría · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Auditoría{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-aud">
+  <div class="tarjeta-titulo"><h2 id="t-aud">Historial de cambios</h2></div>
+  <p class="ayuda">Cada acción relevante queda registrada con usuario, fecha y detalle. Este historial no se puede modificar ni borrar.</p>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-semanas">Período</label>
+      <select id="f-semanas" name="semanas"><option value="1">Última semana</option><option value="2" selected>Últimas 2 semanas</option><option value="4">Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option></select></div>
+    <div class="campo"><label for="f-accion">Acción</label>
+      <select id="f-accion" name="accion"><option value="">Todas</option><option value="venta.">Ventas</option><option value="compra.">Compras</option><option value="stock.">Stock</option><option value="producto.">Productos</option><option value="variante.">Variantes</option><option value="usuario.">Usuarios</option><option value="sesion.">Sesiones</option><option value="exportacion.">Exportaciones</option><option value="importacion.">Importaciones</option><option value="aviso.">Avisos</option></select></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/auditoria.js') }}"></script>{% endblock %}

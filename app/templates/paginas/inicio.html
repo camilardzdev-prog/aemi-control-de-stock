@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block title %}Inicio · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}¡Hola, {{ usuario.nombre.split(' ')[0] }}!{% endblock %}
+{% block contenido %}
+<section aria-labelledby="t-resumen" class="grilla-kpi" id="kpis" aria-busy="true">
+  <h2 id="t-resumen" class="sr-solo">Resumen</h2>
+</section>
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-ventas">
+    <div class="tarjeta-titulo"><h2 id="t-ventas">Ventas de los últimos 30 días</h2><span class="ayuda" id="ventas-total"></span></div>
+    <div id="grafico"></div>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-alertas">
+    <div class="tarjeta-titulo"><h2 id="t-alertas">Alertas de stock</h2></div>
+    <div id="alertas"></div>
+  </section>
+</div>
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-vendidos">
+    <div class="tarjeta-titulo"><h2 id="t-vendidos">Productos más vendidos</h2></div>
+    <div id="vendidos"></div>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-movs" id="bloque-movimientos" hidden>
+    <div class="tarjeta-titulo"><h2 id="t-movs">Últimos movimientos</h2><a href="/movimientos">Ver todos</a></div>
+    <div id="movimientos"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/inicio.js') }}"></script>{% endblock %}

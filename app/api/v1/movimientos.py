@@ -8,6 +8,7 @@ from flask import request
 from sqlalchemy import or_
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
+from app.api.fechas import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
@@ -100,9 +101,8 @@ def _entero(nombre: str) -> int | None:
         raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}}) from None
 
 
-@bp.get("/movimientos")
-@requiere_permiso("movimientos.ver")
-def movimientos_historial():
+def historial_filtrado():
+    """Consulta del historial con los filtros del request (usada también al exportar)."""
     consulta = stock.consulta_historial()
 
     tipos = [t for t in (request.args.get("tipo") or "").split(",") if t]
@@ -135,10 +135,8 @@ def movimientos_historial():
             )
         )
 
-    desde, hasta = _fecha("desde"), _fecha("hasta")
-    if desde and hasta and desde > hasta:
-        raise ValidacionError(details={"campos": {"desde": "Debe ser anterior o igual a 'hasta'."}})
-    inicio, fin = stock.rango_utc(desde, hasta, stock.zona_horaria_negocio(db.session))
+    zona = stock.zona_horaria_negocio(db.session)
+    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
     if inicio:
         consulta = consulta.where(MovimientoStock.fecha >= inicio)
     if fin:
@@ -150,6 +148,13 @@ def movimientos_historial():
         "cantidad": MovimientoStock.cantidad,
     }
     consulta = consulta.order_by(*parametro_orden(orden, "-fecha"), MovimientoStock.id.desc())
+    return consulta
+
+
+@bp.get("/movimientos")
+@requiere_permiso("movimientos.ver")
+def movimientos_historial():
+    consulta = historial_filtrado()
     return paginado(
         db.session,
         consulta,

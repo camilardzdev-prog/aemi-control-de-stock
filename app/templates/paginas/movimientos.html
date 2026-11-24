@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Movimientos · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Movimientos de stock{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-registrar" id="bloque-registrar" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-registrar">Registrar movimiento</h2></div>
+  <div class="grilla-2">
+    <div id="buscador"></div>
+    <form id="form-mov" novalidate>
+      <div class="campo"><label for="m-tipo">Tipo</label><select id="m-tipo" name="tipo"></select><p class="campo-error" data-error="tipo" hidden></p></div>
+      <div id="items" aria-live="polite"></div>
+      <div class="campo"><label for="m-motivo">Motivo</label><input id="m-motivo" name="motivo" required minlength="3" maxlength="255" placeholder="Ej.: Remito 0001-00012345"><p class="campo-error" data-error="motivo" hidden></p></div>
+      <p class="alerta alerta-error" id="error-mov" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario" id="registrar"><span class="boton-texto">Registrar</span></button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-hist" id="bloque-historial" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-hist">Historial</h2></div>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-semanas">Período</label>
+      <select id="f-semanas" name="semanas"><option value="1">Última semana</option><option value="2">Últimas 2 semanas</option><option value="4" selected>Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option></select></div>
+    <div class="campo"><label for="f-tipo">Tipo</label><select id="f-tipo" name="tipo"><option value="">Todos</option></select></div>
+    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="SKU, producto o motivo"></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/movimientos.js') }}"></script>{% endblock %}

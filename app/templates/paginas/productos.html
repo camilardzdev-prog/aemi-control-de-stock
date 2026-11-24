@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% block title %}Productos · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Productos{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-lista">
+  <div class="tarjeta-titulo">
+    <h2 id="t-lista">Catálogo</h2>
+    <button type="button" class="boton boton-primario boton-chico" id="nuevo-producto" hidden>+ Nuevo producto</button>
+  </div>
+  <form class="filtros" id="filtros" role="search">
+    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre, SKU o código"></div>
+    <div class="campo"><label for="f-categoria">Categoría</label><select id="f-categoria" name="categoria_id"><option value="">Todas</option></select></div>
+    <div class="campo"><label for="f-estado">Stock</label>
+      <select id="f-estado" name="estado"><option value="">Todos</option><option value="bajo">Stock bajo</option><option value="agotado">Agotados</option></select></div>
+    <div class="campo"><label for="f-activo">Estado</label>
+      <select id="f-activo" name="activo"><option value="1">Activos</option><option value="0">Desactivados</option><option value="todos">Todos</option></select></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+
+<dialog class="dialogo" id="dialogo-producto" aria-labelledby="t-producto">
+  <form method="dialog" id="form-producto" novalidate>
+    <div class="dialogo-cabecera"><h2 id="t-producto">Nuevo producto</h2>
+      <button type="button" class="boton-icono" data-cerrar aria-label="Cerrar">✕</button></div>
+    <div class="dialogo-cuerpo">
+      <div class="fila-form">
+        <div class="campo"><label for="p-nombre">Nombre</label><input id="p-nombre" name="nombre" required maxlength="160"><p class="campo-error" data-error="nombre" hidden></p></div>
+        <div class="campo"><label for="p-categoria">Categoría</label><select id="p-categoria" name="categoria_id"><option value="">Sin categoría</option></select><p class="campo-error" data-error="categoria_id" hidden></p></div>
+      </div>
+      <div class="campo"><label for="p-descripcion">Descripción (opcional)</label><textarea id="p-descripcion" name="descripcion" maxlength="5000"></textarea></div>
+      <label class="ayuda"><input type="checkbox" id="p-variantes" name="tiene_variantes"> Tiene variantes (talle, color, modelo…)</label>
+      <div id="variantes"></div>
+      <button type="button" class="boton boton-secundario boton-chico" id="agregar-variante" hidden>+ Agregar variante</button>
+      <p class="campo-error" data-error="variantes" hidden></p>
+      <p class="alerta alerta-error" id="error-producto" role="alert" hidden></p>
+      <div class="acciones">
+        <button type="button" class="boton boton-secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar</span></button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="dialogo-detalle" aria-labelledby="t-detalle">
+  <div class="dialogo-cabecera"><h2 id="t-detalle">Producto</h2><button type="button" class="boton-icono" data-cerrar aria-label="Cerrar">✕</button></div>
+  <div class="dialogo-cuerpo" id="detalle"></div>
+</dialog>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/productos.js') }}"></script>{% endblock %}

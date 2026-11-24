@@ -419,3 +419,30 @@ def test_login_redirige_si_ya_hay_sesion_y_evita_redireccion_abierta(app_auth, c
     nav.login("admin@example.com", PWD_ADMIN)
     r = nav.get("/login")
     assert r.status_code == 302 and r.headers["Location"] == "/"
+
+
+# ------------------------------------------------------------------ páginas del panel por rol
+@pytest.mark.parametrize(
+    ("ruta", "admin_ok", "empleado_ok"),
+    [
+        ("/", True, True),
+        ("/productos", True, True),
+        ("/ventas", True, True),
+        ("/movimientos", True, True),
+        ("/informes", True, False),
+        ("/auditoria", True, False),
+        ("/configuracion", True, False),
+    ],
+)
+def test_paginas_del_panel_segun_rol(app_auth, cuentas, ruta, admin_ok, empleado_ok):
+    for email, pwd, esperado in (
+        ("admin@example.com", PWD_ADMIN, admin_ok),
+        ("empleado@example.com", PWD_EMPLEADO, empleado_ok),
+    ):
+        nav = Navegador(app_auth)
+        assert nav.login(email, pwd).status_code == 200
+        r = nav.get(ruta)
+        assert r.status_code == (200 if esperado else 403), (email, ruta, r.status_code)
+        if esperado:
+            html = r.get_data(as_text=True)
+            assert ('href="/configuracion"' in html) == (email.startswith("admin"))  # menú por rol

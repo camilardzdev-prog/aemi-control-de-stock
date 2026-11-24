@@ -194,6 +194,17 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
         "LOG_LEVEL": _str("LOG_LEVEL", "INFO").upper(),
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "SQLALCHEMY_ENGINE_OPTIONS": engine_options(),
+        # Correo: "desactivado" (no envía), "archivo" (guarda .eml en instance/correos,
+        # nunca sale nada) o "smtp". Fuera de producción el valor por defecto es "archivo".
+        "MAIL_MODO": _str("MAIL_MODO", "desactivado" if produccion else "archivo").lower(),
+        "MAIL_SMTP_HOST": _str("MAIL_SMTP_HOST"),
+        "MAIL_SMTP_PORT": _int("MAIL_SMTP_PORT", 587, minimo=1, maximo=65535),
+        "MAIL_SMTP_SEGURIDAD": _str("MAIL_SMTP_SEGURIDAD", "starttls").lower(),
+        "MAIL_SMTP_USUARIO": _str("MAIL_SMTP_USUARIO"),
+        "MAIL_SMTP_PASSWORD": os.environ.get("MAIL_SMTP_PASSWORD") or "",
+        "MAIL_SMTP_TIMEOUT": _int("MAIL_SMTP_TIMEOUT", 15, minimo=3, maximo=120),
+        "MAIL_REMITENTE": _str("MAIL_REMITENTE"),
+        "MAIL_REMITENTE_NOMBRE": _str("MAIL_REMITENTE_NOMBRE", "Sistema de stock"),
     }
     cfg.update(overrides)
 
@@ -204,9 +215,23 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
     return cfg, advertencias
 
 
+def _validar_correo(cfg: dict) -> None:
+    if cfg["MAIL_MODO"] not in ("desactivado", "archivo", "smtp"):
+        raise ConfigError("MAIL_MODO debe ser desactivado, archivo o smtp.")
+    if cfg["MAIL_SMTP_SEGURIDAD"] not in ("starttls", "ssl", "ninguna"):
+        raise ConfigError("MAIL_SMTP_SEGURIDAD debe ser starttls, ssl o ninguna.")
+    if cfg["MAIL_MODO"] == "smtp":
+        faltantes = [v for v in ("MAIL_SMTP_HOST", "MAIL_REMITENTE") if not cfg[v]]
+        if faltantes:
+            raise ConfigError(f"Con MAIL_MODO=smtp faltan: {', '.join(faltantes)}.")
+        if cfg["MAIL_SMTP_SEGURIDAD"] == "ninguna" and cfg["APP_ENV"] == "production":
+            raise ConfigError("En producción el SMTP debe usar starttls o ssl.")
+
+
 def _validar(cfg: dict) -> list[str]:
     advertencias: list[str] = []
     produccion = cfg["APP_ENV"] == "production"
+    _validar_correo(cfg)
 
     # Zona horaria
     try:

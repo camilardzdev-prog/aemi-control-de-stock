@@ -13,8 +13,8 @@ Panel administrativo interno: no es una tienda online ni tiene catálogo públic
 |---|---|
 | [docs/INSTALACION.md](docs/INSTALACION.md) | Instalación desde cero en el equipo del negocio |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Estructura, capas y reglas de integridad |
-| `docs/ACTUALIZACION.md` | Actualizar a una versión nueva *(Etapa 12)* |
-| `docs/BACKUPS.md` | Respaldos y restauración *(Etapa 12)* |
+| [docs/ACTUALIZACION.md](docs/ACTUALIZACION.md) | Actualizar a una versión nueva y volver atrás |
+| [docs/BACKUPS.md](docs/BACKUPS.md) | Respaldos, restauración y retención |
 | [docs/PERMISOS.md](docs/PERMISOS.md) | Roles, permisos y sesiones |
 | [docs/API.md](docs/API.md) | Convenciones y endpoints de la API |
 

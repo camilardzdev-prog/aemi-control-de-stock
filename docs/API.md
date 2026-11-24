@@ -109,6 +109,14 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `GET /api/v1/informes/mas-vendidos` | `informes.ver` | `por` (`unidades`, `importe`), `limite` (1–100) |
 | `GET /api/v1/informes/valor-inventario` | `informes.ver` + `productos.ver_costos` | Por categoría; `al=AAAA-MM-DD` reconstruye las unidades a esa fecha |
 
+| `GET /api/v1/exportaciones/{informe}` | `informes.exportar` | `informe`: `inventario`, `movimientos`, `ventas`, `mas-vendidos`, `valor-inventario`, `productos`; `formato` (`xlsx`, `csv`), `separador` (`,`, `;`) y los mismos filtros del listado |
+| `GET /api/v1/importaciones/plantilla` | `importacion.ejecutar` | Plantilla (`formato`: `xlsx` con instrucciones, o `csv`) |
+| `POST /api/v1/importaciones` | `importacion.ejecutar` | `multipart`: `archivo`, `crear_categorias` → vista previa (no escribe productos) |
+| `POST /api/v1/importaciones/{id}/confirmar` | `importacion.ejecutar` | `multipart`: el **mismo** `archivo`, `crear_categorias`, `omitir_filas_con_error` |
+| `POST /api/v1/importaciones/{id}/descartar` | `importacion.ejecutar` | Descarta la vista previa |
+| `GET /api/v1/importaciones` | `importacion.ejecutar` | Historial |
+| `GET /api/v1/importaciones/{id}` | `importacion.ejecutar` | Detalle con errores por fila |
+
 Períodos: `desde`/`hasta` en formato AAAA-MM-DD, en la hora del negocio, máximo 3 años;
 por defecto, los últimos 30 días. Con `categoria_id`, el informe de ventas suma los ítems
 de esa categoría antes de descuentos (el descuento corresponde a la venta completa).

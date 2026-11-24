@@ -1,0 +1,11 @@
+Hola, {{ proveedor.nombre_comercial }}:
+
+Desde {{ negocio }} queremos consultar disponibilidad para reponer estos productos:
+
+{% for a in alertas -%}
+- {{ a.producto }}{% if a.atributos %} ({% for k, v in a.atributos.items() %}{{ k }}: {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %} — cantidad: {{ a.reposicion_sugerida }}
+{% endfor %}
+¿Nos confirmás disponibilidad, precio y plazo de entrega?
+
+Gracias.
+{{ negocio }}

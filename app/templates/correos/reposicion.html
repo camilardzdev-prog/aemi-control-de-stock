@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<body style="margin:0;padding:24px;background:#f6f3fa;font-family:Arial,Helvetica,sans-serif;color:#2a2233">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px">
+    <tr><td>
+      <p style="margin:0 0 12px">Hola, {{ proveedor.nombre_comercial }}:</p>
+      <p style="margin:0 0 16px">Desde <strong>{{ negocio }}</strong> queremos consultar disponibilidad para reponer estos productos:</p>
+      <table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+        <thead><tr style="background:#efe6f9;text-align:left"><th>Producto</th><th style="text-align:right">Cantidad</th></tr></thead>
+        <tbody>
+        {% for a in alertas %}
+          <tr style="border-bottom:1px solid #eee">
+            <td>{{ a.producto }}{% if a.atributos %} <small style="color:#6b6177">({% for k, v in a.atributos.items() %}{{ k }}: {{ v }}{% if not loop.last %}, {% endif %}{% endfor %})</small>{% endif %}</td>
+            <td style="text-align:right">{{ a.reposicion_sugerida }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p style="margin:16px 0 0">¿Nos confirmás disponibilidad, precio y plazo de entrega?</p>
+      <p style="margin:16px 0 0">Gracias.<br>{{ negocio }}</p>
+    </td></tr>
+  </table>
+</body>
+</html>

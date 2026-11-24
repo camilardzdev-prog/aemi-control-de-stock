@@ -201,7 +201,12 @@ def _errores_unicidad(
 
 
 def _crear_variante(
-    session: Session, producto: Producto, datos: dict, *, actor_id: int
+    session: Session,
+    producto: Producto,
+    datos: dict,
+    *,
+    actor_id: int,
+    origen: tuple[str, int] | None = None,
 ) -> Variante:
     variante = Variante(
         producto_id=producto.id,
@@ -220,16 +225,24 @@ def _crear_variante(
             variante_id=variante.id,
             tipo="stock_inicial",
             cantidad=datos["stock_inicial"],
-            motivo="Stock inicial al dar de alta la variante",
+            motivo=(
+                f"Stock inicial (importación #{origen[1]})"
+                if origen
+                else "Stock inicial al dar de alta la variante"
+            ),
             usuario_id=actor_id,
             clave_idempotencia=f"stock_inicial:{variante.id}",
+            referencia_tipo=origen[0] if origen else None,
+            referencia_id=origen[1] if origen else None,
         )
     session.refresh(variante)
     return variante
 
 
 # ------------------------------------------------------------------ productos
-def crear_producto(session: Session, datos: dict, *, actor_id: int) -> Producto:
+def crear_producto(
+    session: Session, datos: dict, *, actor_id: int, origen: tuple[str, int] | None = None
+) -> Producto:
     _categoria_asignable(session, datos.get("categoria_id"))
     errores = {
         i: e
@@ -248,7 +261,7 @@ def crear_producto(session: Session, datos: dict, *, actor_id: int) -> Producto:
     session.add(producto)
     session.flush()
     for v in datos["variantes"]:
-        _crear_variante(session, producto, v, actor_id=actor_id)
+        _crear_variante(session, producto, v, actor_id=actor_id, origen=origen)
     session.refresh(producto)
     auditoria.registrar(
         session,

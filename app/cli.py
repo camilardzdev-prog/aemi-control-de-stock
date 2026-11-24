@@ -195,5 +195,64 @@ def _fallar(mensaje: str) -> None:
     raise SystemExit(1)
 
 
+@stock_cli.command("avisar-stock")
+def avisar_stock() -> None:
+    """Envía el aviso de stock bajo/agotado (para programar con el Programador de tareas o cron).
+
+    Solo envía si los avisos están activados en la configuración y hay alertas.
+    """
+    from app.services import avisos
+    from app.services.transacciones import ejecutar_transaccion
+
+    def _tx(session):
+        if not avisos.obtener_configuracion(session)["activo"]:
+            return {"enviado": False, "motivo": "Avisos desactivados en la configuración."}
+        mensaje = avisos.armar_aviso_stock(session)
+        if mensaje is None:
+            return {"enviado": False, "motivo": "No hay alertas de stock."}
+        return avisos.enviar_y_auditar(session, mensaje, tipo="stock", usuario_id=None)
+
+    resultado = ejecutar_transaccion(_tx)
+    click.echo(", ".join(f"{k}: {v}" for k, v in resultado.items() if v is not None))
+
+
+@stock_cli.command("depurar")
+@click.option("--simular", is_flag=True, help="Solo informa qué se depuraría.")
+def depurar(simular: bool) -> None:
+    """Aplica la retención configurada (claves de idempotencia, correos guardados, logs viejos).
+
+    Nunca borra movimientos, ventas, compras ni auditoría.
+    """
+    from app.services import retencion
+    from app.services.transacciones import ejecutar_transaccion
+
+    resultado = ejecutar_transaccion(lambda s: retencion.depurar(s, simular=simular))
+    titulo = "Simulación" if simular else "Depuración aplicada"
+    click.echo(
+        f"{titulo}: {resultado['claves_idempotencia']} clave(s) de idempotencia, "
+        f"{resultado['correos_archivo']} correo(s) guardado(s), "
+        f"{resultado['logs_rotados']} log(s) rotado(s)."
+    )
+
+
+@stock_cli.command("backup")
+@click.option(
+    "--destino",
+    type=click.Path(file_okay=False),
+    help="Carpeta donde guardar el respaldo (por defecto instance/backups).",
+)
+def backup(destino: str | None) -> None:
+    """Respaldo completo de la base (mysqldump con el usuario DB_BACKUP_USER).
+
+    La contraseña se pasa en un archivo temporal de opciones (no queda en la lista de
+    procesos) que se borra al terminar. El respaldo se verifica antes de informar éxito.
+    """
+    from app.services import respaldo
+
+    archivo = respaldo.crear(destino)
+    click.secho(f"Respaldo verificado: {archivo}", fg="green")
+    click.echo("Guardá una copia fuera de este equipo (disco externo o nube privada).")
+
+
 def register_cli(app: Flask) -> None:
     app.cli.add_command(stock_cli)

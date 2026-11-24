@@ -72,9 +72,8 @@ def _fecha(nombre: str) -> date | None:
         raise ValidacionError(details={"campos": {nombre: "Formato AAAA-MM-DD."}}) from None
 
 
-@bp.get("/ventas")
-@requiere_permiso("ventas.ver")
-def ventas_listar():
+def ventas_filtradas():
+    """Consulta de ventas con los filtros del request (usada también al exportar)."""
     consulta = select(Venta, Usuario.nombre).join(Usuario, Usuario.id == Venta.usuario_id)
     filtros = {"estado": ESTADOS_VENTA, "metodo_pago": METODOS_PAGO}
     for nombre, validos in filtros.items():
@@ -106,6 +105,13 @@ def ventas_listar():
 
     orden = {"fecha": Venta.fecha, "numero": Venta.numero, "total": Venta.total}
     consulta = consulta.order_by(*parametro_orden(orden, "-numero"), Venta.id.desc())
+    return consulta
+
+
+@bp.get("/ventas")
+@requiere_permiso("ventas.ver")
+def ventas_listar():
+    consulta = ventas_filtradas()
     return paginado(
         db.session,
         consulta,

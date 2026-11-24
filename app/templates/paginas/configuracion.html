@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% block title %}Configuración · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Configuración{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-correo">
+  <div class="tarjeta-titulo"><h2 id="t-correo">Correo de la instalación</h2></div>
+  <div id="estado-correo"></div>
+  <p class="ayuda">El servidor de correo se configura en <code>instance/.env</code> (ver docs/INSTALACION.md). Las contraseñas nunca se muestran ni se guardan en la base.</p>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-avisos">
+  <div class="tarjeta-titulo"><h2 id="t-avisos">Avisos de stock</h2></div>
+  <form id="form-avisos" novalidate>
+    <label class="ayuda"><input type="checkbox" name="activo" id="a-activo"> Enviar el aviso de stock bajo/agotado (con <code>flask stock avisar-stock</code> programado)</label>
+    <div class="campo"><label for="a-destinatarios">Destinatarios (uno por línea)</label><textarea id="a-destinatarios" name="destinatarios_stock" placeholder="[a completar]"></textarea><p class="campo-error" data-error="destinatarios_stock" hidden></p></div>
+    <div class="campo"><label for="a-responder">Responder a (opcional)</label><input id="a-responder" name="responder_a" type="email" maxlength="190"><p class="campo-error" data-error="responder_a" hidden></p></div>
+    <div class="acciones">
+      <button type="button" class="boton boton-secundario" id="vista-previa">Vista previa</button>
+      <button type="button" class="boton boton-secundario" id="enviar-ahora">Enviar ahora</button>
+      <button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar</span></button>
+    </div>
+  </form>
+  <pre class="tarjeta" id="previa" hidden></pre>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-retencion">
+  <div class="tarjeta-titulo"><h2 id="t-retencion">Retención de datos auxiliares</h2></div>
+  <p class="ayuda">Movimientos, ventas, compras y auditoría <strong>nunca</strong> se borran. Esto solo afecta datos auxiliares.</p>
+  <form id="form-retencion" class="fila-form" novalidate>
+    <div class="campo"><label for="r-idem">Claves de reintento (días)</label><input id="r-idem" name="idempotencia_dias" type="number" min="1" max="3650"><p class="campo-error" data-error="idempotencia_dias" hidden></p></div>
+    <div class="campo"><label for="r-correos">Correos guardados (días)</label><input id="r-correos" name="correos_archivo_dias" type="number" min="1" max="3650"><p class="campo-error" data-error="correos_archivo_dias" hidden></p></div>
+    <div class="campo"><label for="r-logs">Logs (días)</label><input id="r-logs" name="logs_dias" type="number" min="7" max="3650"><p class="campo-error" data-error="logs_dias" hidden></p></div>
+    <div class="acciones">
+      <button type="button" class="boton boton-secundario" id="simular">Simular depuración</button>
+      <button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar</span></button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/configuracion.js') }}"></script>{% endblock %}

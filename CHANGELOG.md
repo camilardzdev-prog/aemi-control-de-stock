@@ -4,6 +4,54 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Paquete integral — avisos, auditoría, entrega e interfaz
+- **Correo por instalación** (`services/correo.py`): `MAIL_MODO` = `desactivado` | `archivo`
+  (guarda .eml en `instance/correos`, nunca envía; por defecto fuera de producción) |
+  `smtp` (STARTTLS/SSL). Credenciales solo en `instance/.env`; la contraseña nunca se
+  devuelve ni se registra. Validación de configuración al arrancar.
+- **Avisos** (`services/avisos.py`): resumen de stock bajo/agotado para destinatarios
+  configurados en el sistema y pedido de reposición al email del proveedor; plantillas
+  texto + HTML (escapadas), vista previa, envío auditado, sin costos. Varios destinatarios
+  van en copia oculta. Comando programable `flask stock avisar-stock`.
+- **Auditoría** consultable (`GET /auditoria`, permiso `auditoria.ver`) con filtro por las
+  últimas N semanas, acción, entidad y usuario; `semanas=N` también en movimientos.
+- **Retención configurable** por instalación (claves de idempotencia, correos guardados,
+  logs) con `flask stock depurar [--simular]`. Movimientos, ventas, compras y auditoría
+  nunca se borran (integridad).
+- **Respaldo** `flask stock backup` (mysqldump con el usuario de respaldos, credenciales en
+  archivo temporal, verificación de tablas y "Dump completed").
+- **Entrega**: `scripts/build_release.py` (lista blanca, escáner de datos sensibles,
+  licencia definida, tests, zip + SHA-256). Documentación `docs/BACKUPS.md` y
+  `docs/ACTUALIZACION.md`; `INSTALACION.md` y `.env.example` con correo y respaldos.
+- **Interfaz del panel**: menú lateral por rol (escritorio) y menú desplegable accesible
+  en celular (teclado, Escape, foco), enlace "Saltar al contenido", `prefers-reduced-motion`.
+  Pantallas: Inicio (indicadores, gráfico, alertas, más vendidos, últimos movimientos),
+  Productos (filtros, detalle, alta con variantes, activar/desactivar), Ventas (buscador por
+  nombre/SKU/código, carrito, total estimado con verificación del servidor, anulación con
+  motivo), Movimientos (registro por tipo según permiso, historial por semanas), Informes
+  (indicadores, más vendidos, valor del inventario, exportación), Auditoría y Configuración
+  (estado del correo, avisos con vista previa, retención). Sin JS ni estilos inline (CSP).
+
+### Etapa 9 — Importación y exportación
+- **Importación de productos** (Excel .xlsx o CSV) en dos pasos: vista previa sin escribir
+  nada (encabezados, tipos, formatos, duplicados en el archivo y contra la base, errores
+  por número de fila) y confirmación con el **mismo archivo** (huella SHA-256), revalidado
+  contra el estado actual. Todo o nada por defecto; `omitir_filas_con_error` opcional.
+- La importación **solo crea productos nuevos**: SKU, código de barras o nombre existentes
+  se informan como error, nunca se modifican. Filas con el mismo nombre = variantes.
+  Stock inicial como movimiento con referencia a la importación. Un archivo ya importado
+  no se reimporta. Categorías inexistentes: error, o se crean con `crear_categorias`.
+- Seguridad de archivos: fórmulas de Excel nunca evaluadas, XML protegido (defusedxml),
+  límite de descompresión (zip bomb), máximo 5000 filas, columnas sin encabezado rechazadas.
+- Plantilla descargable (.xlsx con hoja de instrucciones, o .csv) e historial.
+- **Exportación** de inventario, movimientos, ventas, más vendidos, valor del inventario y
+  catálogo a Excel y CSV, con los mismos filtros que los listados (filtros compartidos en
+  código). Costos solo con `productos.ver_costos`; cada exportación queda auditada.
+- **Protección contra inyección de fórmulas**: textos que empiezan con `= + - @`,
+  tabulador o retorno de carro (y variantes de ancho completo) se anteponen con `'`; en
+  Excel además se guardan como texto. CSV en UTF-8 con BOM y separador `,` o `;`.
+- Nuevas dependencias: openpyxl y defusedxml (fijadas con hash).
+
 ### Etapa 8 — Dashboard, alertas e informes
 - `GET /dashboard`: indicadores de stock, resumen de ventas del período con variación
   contra el período anterior y serie diaria continua, top 5 más vendidos y alertas.

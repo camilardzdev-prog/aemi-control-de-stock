@@ -5,6 +5,7 @@ from flask import Blueprint
 bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
 from app.api.v1 import (  # noqa: E402,F401  (registra las rutas)
+    administracion,
     archivos,
     auth,
     categorias,
@@ -12,6 +13,7 @@ from app.api.v1 import (  # noqa: E402,F401  (registra las rutas)
     health,
     informes,
     movimientos,
+    planillas,
     productos,
     usuarios,
     ventas,

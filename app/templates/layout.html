@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_iconos.html" import icono %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">{% endblock %}
+{% block body %}
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="panel" id="panel" data-moneda="{{ moneda }}" data-permisos="{{ permisos_usuario|join(' ') }}">
+  <nav class="lateral" id="lateral" aria-label="Menú principal">
+    <div class="marca">
+      {% include "_logo.html" %}
+      <div><p class="marca-nombre">AEMICODE</p><p class="marca-sub">Stock Manager</p></div>
+    </div>
+    <ul class="menu">
+      {% for item in menu %}
+      <li><a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ icono(item.icono) }}<span>{{ item.texto }}</span></a></li>
+      {% endfor %}
+    </ul>
+    <div class="lateral-pie">Tu negocio, siempre en control.</div>
+  </nav>
+  <div class="velo" id="velo" hidden></div>
+  <div class="principal">
+    <header class="superior">
+      <button type="button" class="boton-icono abrir-menu" id="abrir-menu" aria-controls="lateral" aria-expanded="false" aria-label="Abrir menú">{{ icono("menu") }}</button>
+      <h1>{% block titulo_pagina %}{% endblock %}</h1>
+      <div class="usuario">
+        <div class="usuario-datos"><div>{{ usuario.nombre }}</div><div class="usuario-rol">{{ "Administración" if usuario.rol == "admin" else "Personal" }}</div></div>
+        <span class="avatar" aria-hidden="true">{{ usuario.nombre[:1]|upper }}</span>
+        <button type="button" class="boton-icono" id="boton-salir" aria-label="Cerrar sesión" title="Cerrar sesión">{{ icono("salir") }}</button>
+      </div>
+    </header>
+    <main class="contenido" id="contenido" tabindex="-1">
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/core/panel.js') }}"></script>
+{% block scripts_pagina %}{% endblock %}
+{% endblock %}

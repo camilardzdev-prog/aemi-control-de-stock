@@ -105,6 +105,25 @@ con la suma de sus movimientos y que el usuario de la aplicación no tenga privi
 más. Termina con código 0 si todo está bien. Conviene ejecutarlo después de instalar, de
 actualizar y periódicamente.
 
+## 9. Correo (opcional)
+
+Los avisos de stock y los pedidos de reposición usan el servidor de correo **del negocio**.
+En `instance/.env` completá `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SEGURIDAD`,
+`MAIL_SMTP_USUARIO`, `MAIL_SMTP_PASSWORD` y `MAIL_REMITENTE`, y recién entonces poné
+`MAIL_MODO=smtp`. Para que los correos no terminen en spam, el dominio del remitente debe
+tener SPF, DKIM y DMARC configurados (lo hace quien administra el dominio).
+
+Mientras tanto, `MAIL_MODO=archivo` guarda cada correo en `instance/correos/` sin enviarlo,
+para revisar cómo se ven. Los destinatarios se cargan desde el sistema
+(**Configuración → Avisos**), no en archivos.
+
+Para enviar el resumen de stock todos los días, programá `flask stock avisar-stock`
+(igual que el respaldo, ver `BACKUPS.md`).
+
+## 10. Respaldos
+
+Ver `docs/BACKUPS.md`. Mínimo recomendado: `flask stock backup` diario y una copia fuera del equipo.
+
 ## Qué protege la base de datos por sí misma
 
 Aun ante un error de programación o un acceso directo con el usuario de la aplicación:

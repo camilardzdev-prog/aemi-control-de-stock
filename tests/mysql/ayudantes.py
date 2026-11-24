@@ -39,6 +39,9 @@ class Navegador:
     def post(self, url, cuerpo, *, idempotente=True, clave=None):
         return self.c.post(url, json=cuerpo, headers=self._headers(idempotente, clave))
 
+    def put(self, url, cuerpo, *, clave=None):
+        return self.c.put(url, json=cuerpo, headers=self._headers(True, clave))
+
     def patch(self, url, cuerpo, *, clave=None):
         return self.c.patch(url, json=cuerpo, headers=self._headers(True, clave))
 

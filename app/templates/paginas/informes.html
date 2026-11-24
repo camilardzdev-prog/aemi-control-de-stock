@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}Informes · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Informes{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-filtros">
+  <h2 id="t-filtros" class="sr-solo">Filtros</h2>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" name="desde" type="date"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input id="f-hasta" name="hasta" type="date"></div>
+    <div class="campo"><label for="f-categoria">Categoría</label><select id="f-categoria" name="categoria_id"><option value="">Todas</option></select></div>
+    <div class="campo"><label for="f-formato">Formato de exportación</label><select id="f-formato" name="formato"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></div>
+  </form>
+  <p class="ayuda">Sin fechas se muestran los últimos 30 días. Las fechas son las del negocio.</p>
+</section>
+<section class="grilla-kpi" id="kpis" aria-label="Resumen de ventas"></section>
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-vendidos">
+    <div class="tarjeta-titulo"><h2 id="t-vendidos">Más vendidos</h2><a class="boton boton-secundario boton-chico" data-exportar="mas-vendidos" href="#">Exportar</a></div>
+    <div id="vendidos"></div>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-valor">
+    <div class="tarjeta-titulo"><h2 id="t-valor">Valor del inventario</h2><a class="boton boton-secundario boton-chico" data-exportar="valor-inventario" href="#">Exportar</a></div>
+    <div id="valor"></div>
+  </section>
+</div>
+<section class="tarjeta" aria-labelledby="t-export">
+  <div class="tarjeta-titulo"><h2 id="t-export">Exportar otros informes</h2></div>
+  <div class="acciones" id="exportar-acciones">
+    <a class="boton boton-secundario" data-exportar="ventas" href="#">Ventas</a>
+    <a class="boton boton-secundario" data-exportar="movimientos" href="#">Movimientos</a>
+    <a class="boton boton-secundario" data-exportar="inventario" href="#">Inventario</a>
+    <a class="boton boton-secundario" data-exportar="productos" href="#">Catálogo de productos</a>
+  </div>
+  <p class="ayuda">Los archivos están protegidos contra fórmulas maliciosas al abrirlos en Excel.</p>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ url_for('static', filename='js/pages/informes.js') }}"></script>{% endblock %}
