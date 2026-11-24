@@ -4,6 +4,24 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Etapa 1 (ciclo de mejoras) — Precisión y redondeo comercial
+- Nuevo módulo único `app/precision.py`: todo redondeo pasa por ahí, con **redondeo
+  comercial `ROUND_HALF_UP`** (0,125 → 0,13; 12,25 % → 12,3 %) en lugar del bancario por
+  defecto de Python. Precisión intermedia de 40 dígitos; solo se redondea al final.
+  Un test impide que vuelva a aparecer un `quantize` fuera del módulo.
+- Afecta solo a porcentajes de margen, variaciones y promedios (ticket promedio). Los
+  importes de línea y totales no cambian: precio × cantidad entera ya era exacto.
+- **Importes máximos**: una línea o un total por encima de 999.999.999.999,99 (tope de las
+  columnas `DECIMAL(14,2)`) ahora es un 422 `importe_excedido` claro, en ventas y compras,
+  en lugar de un error de la base (500). El error 1264 de MySQL también se traduce a 422.
+- Navegador: nuevo `static/js/core/decimal.js` con **centavos enteros (`BigInt`)**
+  calculados desde el texto (sin punto flotante) para el total estimado de ventas, el
+  descuento (con validación en pantalla) y los precios del alta de productos (acepta
+  "1.500,50"). Los importes se formatean desde texto exacto. Cantidades siempre enteras.
+- Tests de casos borde: unitarios (,005; ,125; 2,675; negativos; máximos; 200 líneas),
+  JavaScript con Node (`tests/js`, se omiten si Node no está instalado) y MySQL real
+  (margen 12,3 %, ticket promedio 10,01, 30 líneas exactas, tope en ventas y compras).
+
 ### Paquete integral — avisos, auditoría, entrega e interfaz
 - **Correo por instalación** (`services/correo.py`): `MAIL_MODO` = `desactivado` | `archivo`
   (guarda .eml en `instance/correos`, nunca envía; por defecto fuera de producción) |

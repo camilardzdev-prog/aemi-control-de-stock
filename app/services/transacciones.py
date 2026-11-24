@@ -44,6 +44,7 @@ CLAVE_DUPLICADA = 1062
 FK_PADRE_INEXISTENTE = 1452
 FK_REGISTRO_EN_USO = 1451
 DATO_DEMASIADO_LARGO = 1406
+FUERA_DE_RANGO = 1264
 VALOR_INVALIDO = frozenset({1265, 1292, 1366})
 
 _PATRON_SIGNAL = re.compile(r"^([A-Z_]+):\s*(.+)$")
@@ -101,6 +102,10 @@ def traducir_error_db(exc: DBAPIError) -> AppError | None:
     if codigo == FK_REGISTRO_EN_USO:
         return ConflictoError(
             "El registro está en uso y no puede eliminarse.", code="registro_en_uso"
+        )
+    if codigo == FUERA_DE_RANGO:
+        return ValidacionError(
+            "Un valor numérico está fuera del rango admitido.", code="valor_fuera_de_rango"
         )
     if codigo == DATO_DEMASIADO_LARGO:
         return ValidacionError(

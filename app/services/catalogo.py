@@ -10,11 +10,10 @@ Reglas:
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
+from app import precision
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import Categoria, Producto, Variante
 from app.services import auditoria, imagenes, stock
@@ -76,11 +75,7 @@ def serializar_variante(variante: Variante, *, ver_costos: bool) -> dict:
         margen = variante.precio_venta - variante.precio_compra
         datos["precio_compra"] = variante.precio_compra
         datos["margen"] = margen
-        datos["margen_porcentaje"] = (
-            (margen / variante.precio_venta * 100).quantize(Decimal("0.1"))
-            if variante.precio_venta
-            else None
-        )
+        datos["margen_porcentaje"] = precision.porcentaje(margen, variante.precio_venta)
     return datos
 
 

@@ -1,0 +1,42 @@
+// Importes exactos en el navegador: centavos enteros (BigInt) a partir del TEXTO.
+// Nunca se usa aritmética de punto flotante para dinero (0.1 + 0.2 !== 0.3).
+// El total que se muestra es una estimación; el servidor recalcula y valida.
+
+const PATRON = /^(-)?(\d{1,15})(?:[.,](\d{0,2}))?$/;
+
+/** "1.500,50" / "1500.50" / "1500,5" / "1500" -> 150050n. Devuelve null si es inválido. */
+export function aCentavos(texto) {
+  if (texto === null || texto === undefined) return null;
+  let limpio = String(texto).trim().replace(/\s/g, "");
+  if (limpio === "") return 0n;
+  // Si hay punto y coma, el último separador es el decimal ("1.500,50" o "1,500.50").
+  if (limpio.includes(".") && limpio.includes(",")) {
+    const decimal = limpio.lastIndexOf(",") > limpio.lastIndexOf(".") ? "," : ".";
+    const miles = decimal === "," ? "." : ",";
+    limpio = limpio.split(miles).join("");
+  }
+  const m = PATRON.exec(limpio);
+  if (!m) return null;
+  const [, signo, enteros, decimales = ""] = m;
+  const centavos = BigInt(enteros) * 100n + BigInt((decimales + "00").slice(0, 2));
+  return signo ? -centavos : centavos;
+}
+
+/** Centavos -> texto decimal exacto con punto: 150050n -> "1500.50". */
+export function aTexto(centavos) {
+  const negativo = centavos < 0n;
+  const abs = negativo ? -centavos : centavos;
+  const texto = `${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
+  return negativo ? `-${texto}` : texto;
+}
+
+/** Importe de línea: precio (texto) × cantidad (entero). */
+export function lineaCentavos(precioTexto, cantidad) {
+  const precio = aCentavos(precioTexto);
+  if (precio === null || !Number.isInteger(cantidad) || cantidad < 0) return null;
+  return precio * BigInt(cantidad);
+}
+
+export function sumarCentavos(valores) {
+  return valores.reduce((total, v) => total + v, 0n);
+}

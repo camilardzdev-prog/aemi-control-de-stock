@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from flask import Response, request
 from sqlalchemy import select
 
+from app import precision
 from app.api.respuestas import ok, paginado, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1 import informes as api_informes
@@ -177,10 +178,10 @@ def _ventas(zona, ver_costos):
             "total": venta.total,
         }
         if ver_costos:
-            costo = informes._dinero(costos.get(venta.id))
+            costo = precision.dinero(costos.get(venta.id))
             fila["costo"] = costo
             fila["margen"] = (
-                informes._dinero(venta.total - costo) if venta.estado == "confirmada" else None
+                precision.dinero(venta.total - costo) if venta.estado == "confirmada" else None
             )
         filas.append(fila)
     columnas = [

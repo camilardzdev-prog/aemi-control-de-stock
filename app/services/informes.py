@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import and_, case, distinct, func, select
 from sqlalchemy.orm import Session
 
+from app import precision
 from app.models import (
     Categoria,
     DetalleVenta,
@@ -43,7 +44,7 @@ CENTAVO = Decimal("0.01")
 
 
 def _dinero(valor) -> Decimal:
-    return Decimal(valor or 0).quantize(CENTAVO)
+    return precision.dinero(valor)
 
 
 def _entero(valor) -> int:
@@ -53,7 +54,9 @@ def _entero(valor) -> int:
 def variacion_porcentual(actual: Decimal | int, anterior: Decimal | int) -> Decimal | None:
     if not anterior:
         return None
-    return (Decimal(actual - anterior) / Decimal(anterior) * 100).quantize(Decimal("0.1"))
+    return precision.porcentaje(
+        precision.a_decimal(actual) - precision.a_decimal(anterior), anterior
+    )
 
 
 # ------------------------------------------------------------------ períodos y fechas
@@ -278,7 +281,7 @@ def resumen_ventas(
             "unidades": sum(r["unidades"] for r in lista),
             "importe_total": _dinero(total),
             "descuentos": _dinero(sum((r["descuento"] for r in lista), CERO)),
-            "ticket_promedio": _dinero(total / len(lista)) if lista else CERO,
+            "ticket_promedio": precision.promedio(total, len(lista)),
         }
         if ver_costos:
             costo = sum((r["costo"] for r in lista), CERO)

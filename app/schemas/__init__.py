@@ -13,6 +13,7 @@ from typing import Any
 
 from marshmallow import RAISE, Schema, ValidationError, fields, pre_load
 
+from app import precision
 from app.errors import ValidacionError
 
 _SIN_RECORTAR = frozenset({"password", "actual", "nueva"})
@@ -35,7 +36,7 @@ class EsquemaBase(Schema):
 class Dinero(fields.Field):
     """Importe no negativo con hasta 2 decimales. Acepta número o texto ("1500.50")."""
 
-    MAXIMO = Decimal("999999999999.99")
+    MAXIMO = precision.IMPORTE_MAXIMO
     CENTAVOS = Decimal("0.01")
 
     def _deserialize(self, value, attr, data, **kwargs) -> Decimal:
@@ -53,7 +54,7 @@ class Dinero(fields.Field):
             raise ValidationError("No puede ser negativo.")
         if importe > self.MAXIMO:
             raise ValidationError("Importe demasiado grande.")
-        return importe.quantize(self.CENTAVOS)
+        return precision.dinero(importe)
 
     def _serialize(self, value, attr, obj, **kwargs):
         return None if value is None else format(value, "f")

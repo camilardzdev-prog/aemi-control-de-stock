@@ -1,4 +1,5 @@
 // Formato de importes, fechas y armado seguro de elementos (siempre textContent, nunca innerHTML).
+import { aTexto } from "./decimal.js";
 
 const panel = document.getElementById("panel");
 export const MONEDA = panel?.dataset.moneda || "ARS";
@@ -9,7 +10,11 @@ const formatoDinero = new Intl.NumberFormat("es-AR", { style: "currency", curren
 const formatoNumero = new Intl.NumberFormat("es-AR");
 const formatoFecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
-export const dinero = (valor) => (valor === null || valor === undefined ? "—" : formatoDinero.format(Number(valor)));
+// Intl.NumberFormat acepta texto decimal: se formatea el valor exacto, sin convertir a float.
+export const dinero = (valor) => {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  return formatoDinero.format(typeof valor === "bigint" ? aTexto(valor) : String(valor));
+};
 export const numero = (valor) => (valor === null || valor === undefined ? "—" : formatoNumero.format(Number(valor)));
 export const fechaHora = (iso) => (iso ? formatoFecha.format(new Date(iso)) : "—");
 

@@ -1,6 +1,13 @@
 import { api, ErrorApi, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
+import { aCentavos, aTexto } from "../core/decimal.js";
 import { aviso, ocupado } from "../core/ui.js";
+
+// "1.500,50" -> "1500.50" exacto; si no es un importe válido se envía tal cual y el servidor lo informa.
+const importeTexto = (texto) => {
+  const centavos = aCentavos(texto);
+  return centavos === null ? texto : aTexto(centavos);
+};
 
 const filtros = document.getElementById("filtros");
 const lista = document.getElementById("lista");
@@ -143,8 +150,8 @@ function armarCuerpo() {
         sku: valor("sku"),
         codigo_barras: valor("codigo_barras") || null,
         atributos: conVariantes.checked ? atributosDesdeTexto(valor("atributos")) : null,
-        precio_compra: valor("precio_compra").replace(",", "."),
-        precio_venta: valor("precio_venta").replace(",", "."),
+        precio_compra: importeTexto(valor("precio_compra")),
+        precio_venta: importeTexto(valor("precio_venta")),
         stock_minimo: entero("stock_minimo"),
         stock_inicial: entero("stock_inicial"),
       };

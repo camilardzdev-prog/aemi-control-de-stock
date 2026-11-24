@@ -14,6 +14,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import precision
 from app.errors import NoEncontradoError, ValidacionError
 from app.models import (
     Compra,
@@ -215,11 +216,11 @@ def crear_compra(
         (
             item,
             variantes[item["variante_id"]],
-            (item["costo_unitario"] * item["cantidad"]).quantize(Decimal("0.01")),
+            precision.importe_linea(item["costo_unitario"], item["cantidad"]),
         )
         for item in items
     ]
-    total = sum((importe for _, _, importe in lineas), CERO)
+    total = precision.verificar_rango(precision.sumar(i for _, _, i in lineas), campo="items")
 
     compra = Compra(
         numero=numeracion.siguiente_numero(session, "compra"),
@@ -347,6 +348,6 @@ def resumen_compras_proveedor(session: Session, proveedor_id: int) -> dict:
     ).one()
     return {
         "cantidad": int(fila[0]),
-        "total": Decimal(fila[1]).quantize(Decimal("0.01")),
+        "total": precision.dinero(fila[1]),
         "ultima": fila[2],
     }

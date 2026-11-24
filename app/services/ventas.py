@@ -15,6 +15,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import precision
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import DetalleVenta, Producto, Usuario, Variante, Venta
 from app.services import auditoria, numeracion, stock
@@ -76,10 +77,11 @@ def crear_venta(
     subtotal = CERO
     for item in items:
         variante = variantes[item["variante_id"]]
-        importe = (variante.precio_venta * item["cantidad"]).quantize(Decimal("0.01"))
+        importe = precision.importe_linea(variante.precio_venta, item["cantidad"])
         subtotal += importe
         lineas.append((item, variante, importe))
 
+    precision.verificar_rango(subtotal, campo="items")
     descuento = datos.get("descuento", CERO)
     if descuento > subtotal:
         raise ValidacionError(details={"campos": {"descuento": ["No puede superar el subtotal."]}})
@@ -250,8 +252,8 @@ def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
         "items": items,
     }
     if ver_costos:
-        datos["costo_total"] = costo_total.quantize(Decimal("0.01"))
-        datos["margen"] = (venta.total - costo_total).quantize(Decimal("0.01"))
+        datos["costo_total"] = precision.dinero(costo_total)
+        datos["margen"] = precision.dinero(venta.total - costo_total)
     return datos
 
 

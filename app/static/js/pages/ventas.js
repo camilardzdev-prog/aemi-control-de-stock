@@ -1,5 +1,6 @@
 import { api, ErrorApi, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, tabla } from "../core/formato.js";
+import { aCentavos, aTexto, lineaCentavos, sumarCentavos } from "../core/decimal.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, ocupado } from "../core/ui.js";
 
@@ -9,14 +10,11 @@ let pagina = 1;
 const form = document.getElementById("form-venta");
 const errorVenta = document.getElementById("error-venta");
 
-function centavos(valor) {
-  return Math.round(Number(String(valor || "0").replace(",", ".")) * 100);
-}
-
+// Totales en centavos enteros (BigInt) calculados desde el texto de los precios.
 function totalEstimado() {
-  let subtotal = 0;
-  for (const { variante, cantidad } of carrito.values()) subtotal += centavos(variante.precio_venta) * cantidad;
-  return { subtotal, total: subtotal - centavos(form.descuento.value) };
+  const subtotal = sumarCentavos([...carrito.values()].map(({ variante, cantidad }) => lineaCentavos(variante.precio_venta, cantidad) ?? 0n));
+  const descuento = aCentavos(form.descuento.value);
+  return { subtotal, descuento, total: subtotal - (descuento ?? 0n) };
 }
 
 function dibujarCarrito() {
@@ -26,7 +24,7 @@ function dibujarCarrito() {
     [
       { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
       { titulo: "Cant.", celda: (f) => h("input", { type: "number", min: 1, max: f.variante.stock_actual, value: f.cantidad, class: "cantidad", "aria-label": `Cantidad de ${f.producto.nombre}`,
-          oninput: (e) => { f.cantidad = Math.max(1, Math.min(Number(e.target.value) || 1, f.variante.stock_actual)); actualizarTotal(); } }), numero: true },
+          oninput: (e) => { f.cantidad = Math.max(1, Math.min(Math.trunc(Number(e.target.value)) || 1, f.variante.stock_actual)); actualizarTotal(); } }), numero: true },
       { titulo: "Precio", celda: (f) => dinero(f.variante.precio_venta), numero: true },
       { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", "aria-label": `Quitar ${f.producto.nombre}`, text: "✕", onclick: () => { carrito.delete(f.variante.id); dibujarCarrito(); } }) },
     ],
@@ -37,9 +35,14 @@ function dibujarCarrito() {
 }
 
 function actualizarTotal() {
-  const { total } = totalEstimado();
-  document.getElementById("total").textContent = dinero(Math.max(total, 0) / 100);
-  document.getElementById("confirmar").disabled = carrito.size === 0;
+  const { total, descuento } = totalEstimado();
+  const errorDescuento = form.querySelector('[data-error="descuento"]');
+  const invalido = descuento === null || descuento < 0n;
+  errorDescuento.textContent = invalido ? "Importe inválido: usá hasta 2 decimales (ej. 1500,50)." : "";
+  errorDescuento.hidden = !invalido;
+  form.descuento.toggleAttribute("aria-invalid", invalido);
+  document.getElementById("total").textContent = dinero(total > 0n ? total : 0n);
+  document.getElementById("confirmar").disabled = carrito.size === 0 || invalido;
 }
 
 function agregar(variante, producto) {
@@ -54,13 +57,13 @@ form.addEventListener("submit", async (e) => {
   if (!carrito.size) return;
   const boton = document.getElementById("confirmar");
   errorVenta.hidden = true;
-  const { total } = totalEstimado();
+  const { total, descuento } = totalEstimado();
   const cuerpo = {
     items: [...carrito.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad })),
     metodo_pago: form.metodo_pago.value,
-    descuento: form.descuento.value ? form.descuento.value.replace(",", ".") : null,
+    descuento: form.descuento.value.trim() ? aTexto(descuento) : null,
     cliente_nombre: form.cliente_nombre.value.trim() || null,
-    total_esperado: (Math.max(total, 0) / 100).toFixed(2),
+    total_esperado: aTexto(total > 0n ? total : 0n),
   };
   if (cuerpo.descuento === null) delete cuerpo.descuento;
   ocupado(boton, true, "Registrando…");
