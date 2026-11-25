@@ -9,7 +9,10 @@
     <div class="campo"><label for="f-semanas">Período</label>
       <select id="f-semanas" name="semanas"><option value="1">Última semana</option><option value="2" selected>Últimas 2 semanas</option><option value="4">Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option></select></div>
     <div class="campo"><label for="f-accion">Acción</label>
-      <select id="f-accion" name="accion"><option value="">Todas</option><option value="venta.">Ventas</option><option value="compra.">Compras</option><option value="stock.">Stock</option><option value="producto.">Productos</option><option value="variante.">Variantes</option><option value="usuario.">Usuarios</option><option value="sesion.">Sesiones</option><option value="exportacion.">Exportaciones</option><option value="importacion.">Importaciones</option><option value="aviso.">Avisos</option></select></div>
+      <select id="f-accion" name="accion"><option value="">Todas</option><option value="venta.">Ventas</option><option value="compra.">Compras</option><option value="stock.">Stock</option><option value="producto.">Productos</option><option value="variante.">Variantes</option><option value="usuario.">Usuarios</option><option value="sesion.">Sesiones</option><option value="exportacion.">Exportaciones</option><option value="importacion.">Importaciones</option><option value="aviso.">Avisos</option><option value="configuracion.">Configuración</option></select></div>
+    <div class="campo"><label for="f-entidad">Sobre</label>
+      <select id="f-entidad" name="entidad"><option value="">Cualquier registro</option><option value="venta">Venta</option><option value="compra">Compra</option><option value="producto">Producto</option><option value="variante">Variante</option><option value="usuario">Usuario</option><option value="proveedor">Proveedor</option><option value="categoria">Categoría</option><option value="configuracion">Configuración</option></select></div>
+    <div class="campo"><label for="f-entidad-id">N.º interno</label><input id="f-entidad-id" name="entidad_id" type="number" min="1" step="1" inputmode="numeric" aria-describedby="f-entidad-id-ayuda"><p class="ayuda" id="f-entidad-id-ayuda">Por ejemplo, el número de una venta.</p></div>
   </form>
   <div id="lista" aria-live="polite"></div>
 </section>

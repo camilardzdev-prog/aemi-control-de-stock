@@ -4,6 +4,31 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Bloque final — pantallas, roles, anulación de compras y entrega
+- **Roles nuevos** (migración `0002`, solo amplía el ENUM `usuarios.rol`): **Caja**
+  (vende y consulta ventas), **Depósito** (compras sin históricos de costos, ajustes,
+  conteos y movimientos) y **Auditor** (solo lectura, nunca costos ni márgenes: en la
+  auditoría los costos aparecen como "[oculto: …]"). Siguen las reglas existentes:
+  siempre un administrador activo y cierre de sesiones al cambiar el rol. La migración
+  no baja si algún usuario tiene un rol nuevo.
+- **Anulación de compras** (`POST /compras/{id}/anular`, permiso `compras.anular`):
+  devoluciones compensatorias `devolucion_proveedor` con referencia a la compra; todo o
+  nada, `409 stock_insuficiente` con el detalle si parte ya se vendió o ajustó.
+- **Datos del negocio y moneda** editables (`/configuracion/negocio`, `/configuracion/moneda`)
+  con auditoría antes/después; la moneda solo cambia la presentación.
+- **Filtros**: auditoría por `entidad` + `entidad_id`; ventas y compras por últimas
+  `semanas`; compras por `estado`.
+- **Pantallas nuevas**: Compras (registro con costos, historial, detalle y anulación),
+  Proveedores, Categorías, Usuarios (alta, rol, activación, restablecer contraseña),
+  Importación (plantilla, revisión por fila, confirmar o descartar) y Mi cuenta (cambio
+  de contraseña). Productos: edición de datos, variantes (precios, mínimo, activo),
+  nuevas variantes e imagen. Configuración: negocio y moneda. Menú por rol y rol visible
+  en el encabezado. Formulario en diálogo reutilizable (`core/dialogo.js`) y subida de
+  archivos con CSRF (`subir` en `core/api.js`).
+- **Entrega**: `devtools/README.md` explica cómo armar el paquete con
+  `scripts/build_release.py` una vez completada `LICENSE` (verificado sobre una copia con
+  una licencia de prueba: 157 archivos, sin `instance/`, tests ni herramientas).
+
 ### Cierre de los hallazgos de la auditoría de la Etapa 1
 - **Importes en el servidor**: el campo `Dinero` acepta como texto solo dígitos ASCII
   con punto o coma decimal, igual que el navegador. Se rechazan la notación científica

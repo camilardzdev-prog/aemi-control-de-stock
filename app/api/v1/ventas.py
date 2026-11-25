@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 
 from flask import request
 from sqlalchemy import select
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
+from app.api.fechas import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, ValidacionError
@@ -62,16 +62,6 @@ def ventas_anular(payload, session, venta_id: int):
     return 200, ventas.serializar(session, venta, ver_costos=puede("productos.ver_costos"))
 
 
-def _fecha(nombre: str) -> date | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return None
-    try:
-        return date.fromisoformat(valor)
-    except ValueError:
-        raise ValidacionError(details={"campos": {nombre: "Formato AAAA-MM-DD."}}) from None
-
-
 def ventas_filtradas():
     """Consulta de ventas con los filtros del request (usada también al exportar)."""
     consulta = select(Venta, Usuario.nombre).join(Usuario, Usuario.id == Venta.usuario_id)
@@ -94,10 +84,9 @@ def ventas_filtradas():
     if texto:
         consulta = consulta.where(Venta.cliente_nombre.like(patron_like(texto), escape="\\"))
 
-    desde, hasta = _fecha("desde"), _fecha("hasta")
-    if desde and hasta and desde > hasta:
-        raise ValidacionError(details={"campos": {"desde": "Debe ser anterior o igual a 'hasta'."}})
-    inicio, fin = stock.rango_utc(desde, hasta, stock.zona_horaria_negocio(db.session))
+    # semanas=N (últimas N semanas, incluido hoy) o desde/hasta, en la hora del negocio.
+    zona = stock.zona_horaria_negocio(db.session)
+    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
     if inicio:
         consulta = consulta.where(Venta.fecha >= inicio)
     if fin:

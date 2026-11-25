@@ -77,3 +77,31 @@ def test_rutas_de_usuarios_exigen_permiso_de_administracion(app):
         if regla.rule.startswith("/api/v1/usuarios"):
             vista = app.view_functions[regla.endpoint]
             assert getattr(vista, "permiso_requerido", None) == "usuarios.administrar", regla.rule
+
+
+def test_roles_del_modelo_y_de_la_matriz_coinciden():
+    from app.models.usuario import ROLES as ROLES_DB
+    from app.security.permisos import ETIQUETAS_ROL
+
+    assert set(ROLES_DB) == set(ROLES) == set(ETIQUETAS_ROL)
+    assert ROLES_DB[:2] == ("admin", "empleado")  # el ENUM solo se amplía al final
+
+
+@pytest.mark.parametrize("rol", ["empleado", "caja", "deposito", "auditor"])
+def test_solo_el_administrador_ve_costos_y_administra(rol):
+    for permiso in (
+        "productos.ver_costos",
+        "compras.ver",
+        "compras.anular",
+        "usuarios.administrar",
+        "configuracion.administrar",
+    ):
+        assert permiso not in ROLES[rol], (rol, permiso)
+
+
+def test_permisos_de_los_roles_nuevos():
+    assert ROLES["caja"] == {"productos.ver", "ventas.registrar", "ventas.ver"}
+    assert {"compras.registrar", "stock.ajustar", "movimientos.ver"} <= ROLES["deposito"]
+    assert not {"ventas.registrar", "ventas.anular"} & ROLES["deposito"]
+    escritura = {p for p in PERMISOS if p.split(".")[1] not in ("ver", "exportar")}
+    assert not ROLES["auditor"] & escritura  # el auditor solo lee

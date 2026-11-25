@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Mi cuenta · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Mi cuenta{% endblock %}
+{% block contenido %}
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-datos">
+    <div class="tarjeta-titulo"><h2 id="t-datos">Mis datos</h2></div>
+    <dl class="definiciones">
+      <dt>Nombre</dt><dd>{{ usuario.nombre }}</dd>
+      <dt>Email</dt><dd>{{ usuario.email }}</dd>
+      <dt>Rol</dt><dd>{{ etiqueta_rol }}</dd>
+    </dl>
+    <p class="ayuda">El nombre, el email y el rol los cambia un administrador desde Usuarios.</p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-password">
+    <div class="tarjeta-titulo"><h2 id="t-password">Cambiar mi contraseña</h2></div>
+    <form id="form-password" novalidate>
+      <input type="email" name="usuario" value="{{ usuario.email }}" autocomplete="username" hidden>
+      <div class="campo"><label for="c-actual">Contraseña actual</label><input id="c-actual" name="actual" type="password" required autocomplete="current-password" maxlength="256"><p class="campo-error" data-error="actual" hidden></p></div>
+      <div class="campo"><label for="c-nueva">Contraseña nueva</label><input id="c-nueva" name="nueva" type="password" required autocomplete="new-password" maxlength="256" aria-describedby="c-nueva-ayuda"><p class="ayuda" id="c-nueva-ayuda">Mínimo 12 caracteres, sin tu nombre ni tu email. Conviene una frase de varias palabras.</p><p class="campo-error" data-error="nueva" hidden></p></div>
+      <div class="campo"><label for="c-repetir">Repetí la contraseña nueva</label><input id="c-repetir" name="repetir" type="password" required autocomplete="new-password" maxlength="256"><p class="campo-error" data-error="repetir" hidden></p></div>
+      <p class="ayuda">Al cambiarla se cierran tus sesiones en los demás dispositivos; en este seguís conectado.</p>
+      <p class="alerta alerta-error" id="error-password" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Cambiar contraseña</span></button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/cuenta.js') }}"></script>{% endblock %}

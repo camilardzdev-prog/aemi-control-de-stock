@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% block title %}Compras · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Compras{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-nueva" id="bloque-nueva" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-nueva">Registrar compra</h2></div>
+  <div class="grilla-2">
+    <div id="buscador"></div>
+    <form id="form-compra" novalidate>
+      <div class="fila-form">
+        <div class="campo"><label for="c-proveedor">Proveedor</label><select id="c-proveedor" name="proveedor_id" required><option value="">Elegí un proveedor</option></select><p class="campo-error" data-error="proveedor_id" hidden></p></div>
+        <div class="campo"><label for="c-comprobante">N.º de factura o remito (opcional)</label><input id="c-comprobante" name="nro_comprobante" maxlength="50"><p class="campo-error" data-error="nro_comprobante" hidden></p></div>
+      </div>
+      <div id="items" aria-live="polite"></div>
+      <p class="campo-error" data-error="items" hidden></p>
+      <div class="campo"><label for="c-notas">Notas (opcional)</label><input id="c-notas" name="notas" maxlength="500"></div>
+      <label class="ayuda" id="bloque-costos" hidden><input type="checkbox" name="actualizar_costos"> Actualizar el precio de compra de los productos con estos costos</label>
+      <p class="ayuda">Total estimado</p>
+      <p class="total-grande" id="total">$ 0,00</p>
+      <p class="campo-error" id="error-total" role="alert" hidden></p>
+      <p class="alerta alerta-error" id="error-compra" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario" id="registrar" disabled><span class="boton-texto">Registrar compra</span></button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-historial" id="bloque-historial" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-historial">Compras registradas</h2></div>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-semanas">Período</label>
+      <select id="f-semanas" name="semanas"><option value="1">Última semana</option><option value="4" selected>Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option><option value="">Todo</option></select></div>
+    <div class="campo"><label for="f-proveedor">Proveedor</label><select id="f-proveedor" name="proveedor_id"><option value="">Todos</option></select></div>
+    <div class="campo"><label for="f-estado">Estado</label>
+      <select id="f-estado" name="estado"><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="anulada">Anuladas</option></select></div>
+    <div class="campo"><label for="f-comprobante">N.º de factura</label><input id="f-comprobante" name="nro_comprobante" type="search" maxlength="50"></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/compras.js') }}"></script>{% endblock %}

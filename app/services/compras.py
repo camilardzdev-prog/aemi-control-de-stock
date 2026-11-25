@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import precision
-from app.errors import NoEncontradoError, ValidacionError
+from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import (
     Compra,
     DetalleCompra,
@@ -292,6 +292,82 @@ def crear_compra(
     return compra
 
 
+def anular_compra(session: Session, compra_id: int, motivo: str, *, usuario_id: int) -> Compra:
+    """Anula una compra devolviendo al proveedor lo que entró (movimientos compensatorios).
+
+    - Todo o nada: si alguna variante ya no tiene en stock lo que entró con esta compra
+      (se vendió o se ajustó), no se anula nada y se informa 409 ``stock_insuficiente``
+      con el detalle de lo disponible.
+    - Cada devolución es un movimiento ``devolucion_proveedor`` con referencia a la
+      compra: el historial muestra la entrada y su reversión, nunca se borra nada.
+    - El costo de las variantes (si la compra lo actualizó) no se revierte: es un dato de
+      catálogo que se corrige editando el producto.
+    """
+    compra = session.execute(
+        select(Compra)
+        .where(Compra.id == compra_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if compra is None:
+        raise NoEncontradoError("La compra no existe.")
+    if compra.estado == "anulada":
+        raise ConflictoError("La compra ya está anulada.", code="compra_ya_anulada")
+
+    cantidades: dict[int, int] = {}
+    for detalle in session.scalars(
+        select(DetalleCompra).where(DetalleCompra.compra_id == compra.id)
+    ):
+        cantidades[detalle.variante_id] = cantidades.get(detalle.variante_id, 0) + detalle.cantidad
+    variantes = stock.bloquear_variantes(session, list(cantidades))
+    faltantes = [
+        {
+            "variante_id": vid,
+            "sku": variantes[vid].sku,
+            "comprado": cantidad,
+            "disponible": variantes[vid].stock_actual,
+        }
+        for vid, cantidad in sorted(cantidades.items())
+        if variantes[vid].stock_actual < cantidad
+    ]
+    if faltantes:
+        raise ConflictoError(
+            "No se puede anular: parte de lo que entró con esta compra ya salió del stock "
+            "(vendido o ajustado).",
+            code="stock_insuficiente",
+            details={"items": faltantes},
+        )
+
+    comprobante = numeracion.formatear("C", compra.numero)
+    for variante_id, cantidad in sorted(cantidades.items()):
+        stock.registrar_movimiento(
+            session,
+            variante_id=variante_id,
+            tipo="devolucion_proveedor",
+            cantidad=cantidad,
+            motivo=f"Anulación {comprobante}: {motivo}",
+            usuario_id=usuario_id,
+            clave_idempotencia=f"anulacion_compra:{compra.id}:{variante_id}",
+            referencia_tipo="compra",
+            referencia_id=compra.id,
+        )
+    compra.estado = "anulada"
+    compra.anulada_por = usuario_id
+    compra.anulada_en = datetime.now(UTC).replace(tzinfo=None)
+    compra.motivo_anulacion = motivo
+    session.flush()
+    auditoria.registrar(
+        session,
+        "compra.anular",
+        "compra",
+        compra.id,
+        antes={"estado": "confirmada"},
+        despues={"estado": "anulada", "motivo": motivo, "numero": compra.numero},
+        usuario_id=usuario_id,
+    )
+    return compra
+
+
 def serializar_compra(session: Session, compra: Compra) -> dict:
     """Incluye costos: solo para quien tiene compras.ver."""
     filas = session.execute(
@@ -314,6 +390,11 @@ def serializar_compra(session: Session, compra: Compra) -> dict:
         "usuario": {"id": usuario.id, "nombre": usuario.nombre},
         "total": compra.total,
         "notas": compra.notas,
+        "anulacion": (
+            {"en": compra.anulada_en, "motivo": compra.motivo_anulacion}
+            if compra.estado == "anulada"
+            else None
+        ),
         "items": [
             {
                 "variante_id": d.variante_id,

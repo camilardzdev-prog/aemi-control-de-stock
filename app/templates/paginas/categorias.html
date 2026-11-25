@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}Categorías · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Categorías{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-lista">
+  <div class="tarjeta-titulo">
+    <h2 id="t-lista">Categorías</h2>
+    <button type="button" class="boton boton-primario boton-chico" id="nuevo">+ Nueva categoría</button>
+  </div>
+  <p class="ayuda">Las categorías no se borran: al desactivarlas dejan de ofrecerse al cargar productos, y los productos que ya las tienen las conservan.</p>
+  <form class="filtros" id="filtros" role="search">
+    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" maxlength="80"></div>
+    <div class="campo"><label for="f-activo">Estado</label>
+      <select id="f-activo" name="activo"><option value="1">Activas</option><option value="0">Desactivadas</option><option value="todas">Todas</option></select></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/categorias.js') }}"></script>{% endblock %}

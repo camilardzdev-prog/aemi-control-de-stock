@@ -1,4 +1,5 @@
-import { api, ErrorApi, nuevaClave } from "../core/api.js";
+import { api, ErrorApi, nuevaClave, subir } from "../core/api.js";
+import { abrirFormulario } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
@@ -99,12 +100,157 @@ async function verDetalle(id) {
     columnas.push({ titulo: "Costo", celda: (v) => dinero(v.precio_compra), numero: true });
     columnas.push({ titulo: "Margen", celda: (v) => (v.margen_porcentaje === null ? "—" : `${v.margen_porcentaje}%`), numero: true });
   }
-  document.getElementById("detalle").replaceChildren(
+  const editable = puede("productos.editar");
+  if (editable) {
+    columnas.push({ titulo: "", celda: (v) => h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Editar",
+      "aria-label": `Editar variante ${v.sku}`, onclick: () => editarVariante(p, v) }) });
+  }
+  // h() ignora los null, pero replaceChildren los escribiría como texto: se filtran.
+  document.getElementById("detalle").replaceChildren(...[
+    p.imagen_url ? h("img", { class: "imagen-producto", src: p.imagen_url, alt: `Imagen de ${p.nombre}`, loading: "lazy" }) : null,
     h("p", { class: "ayuda", text: [p.categoria?.nombre, p.activo ? "Activo" : "Desactivado", `Stock total: ${p.stock_total}`].filter(Boolean).join(" · ") }),
     p.descripcion ? h("p", { text: p.descripcion }) : null,
     tabla(columnas, p.variantes),
-  );
-  dialogoDetalle.showModal();
+    editable ? accionesEdicion(p) : null,
+    editable ? h("p", { class: "ayuda", text: "El stock no se edita acá: cambia solo con ventas, compras y movimientos (así el historial siempre cuadra)." }) : null,
+  ].filter(Boolean));
+  if (!dialogoDetalle.open) dialogoDetalle.showModal();
+}
+
+// ------------------------------------------------------------------ edición
+const refrescar = (p) => { verDetalle(p.id); cargar(); };
+const textoAtributos = (atributos) => Object.entries(atributos || {}).map(([k, v]) => `${k}=${v}`).join("; ");
+
+function accionesEdicion(p) {
+  const archivo = h("input", { type: "file", id: "imagen-archivo", accept: "image/jpeg,image/png,image/webp", class: "sr-solo",
+    onchange: (e) => subirImagen(p, e.target) });
+  return h("div", { class: "acciones" },
+    h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Editar datos", onclick: () => editarProducto(p) }),
+    p.tiene_variantes ? h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "+ Agregar variante", onclick: () => agregarVariante(p) }) : null,
+    archivo,
+    h("label", { for: "imagen-archivo", class: "boton boton-secundario boton-chico", text: p.imagen_url ? "Cambiar imagen" : "Subir imagen" }),
+    p.imagen_url ? h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Quitar imagen", onclick: () => quitarImagen(p) }) : null);
+}
+
+async function editarProducto(p) {
+  const opciones = [["", "Sin categoría"], ...(await categorias().catch(() => [])).map((c) => [String(c.id), c.nombre])];
+  abrirFormulario({
+    titulo: `Editar ${p.nombre}`,
+    campos: [
+      { nombre: "nombre", etiqueta: "Nombre", requerido: true, valor: p.nombre, atributos: { maxlength: 160 } },
+      { nombre: "categoria_id", etiqueta: "Categoría", tipo: "select", opciones, valor: p.categoria?.id ?? "" },
+      { nombre: "descripcion", etiqueta: "Descripción (opcional)", tipo: "textarea", valor: p.descripcion, atributos: { maxlength: 5000 } },
+    ],
+    alGuardar: async (datos, claveIdem) => {
+      const cuerpo = { nombre: datos.nombre, descripcion: datos.descripcion || null, categoria_id: datos.categoria_id ? Number(datos.categoria_id) : null };
+      await api("PATCH", `/api/v1/productos/${p.id}`, { cuerpo, clave: claveIdem });
+      aviso("Producto actualizado.");
+      refrescar(p);
+    },
+  });
+}
+
+function camposPrecio(v, conCosto) {
+  return [
+    ...(conCosto ? [{ nombre: "precio_compra", etiqueta: "Precio de compra", requerido: true, valor: v?.precio_compra?.replace(".", ","), atributos: { inputmode: "decimal" } }] : []),
+    { nombre: "precio_venta", etiqueta: "Precio de venta", requerido: true, valor: v?.precio_venta?.replace(".", ","), atributos: { inputmode: "decimal" } },
+    { nombre: "stock_minimo", etiqueta: "Stock mínimo (alerta de stock bajo)", tipo: "number", valor: v?.stock_minimo ?? 0, atributos: { min: 0, step: 1 } },
+  ];
+}
+
+// Valida precios en el navegador (formato y máximo) antes de enviar.
+function validarPrecios(datos) {
+  const campos = {};
+  for (const k of ["precio_compra", "precio_venta"]) {
+    if (k in datos) {
+      const mensaje = errorImporte(datos[k], { obligatorio: true });
+      if (mensaje) campos[k] = [mensaje];
+    }
+  }
+  if (Object.keys(campos).length) throw Object.assign(new ErrorApi(422, { message: "Revisá los precios.", details: { campos } }));
+}
+
+function editarVariante(p, v) {
+  const conCosto = "precio_compra" in v;
+  abrirFormulario({
+    titulo: `Editar variante ${v.sku}`,
+    campos: [
+      { nombre: "sku", etiqueta: "SKU", requerido: true, valor: v.sku, atributos: { maxlength: 64 } },
+      { nombre: "codigo_barras", etiqueta: "Código de barras (opcional)", valor: v.codigo_barras, atributos: { maxlength: 64 } },
+      ...(p.tiene_variantes ? [{ nombre: "atributos", etiqueta: "Atributos", valor: textoAtributos(v.atributos), ayuda: "Por ejemplo: talle=M; color=Negro", atributos: { maxlength: 300 } }] : []),
+      ...camposPrecio(v, conCosto),
+      { nombre: "activo", etiqueta: "Variante activa (si no, deja de ofrecerse para vender)", tipo: "checkbox", valor: v.activo },
+    ],
+    alGuardar: async (datos, claveIdem) => {
+      validarPrecios(datos);
+      const nuevo = {
+        sku: datos.sku,
+        codigo_barras: datos.codigo_barras || null,
+        ...("atributos" in datos ? { atributos: atributosDesdeTexto(datos.atributos) } : {}),
+        ...(conCosto ? { precio_compra: importeTexto(datos.precio_compra) } : {}),
+        precio_venta: importeTexto(datos.precio_venta),
+        stock_minimo: datos.stock_minimo ?? 0,
+        activo: datos.activo,
+      };
+      // Solo se envía lo que cambió: la auditoría registra exactamente eso.
+      const actual = { ...v, atributos: v.atributos && Object.keys(v.atributos).length ? v.atributos : null };
+      const cambios = Object.fromEntries(Object.entries(nuevo).filter(([k, val]) => JSON.stringify(val) !== JSON.stringify(actual[k])));
+      if (!Object.keys(cambios).length) return;
+      await api("PATCH", `/api/v1/variantes/${v.id}`, { cuerpo: cambios, clave: claveIdem });
+      aviso(`Variante ${datos.sku} actualizada.`);
+      refrescar(p);
+    },
+  });
+}
+
+function agregarVariante(p) {
+  abrirFormulario({
+    titulo: `Nueva variante de ${p.nombre}`,
+    campos: [
+      { nombre: "sku", etiqueta: "SKU", requerido: true, atributos: { maxlength: 64 } },
+      { nombre: "atributos", etiqueta: "Atributos", requerido: true, ayuda: "Por ejemplo: talle=M; color=Negro", atributos: { maxlength: 300 } },
+      { nombre: "codigo_barras", etiqueta: "Código de barras (opcional)", atributos: { maxlength: 64 } },
+      ...camposPrecio(null, true),
+      { nombre: "stock_inicial", etiqueta: "Stock inicial", tipo: "number", valor: 0, atributos: { min: 0, step: 1 } },
+    ],
+    alGuardar: async (datos, claveIdem) => {
+      validarPrecios(datos);
+      await api("POST", `/api/v1/productos/${p.id}/variantes`, { clave: claveIdem, cuerpo: {
+        sku: datos.sku, atributos: atributosDesdeTexto(datos.atributos), codigo_barras: datos.codigo_barras || null,
+        precio_compra: importeTexto(datos.precio_compra), precio_venta: importeTexto(datos.precio_venta),
+        stock_minimo: datos.stock_minimo ?? 0, stock_inicial: datos.stock_inicial ?? 0,
+      } });
+      aviso("Variante agregada.");
+      refrescar(p);
+    },
+  });
+}
+
+async function subirImagen(p, entrada) {
+  const archivo = entrada.files[0];
+  if (!archivo) return;
+  const datos = new FormData();
+  datos.append("imagen", archivo);
+  try {
+    await subir(`/api/v1/productos/${p.id}/imagen`, datos);
+    aviso("Imagen actualizada.");
+    refrescar(p);
+  } catch (error) {
+    aviso(error.message, "error");
+  } finally {
+    entrada.value = "";
+  }
+}
+
+async function quitarImagen(p) {
+  if (!confirm("¿Quitar la imagen del producto?")) return;
+  try {
+    await api("DELETE", `/api/v1/productos/${p.id}/imagen`);
+    aviso("Imagen quitada.");
+    refrescar(p);
+  } catch (error) {
+    aviso(error.message, "error");
+  }
 }
 
 // ------------------------------------------------------------------ alta

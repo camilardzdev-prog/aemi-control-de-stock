@@ -9,7 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import AHORA, AHORA_ON_UPDATE, CERO, DT6, ID, TABLE_OPTS, UNO, VERDADERO
 from app.extensions import db
 
-ROLES = ("admin", "empleado")
+# El orden importa: es el del ENUM de MySQL (migración 0002).
+ROLES = ("admin", "empleado", "caja", "deposito", "auditor")
 
 
 class Usuario(db.Model):

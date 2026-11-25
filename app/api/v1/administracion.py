@@ -19,8 +19,8 @@ from app.extensions import db, limiter
 from app.models import Auditoria, Usuario
 from app.schemas import EsquemaBase, cargar
 from app.security.contexto import usuario_actual_id
-from app.security.permisos import requiere_permiso
-from app.services import avisos, correo, resumen_diario, retencion, stock
+from app.security.permisos import puede, requiere_permiso
+from app.services import avisos, correo, negocio, resumen_diario, retencion, stock
 from app.services.catalogo import patron_like
 from app.services.transacciones import ejecutar_transaccion
 
@@ -35,6 +35,40 @@ def _ip(binaria: bytes | None) -> str | None:
 
 
 # ------------------------------------------------------------------ auditoría
+# Datos de costo que pueden aparecer en la auditoría (antes/después de un cambio).
+CLAVES_COSTO = frozenset(
+    {
+        "precio_compra",
+        "costo_unitario",
+        "costo_total",
+        "margen",
+        "margen_porcentaje",
+        "valor_inventario_costo",
+        "valor_costo",
+    }
+)
+OCULTO = "[oculto: requiere permiso para ver costos]"
+
+
+def _sin_costos(valor, *, entidad: str):
+    """Copia de los datos de auditoría sin costos ni márgenes (para roles como Auditor).
+
+    En una compra, el total también es un costo.
+    """
+    if isinstance(valor, dict):
+        return {
+            k: (
+                OCULTO
+                if k in CLAVES_COSTO or (entidad == "compra" and k == "total")
+                else _sin_costos(v, entidad=entidad)
+            )
+            for k, v in valor.items()
+        }
+    if isinstance(valor, list):
+        return [_sin_costos(v, entidad=entidad) for v in valor]
+    return valor
+
+
 @bp.get("/auditoria")
 @requiere_permiso("auditoria.ver")
 def auditoria_listar():
@@ -49,11 +83,15 @@ def auditoria_listar():
     entidad = (request.args.get("entidad") or "").strip()[:60]
     if entidad:
         consulta = consulta.where(Auditoria.entidad == entidad)
-    usuario = request.args.get("usuario_id")
-    if usuario:
-        if not usuario.isdigit():
-            raise ValidacionError(details={"campos": {"usuario_id": "Debe ser un número entero."}})
-        consulta = consulta.where(Auditoria.usuario_id == int(usuario))
+    for parametro, columna in (
+        ("usuario_id", Auditoria.usuario_id),
+        ("entidad_id", Auditoria.entidad_id),  # p. ej. todo lo que le pasó a la venta 15
+    ):
+        valor = request.args.get(parametro)
+        if valor:
+            if not valor.isdigit():
+                raise ValidacionError(details={"campos": {parametro: "Debe ser un número entero."}})
+            consulta = consulta.where(columna == int(valor))
     zona = stock.zona_horaria_negocio(db.session)
     inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
     if inicio:
@@ -61,6 +99,11 @@ def auditoria_listar():
     if fin:
         consulta = consulta.where(Auditoria.fecha < fin)
     consulta = consulta.order_by(Auditoria.id.desc())
+    ver_costos = puede("productos.ver_costos")
+
+    def datos(registro: Auditoria, valor):
+        return valor if ver_costos else _sin_costos(valor, entidad=registro.entidad)
+
     return paginado(
         db.session,
         consulta,
@@ -72,8 +115,8 @@ def auditoria_listar():
             "accion": f[0].accion,
             "entidad": f[0].entidad,
             "entidad_id": f[0].entidad_id,
-            "datos_antes": f[0].datos_antes,
-            "datos_despues": f[0].datos_despues,
+            "datos_antes": datos(f[0], f[0].datos_antes),
+            "datos_despues": datos(f[0], f[0].datos_despues),
             "ip": _ip(f[0].ip),
             "request_id": f[0].request_id,
         },
@@ -219,6 +262,39 @@ def resumen_diario_enviar(payload, session):
         forzar=datos["forzar"],
         usuario_id=usuario_actual_id(),
     )
+
+
+# ------------------------------------------------------------------ negocio y moneda
+class NegocioEsquema(EsquemaBase):
+    nombre = fields.String(required=True, validate=validate.Length(max=160))
+    cuit = fields.String(allow_none=True, validate=validate.Length(max=20))
+
+
+class MonedaEsquema(EsquemaBase):
+    codigo = fields.String(required=True, validate=validate.Length(max=3))
+    simbolo = fields.String(required=True, validate=validate.Length(max=5))
+
+
+@bp.get("/configuracion/negocio")
+@requiere_permiso("configuracion.administrar")
+def negocio_ver():
+    return ok(negocio.obtener(db.session))
+
+
+@bp.put("/configuracion/negocio")
+@requiere_permiso("configuracion.administrar")
+@idempotente("configuracion.negocio")
+def negocio_guardar(payload, session):
+    datos = cargar(NegocioEsquema(), payload)
+    return 200, negocio.actualizar_negocio(session, datos, actor_id=usuario_actual_id())
+
+
+@bp.put("/configuracion/moneda")
+@requiere_permiso("configuracion.administrar")
+@idempotente("configuracion.moneda")
+def moneda_guardar(payload, session):
+    datos = cargar(MonedaEsquema(), payload)
+    return 200, negocio.actualizar_moneda(session, datos, actor_id=usuario_actual_id())
 
 
 # ------------------------------------------------------------------ retención

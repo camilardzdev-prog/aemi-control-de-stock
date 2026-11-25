@@ -89,7 +89,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `GET /api/v1/stock/conciliacion` | `movimientos.ver` | `ok` y diferencias entre stock y movimientos |
 
 | `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID) |
-| `GET /api/v1/ventas` | `ventas.ver` | Listado: `estado`, `metodo_pago`, `usuario_id`, `numero`, `q` (cliente), `desde`, `hasta`, `orden` |
+| `GET /api/v1/ventas` | `ventas.ver` | Listado: `estado`, `metodo_pago`, `usuario_id`, `numero`, `q` (cliente), `semanas` (últimas N semanas) o `desde`/`hasta`, `orden` |
 | `GET /api/v1/ventas/{id}` | `ventas.ver` | Detalle (costos y margen solo con `productos.ver_costos`) |
 | `POST /api/v1/ventas/{id}/anular` | `ventas.anular` | `{motivo}` → movimientos compensatorios |
 | `GET /api/v1/proveedores` | `proveedores.ver` | Listado (`q`: nombre, razón social o CUIT; `activo`) |
@@ -99,7 +99,8 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `POST /api/v1/proveedores/{id}/productos` | `proveedores.editar` | `{producto_id, codigo_proveedor?}` |
 | `DELETE /api/v1/proveedores/{id}/productos/{producto_id}` | `proveedores.editar` | Desasociar |
 | `POST /api/v1/compras` | `compras.registrar` | `{proveedor_id, nro_comprobante?, notas?, actualizar_costos?, items: [{variante_id, cantidad, costo_unitario}]}` (Idempotency-Key UUID) |
-| `GET /api/v1/compras` | `compras.ver` | Listado (`proveedor_id`, `nro_comprobante`, `orden`) |
+| `GET /api/v1/compras` | `compras.ver` | Listado: `proveedor_id`, `nro_comprobante`, `estado`, `semanas` o `desde`/`hasta`, `orden` |
+| `POST /api/v1/compras/{id}/anular` | `compras.anular` | `{motivo}`. Devuelve al proveedor lo que entró (movimientos `devolucion_proveedor` con referencia a la compra). Todo o nada: `409 stock_insuficiente` con `details.items` (`sku`, `comprado`, `disponible`) si parte ya salió; `409 compra_ya_anulada` |
 | `GET /api/v1/compras/{id}` | `compras.ver` | Detalle con costos |
 
 | `GET /api/v1/dashboard` | `productos.ver` | Indicadores; bloques según permisos (`dias`, 1–366, por defecto 30) |
@@ -139,6 +140,11 @@ El stock (`stock_actual`) es de solo lectura: cambia únicamente con movimientos
 | `PUT /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` (solo emails de usuarios activos) |
 | `GET /api/v1/resumen-diario/vista-previa` | `configuracion.administrar` | `fecha` opcional (AAAA-MM-DD, por defecto ayer): un mensaje por audiencia |
 | `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, un mismo día no se reenvía |
+
+| `GET /api/v1/configuracion/negocio` | `configuracion.administrar` | `negocio` (`nombre`, `cuit`) y `moneda` (`codigo`, `simbolo`, separadores) |
+| `PUT /api/v1/configuracion/negocio` | `configuracion.administrar` | `{nombre, cuit?}` (CUIT validado). Auditado con antes/después |
+| `PUT /api/v1/configuracion/moneda` | `configuracion.administrar` | `{codigo (ISO 4217), simbolo}`. Solo cambia cómo se muestran los importes. Auditado |
+| `GET /api/v1/auditoria` | `auditoria.ver` | `semanas` o `desde`/`hasta`, `accion` (prefijo), `entidad`, `entidad_id`, `usuario_id`. Sin `productos.ver_costos`, los costos aparecen como `[oculto: …]` |
 
 `GET /api/v1/configuracion/correo` informa además `proveedor` (`gmail` si corresponde),
 `envio_real_permitido` y `advertencias` (remitente distinto de la cuenta, contraseña que no

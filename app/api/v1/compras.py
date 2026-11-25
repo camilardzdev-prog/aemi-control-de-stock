@@ -6,6 +6,7 @@ from flask import request
 from sqlalchemy import func, or_, select
 
 from app.api.decoradores import idempotente
+from app.api.fechas import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1.ventas import clave_uuid
@@ -14,6 +15,7 @@ from app.extensions import db
 from app.models import Compra, DetalleCompra, Proveedor
 from app.schemas import cargar
 from app.schemas.operaciones import (
+    AnulacionEsquema,
     AsociacionProductoEsquema,
     CompraNuevaEsquema,
     ProveedorActualizarEsquema,
@@ -21,7 +23,7 @@ from app.schemas.operaciones import (
 )
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import compras, idempotencia
+from app.services import compras, idempotencia, stock
 from app.services.catalogo import patron_like
 
 
@@ -155,6 +157,18 @@ def compras_listar():
     comprobante = (request.args.get("nro_comprobante") or "").strip()
     if comprobante:
         consulta = consulta.where(Compra.nro_comprobante == comprobante)
+    estado = request.args.get("estado")
+    if estado:
+        if estado not in ("confirmada", "anulada"):
+            raise ValidacionError(details={"campos": {"estado": "Valores: confirmada, anulada"}})
+        consulta = consulta.where(Compra.estado == estado)
+    # semanas=N (últimas N semanas) o desde/hasta, en la zona horaria del negocio.
+    zona = stock.zona_horaria_negocio(db.session)
+    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
+    if inicio:
+        consulta = consulta.where(Compra.fecha >= inicio)
+    if fin:
+        consulta = consulta.where(Compra.fecha < fin)
     orden = {"fecha": Compra.fecha, "numero": Compra.numero, "total": Compra.total}
     consulta = consulta.order_by(*parametro_orden(orden, "-numero"), Compra.id.desc())
     return paginado(
@@ -182,3 +196,14 @@ def compras_detalle(compra_id: int):
     if compra is None:
         raise NoEncontradoError("La compra no existe.")
     return ok(compras.serializar_compra(db.session, compra))
+
+
+@bp.post("/compras/<int:compra_id>/anular")
+@requiere_permiso("compras.anular")
+@idempotente("compras.anular")
+def compras_anular(payload, session, compra_id: int):
+    datos = cargar(AnulacionEsquema(), payload)
+    compra = compras.anular_compra(
+        session, compra_id, datos["motivo"], usuario_id=usuario_actual_id()
+    )
+    return 200, compras.serializar_compra(session, compra)

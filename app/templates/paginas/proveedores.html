@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Proveedores · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Proveedores{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-lista">
+  <div class="tarjeta-titulo">
+    <h2 id="t-lista">Proveedores</h2>
+    <button type="button" class="boton boton-primario boton-chico" id="nuevo" hidden>+ Nuevo proveedor</button>
+  </div>
+  <form class="filtros" id="filtros" role="search">
+    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre, razón social o CUIT" maxlength="100"></div>
+    <div class="campo"><label for="f-activo">Estado</label>
+      <select id="f-activo" name="activo"><option value="1">Activos</option><option value="0">Desactivados</option><option value="todos">Todos</option></select></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/proveedores.js') }}"></script>{% endblock %}

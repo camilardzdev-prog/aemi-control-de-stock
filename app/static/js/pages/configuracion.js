@@ -15,7 +15,43 @@ const MODOS = {
   smtp: "Envío real por SMTP.",
 };
 
+// ------------------------------------------------------------------ negocio y moneda
+const formNegocio = document.getElementById("form-negocio");
+const formMoneda = document.getElementById("form-moneda");
+
+async function cargarNegocio() {
+  const { data } = await api("GET", "/api/v1/configuracion/negocio");
+  formNegocio.nombre.value = data.negocio.nombre || "";
+  formNegocio.cuit.value = data.negocio.cuit || "";
+  formMoneda.codigo.value = data.moneda.codigo || "";
+  formMoneda.simbolo.value = data.moneda.simbolo || "";
+}
+
+function guardarCon(formulario, ruta, armar, mensaje) {
+  formulario.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const boton = formulario.querySelector("[type=submit]");
+    ocupado(boton, true, "Guardando…");
+    try {
+      await api("PUT", ruta, { cuerpo: armar(), clave: nuevaClave() });
+      mostrarErrores(formulario, null);
+      aviso(mensaje);
+    } catch (error) {
+      mostrarErrores(formulario, error);
+      aviso(error.message, "error");
+    } finally {
+      ocupado(boton, false);
+    }
+  });
+}
+guardarCon(formNegocio, "/api/v1/configuracion/negocio",
+  () => ({ nombre: formNegocio.nombre.value.trim(), cuit: formNegocio.cuit.value.trim() || null }), "Datos del negocio guardados.");
+guardarCon(formMoneda, "/api/v1/configuracion/moneda",
+  () => ({ codigo: formMoneda.codigo.value.trim().toUpperCase(), simbolo: formMoneda.simbolo.value.trim() }),
+  "Moneda guardada. Recargá la página para ver los importes con el formato nuevo.");
+
 async function cargar() {
+  await cargarNegocio();
   const { data } = await api("GET", "/api/v1/configuracion/correo");
   const c = data.correo;
   document.getElementById("estado-correo").replaceChildren(h("ul", { class: "lista" },

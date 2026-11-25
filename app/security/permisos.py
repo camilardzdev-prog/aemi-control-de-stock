@@ -25,6 +25,7 @@ PERMISOS: dict[str, str] = {
     "ventas.anular": "Anular ventas",
     "compras.registrar": "Registrar entradas por compra",
     "compras.ver": "Consultar compras y sus costos",
+    "compras.anular": "Anular compras (devuelve al proveedor el stock que entró)",
     "stock.ajustar": "Registrar ajustes, pérdidas, dañados, devoluciones y conteos físicos",
     "movimientos.ver": "Consultar el historial de movimientos y la conciliación de stock",
     "proveedores.ver": "Ver proveedores",
@@ -49,6 +50,40 @@ ROLES: dict[str, frozenset[str]] = {
             "proveedores.ver",
         }
     ),
+    # Solo vende: buscador, carrito y consulta de ventas.
+    "caja": frozenset({"productos.ver", "ventas.registrar", "ventas.ver"}),
+    # Mercadería: compras (carga costos pero no consulta los históricos), ajustes,
+    # conteos y movimientos. No ve márgenes ni valor del inventario.
+    "deposito": frozenset(
+        {
+            "productos.ver",
+            "compras.registrar",
+            "stock.ajustar",
+            "movimientos.ver",
+            "proveedores.ver",
+        }
+    ),
+    # Solo lectura para control. Nunca costos ni márgenes: sin productos.ver_costos ni
+    # compras.ver (y la auditoría le oculta los datos de costo, ver api/v1/administracion).
+    "auditor": frozenset(
+        {
+            "productos.ver",
+            "ventas.ver",
+            "movimientos.ver",
+            "proveedores.ver",
+            "informes.ver",
+            "informes.exportar",
+            "auditoria.ver",
+        }
+    ),
+}
+
+ETIQUETAS_ROL = {
+    "admin": "Administrador",
+    "empleado": "Empleado",
+    "caja": "Caja",
+    "deposito": "Depósito",
+    "auditor": "Auditor",
 }
 
 

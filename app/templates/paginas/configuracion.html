@@ -2,6 +2,25 @@
 {% block title %}Configuración · AEMICODE Stock{% endblock %}
 {% block titulo_pagina %}Configuración{% endblock %}
 {% block contenido %}
+<section class="tarjeta" aria-labelledby="t-negocio">
+  <div class="tarjeta-titulo"><h2 id="t-negocio">Datos del negocio y moneda</h2></div>
+  <p class="ayuda">Cada cambio queda en la auditoría con el valor anterior y el nuevo. Cambiar la moneda solo cambia cómo se muestran los importes: no convierte precios ni ventas registradas.</p>
+  <div class="grilla-2">
+    <form id="form-negocio" novalidate>
+      <div class="campo"><label for="n-nombre">Nombre del negocio</label><input id="n-nombre" name="nombre" required maxlength="160"><p class="campo-error" data-error="nombre" hidden></p></div>
+      <div class="campo"><label for="n-cuit">CUIT (opcional)</label><input id="n-cuit" name="cuit" maxlength="20" inputmode="numeric"><p class="campo-error" data-error="cuit" hidden></p></div>
+      <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar datos</span></button></div>
+    </form>
+    <form id="form-moneda" novalidate>
+      <div class="fila-form">
+        <div class="campo"><label for="m-codigo">Moneda (código ISO)</label><input id="m-codigo" name="codigo" required maxlength="3" aria-describedby="m-codigo-ayuda"><p class="ayuda" id="m-codigo-ayuda">Por ejemplo ARS, USD, UYU.</p><p class="campo-error" data-error="codigo" hidden></p></div>
+        <div class="campo"><label for="m-simbolo">Símbolo</label><input id="m-simbolo" name="simbolo" required maxlength="5"><p class="campo-error" data-error="simbolo" hidden></p></div>
+      </div>
+      <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar moneda</span></button></div>
+    </form>
+  </div>
+</section>
+
 <section class="tarjeta" aria-labelledby="t-correo">
   <div class="tarjeta-titulo"><h2 id="t-correo">Correo de la instalación</h2></div>
   <div id="estado-correo"></div>

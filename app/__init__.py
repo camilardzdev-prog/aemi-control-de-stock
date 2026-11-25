@@ -55,11 +55,12 @@ def create_app(overrides: dict | None = None) -> Flask:
     def _contexto_plantillas():
         from flask import g
 
-        from app.security.permisos import permisos_de
+        from app.security.permisos import ETIQUETAS_ROL, permisos_de
 
         return {
             "app_version": app.config["APP_VERSION"],
             "permisos_usuario": permisos_de(g.get("usuario_rol")),
+            "etiqueta_rol": ETIQUETAS_ROL.get(g.get("usuario_rol") or "", ""),
         }
 
     from app import models  # noqa: F401  (registra los modelos en el metadata)

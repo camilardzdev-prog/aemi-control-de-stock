@@ -12,21 +12,31 @@ from app.models import Configuracion
 from app.pages import bp
 from app.security.permisos import puede
 
-# (endpoint, texto, icono, permisos: alcanza con uno)
+# (endpoint, texto, icono, permisos: alcanza con uno; vacío = cualquier usuario con sesión)
 MENU = (
     ("pages.inicio", "Inicio", "inicio", ("productos.ver",)),
     ("pages.productos", "Productos", "productos", ("productos.ver",)),
     ("pages.ventas", "Ventas", "ventas", ("ventas.ver", "ventas.registrar")),
+    ("pages.compras", "Compras", "compras", ("compras.ver", "compras.registrar")),
     (
         "pages.movimientos",
         "Movimientos",
         "movimientos",
         ("movimientos.ver", "compras.registrar", "stock.ajustar"),
     ),
+    ("pages.proveedores", "Proveedores", "proveedores", ("proveedores.ver",)),
+    ("pages.categorias", "Categorías", "categorias", ("categorias.editar",)),
+    ("pages.importacion", "Importación", "importacion", ("importacion.ejecutar",)),
     ("pages.informes", "Informes", "informes", ("informes.ver",)),
     ("pages.auditoria", "Auditoría", "auditoria", ("auditoria.ver",)),
+    ("pages.usuarios", "Usuarios", "usuarios", ("usuarios.administrar",)),
     ("pages.configuracion", "Configuración", "configuracion", ("configuracion.administrar",)),
+    ("pages.cuenta", "Mi cuenta", "cuenta", ()),
 )
+
+
+def _permitido(permisos: tuple[str, ...]) -> bool:
+    return not permisos or any(puede(p) for p in permisos)
 
 
 def _destino_seguro(valor: str | None) -> str:
@@ -43,12 +53,12 @@ def _moneda() -> str:
 
 def _pagina(plantilla: str, endpoint: str):
     entrada = next(e for e in MENU if e[0] == endpoint)
-    if not any(puede(p) for p in entrada[3]):
+    if not _permitido(entrada[3]):
         raise PermisoDenegadoError()
     menu = [
         {"url": url_for(e[0]), "texto": e[1], "icono": e[2], "activo": e[0] == endpoint}
         for e in MENU
-        if any(puede(p) for p in e[3])
+        if _permitido(e[3])
     ]
     return render_template(
         plantilla, menu=menu, usuario=current_user, moneda=_moneda(), titulo=entrada[1]
@@ -100,3 +110,33 @@ def auditoria():
 @bp.get("/configuracion")
 def configuracion():
     return _pagina("paginas/configuracion.html", "pages.configuracion")
+
+
+@bp.get("/compras")
+def compras():
+    return _pagina("paginas/compras.html", "pages.compras")
+
+
+@bp.get("/proveedores")
+def proveedores():
+    return _pagina("paginas/proveedores.html", "pages.proveedores")
+
+
+@bp.get("/categorias")
+def categorias():
+    return _pagina("paginas/categorias.html", "pages.categorias")
+
+
+@bp.get("/importacion")
+def importacion():
+    return _pagina("paginas/importacion.html", "pages.importacion")
+
+
+@bp.get("/usuarios")
+def usuarios():
+    return _pagina("paginas/usuarios.html", "pages.usuarios")
+
+
+@bp.get("/cuenta")
+def cuenta():
+    return _pagina("paginas/cuenta.html", "pages.cuenta")

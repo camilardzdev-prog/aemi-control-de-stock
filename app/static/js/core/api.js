@@ -79,3 +79,34 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
 
 /** true si el error es solo la cancelación de una consulta reemplazada por otra más nueva. */
 export const esCancelado = (error) => error instanceof ErrorApi && error.code === "cancelado";
+
+/**
+ * Envía un formulario con archivos (multipart/form-data): imágenes e importaciones.
+ * Mismo manejo de CSRF, errores y sesión vencida que api().
+ * @param {string} ruta
+ * @param {FormData} datos
+ */
+export async function subir(ruta, datos, { signal } = {}) {
+  let respuesta;
+  try {
+    respuesta = await fetch(ruta, {
+      method: "POST",
+      headers: { Accept: "application/json", "X-CSRFToken": metaCsrf()?.content || "" },
+      body: datos, // el navegador arma el multipart con su "boundary"
+      credentials: "same-origin",
+      signal,
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") throw new ErrorApi(0, { code: "cancelado", message: "Consulta cancelada." });
+    throw new ErrorApi(0, { code: "sin_conexion", message: "No hay conexión con el servidor." });
+  }
+  let cuerpo = null;
+  try {
+    cuerpo = await respuesta.json();
+  } catch {
+    cuerpo = null;
+  }
+  if (respuesta.status === 401) location.assign(`/login?siguiente=${encodeURIComponent(location.pathname)}`);
+  if (!respuesta.ok) throw new ErrorApi(respuesta.status, cuerpo?.error);
+  return cuerpo;
+}

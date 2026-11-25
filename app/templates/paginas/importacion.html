@@ -1,0 +1,34 @@
+{% extends "layout.html" %}
+{% block title %}Importación · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Importación de productos{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-importar">
+  <div class="tarjeta-titulo">
+    <h2 id="t-importar">Importar desde Excel o CSV</h2>
+    <div class="acciones">
+      <a class="boton boton-secundario boton-chico" href="/api/v1/importaciones/plantilla?formato=xlsx" download>Plantilla .xlsx</a>
+      <a class="boton boton-secundario boton-chico" href="/api/v1/importaciones/plantilla?formato=csv" download>Plantilla .csv</a>
+    </div>
+  </div>
+  <ol class="pasos">
+    <li>Descargá la plantilla y completá una fila por variante (la hoja "Instrucciones" explica cada columna).</li>
+    <li>Subí el archivo: primero se revisa <strong>sin guardar nada</strong> y se muestran los errores por fila.</li>
+    <li>Si está todo bien, confirmá. La importación solo <strong>crea productos nuevos</strong>: nunca modifica los existentes.</li>
+  </ol>
+  <form id="form-importar" novalidate>
+    <div class="fila-form">
+      <div class="campo"><label for="i-archivo">Archivo (.xlsx o .csv)</label><input id="i-archivo" name="archivo" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required><p class="campo-error" data-error="archivo" hidden></p></div>
+    </div>
+    <label class="ayuda"><input type="checkbox" name="crear_categorias" id="i-categorias"> Crear las categorías que no existan</label>
+    <p class="alerta alerta-error" id="error-importar" role="alert" hidden></p>
+    <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Revisar archivo</span></button></div>
+  </form>
+  <div id="resultado" aria-live="polite"></div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-historial">
+  <div class="tarjeta-titulo"><h2 id="t-historial">Importaciones anteriores</h2></div>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/importacion.js') }}"></script>{% endblock %}
