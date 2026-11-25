@@ -192,6 +192,13 @@ def _errores_unicidad(
         if session.scalar(consulta) is not None:
             etiqueta = "SKU" if campo == "sku" else "código de barras"
             errores[campo] = [f"Ya existe una variante con ese {etiqueta}."]
+    # El código de un bulto (presentación) tampoco puede repetirse en una variante: el lector
+    # de códigos tiene que identificar una sola cosa.
+    if codigo and "codigo_barras" not in errores:
+        from app.models import Presentacion
+
+        if session.scalar(select(Presentacion.id).where(Presentacion.codigo_barras == codigo)):
+            errores["codigo_barras"] = ["Ese código de barras ya lo usa una presentación (bulto)."]
     return errores
 
 

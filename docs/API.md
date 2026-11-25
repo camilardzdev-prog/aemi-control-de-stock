@@ -131,6 +131,55 @@ Las respuestas nunca incluyen el hash de la contraseña ni datos internos de ses
 `precio_compra`, `margen` y `margen_porcentaje` solo se incluyen con `productos.ver_costos`.
 El stock (`stock_actual`) es de solo lectura: cambia únicamente con movimientos.
 
+## Operativa mayorista (esquema 0003)
+
+Ninguno de estos endpoints devuelve costos ni márgenes. Cantidades siempre en unidades
+base; un ítem puede venir como `{variante_id, cantidad}` o como
+`{variante_id, presentacion_id, cantidad_presentacion}` (bultos: se convierte con el factor
+entero de la presentación). El cliente nunca envía precios.
+
+| Endpoint | Permiso | Descripción |
+|---|---|---|
+| `GET /api/v1/clientes` | `clientes.ver` | `q` (nombre, razón social o CUIT), `condicion`, `activo` |
+| `GET /api/v1/clientes/{id}` | `clientes.ver` | Ficha; `saldo` con `cuentas.ver`; `pedidos_abiertos` |
+| `POST`/`PATCH /api/v1/clientes[/{id}]` | `clientes.editar` | `nombre`, `razon_social`, `cuit` (validado, único), `telefono`, `email`, `direccion`, `condicion` (`contado`/`cuenta_corriente`), `limite_credito`, `lista_precio_id`, `notas`, `activo` |
+| `GET /api/v1/clientes/{id}/cuenta` | `cuentas.ver` | Saldo, crédito disponible, ventas pendientes y movimientos con saldo acumulado |
+| `GET /api/v1/listas-precios` | `productos.ver` | Listas con cantidad de escalas |
+| `POST`/`PATCH /api/v1/listas-precios[/{id}]` | `precios.editar` | `nombre`, `descripcion`, `activo` |
+| `GET /api/v1/listas-precios/{id}/escalas` | `productos.ver` | Escalas con producto, SKU y precio base |
+| `PUT /api/v1/listas-precios/{id}/escalas` | `precios.editar` | `{variante_id, cantidad_minima, precio}`: crea o reemplaza |
+| `DELETE /api/v1/listas-precios/{id}/escalas/{escala_id}` | `precios.editar` | Quita una escala |
+| `GET /api/v1/variantes/{id}/presentaciones` | `productos.ver` | `activas=1` opcional |
+| `POST /api/v1/variantes/{id}/presentaciones` | `productos.editar` | `{nombre, factor (2..100000), codigo_barras?}` |
+| `PATCH /api/v1/presentaciones/{id}` | `productos.editar` | `nombre`, `codigo_barras`, `activo` (el factor no cambia: se crea otra) |
+| `POST /api/v1/ventas/cotizar` | `ventas.registrar` o `pedidos.registrar` | `{items, cliente_id?, lista_id?}` -> precio por línea (`origen_precio`: base, lista), subtotal y disponible (stock − reservas). No guarda nada |
+| `GET /api/v1/pedidos` | `pedidos.ver` | `estado`, `cliente_id`, `semanas` o `desde`/`hasta` |
+| `GET /api/v1/pedidos/{id}` | `pedidos.ver` | Detalle con ítems y stock actual |
+| `POST /api/v1/pedidos` | `pedidos.registrar` | `{items, cliente_id?, lista_id?, valido_hasta?, reservar?, notas?}` (Idempotency-Key UUID) |
+| `POST /api/v1/pedidos/{id}/reservar` · `/liberar` | `pedidos.registrar` | Reserva o libera el stock (409 si no alcanza) |
+| `POST /api/v1/pedidos/{id}/convertir` | `pedidos.registrar` + `ventas.registrar` | `{metodo_pago, descuento?, total_esperado?, recalcular?}` -> venta. 409 `presupuesto_vencido` si venció y no se pide `recalcular`; 409 `stock_insuficiente` |
+| `POST /api/v1/pedidos/{id}/cancelar` | `pedidos.registrar` | `{motivo}` |
+| `GET /api/v1/cobros` | `cuentas.ver` | `cliente_id`, `estado`, `semanas` o `desde`/`hasta` |
+| `POST /api/v1/cobros` | `cobros.registrar` | `{cliente_id, importe, metodo_pago, referencia?, notas?, imputaciones?}`; sin imputaciones se aplica a las ventas más antiguas (Idempotency-Key UUID) |
+| `POST /api/v1/cobros/{id}/anular` | `cobros.anular` | `{motivo}`: la deuda vuelve a quedar pendiente |
+
+Ventas: `POST /api/v1/ventas` acepta además `cliente_id` (se aplica su lista de precios),
+`lista_id` (a mano, solo con `precios.editar`) y `metodo_pago: "cuenta_corriente"` (requiere
+`ventas.credito`, cliente con condición cuenta corriente y respeta su límite de crédito: 409
+`limite_credito_excedido`). Una venta a cuenta corriente con cobros imputados no se anula
+(409 `venta_con_cobros`). `stock_insuficiente` informa `stock`, `reservado` y `disponible`.
+
+## Análisis (panel BI)
+
+| Endpoint | Permiso | Descripción |
+|---|---|---|
+| `GET /api/v1/analisis/ventas` | `informes.ver` | `desde`, `hasta`, `agrupar` (`dia` hasta 6 meses, `semana`, `mes`): serie del período, serie del período anterior de igual duración, totales y variaciones %. Costo, margen y margen % solo con `productos.ver_costos` |
+| `GET /api/v1/analisis/participacion` | `informes.ver` | Por categoría (importe de líneas, antes de descuentos, con %) y por medio de pago (total de cada venta) |
+| `GET /api/v1/analisis/baja-rotacion` | `informes.ver` | `dias` (7..730), `limite`: variantes activas con stock sin ventas en ese plazo; `valor_costo` solo con costos |
+| `GET /api/v1/analisis/inventario` | `informes.ver` | Por categoría: variantes, unidades, agotadas y stock bajo; valor a costo y a venta solo con costos |
+
+Todo en la zona horaria del negocio y solo con ventas confirmadas.
+
 ## Correo y resumen diario
 
 | Endpoint | Permiso | Descripción |

@@ -16,7 +16,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.extensions import db
 from app.services import conciliacion
 
-TABLAS_INMUTABLES = ("movimientos_stock", "auditoria", "detalle_ventas", "detalle_compras")
+TABLAS_INMUTABLES = (
+    "movimientos_stock",
+    "auditoria",
+    "detalle_ventas",
+    "detalle_compras",
+    "detalle_pedidos",
+    "imputaciones",
+)
 _GRANT = re.compile(r"^GRANT (.+?) ON (\S+) TO ")
 
 

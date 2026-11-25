@@ -79,3 +79,27 @@ páginas, y HSTS en producción bajo HTTPS.
   después de la última tecla; Enter consulta en el momento.
 - **Caché de categorías** (`core/cache.js`): en `sessionStorage` por 5 minutos, se borra al
   iniciar o cerrar sesión. Solo guarda id y nombre.
+
+## Operativa mayorista (esquema 0003)
+
+- **Una sola fuente de precio** (`services/precios.py`): ventas, pedidos y la cotización del
+  carrito usan `cotizar`. Precio = escala de la lista aplicable con mayor cantidad mínima que
+  no supere la cantidad, o el precio base. Lista aplicable: la del cliente (o una elegida a
+  mano con `precios.editar`). El navegador solo muestra lo que el servidor cotiza y envía
+  `total_esperado` para detectar cambios.
+- **Presentaciones (bultos)**: factor entero (2 a 100 000). El stock y los movimientos siguen
+  en unidades base; los detalles guardan presentación, cantidad de bultos y factor del
+  momento, con un CHECK `cantidad = cantidad_presentacion × factor`. Costos y precios siempre
+  por unidad base: no hay divisiones ni redondeos.
+- **Pedidos y reservas** (`services/pedidos.py`, `services/reservas.py`): un pedido nunca
+  mueve stock. La reserva es un cálculo (stock − unidades de pedidos reservados) que validan
+  las ventas y las nuevas reservas con las variantes bloqueadas (`FOR UPDATE`). Convertir
+  crea una venta normal y valida el stock en ese momento.
+- **Cuenta corriente** (`services/cuentas.py`): debe = ventas confirmadas a cuenta
+  corriente; haber = cobros confirmados, imputados a ventas (las más antiguas primero por
+  defecto). Cobros e imputaciones son inmutables; un cobro solo se anula.
+- **Bloqueos**: pedido → variantes → cliente → secuencia (ventas y conversiones); cliente →
+  ventas → secuencia (cobros). Orden fijo para evitar deadlocks (con reintento ante 1213).
+- **Análisis** (`services/analisis.py`): reutiliza `services/informes`. Gráficos SVG/HTML
+  propios en `static/js/core/graficos.js`, sin librerías externas: compatibles con la CSP,
+  con tabla de datos accesible y sin animaciones si el sistema pide reducir el movimiento.

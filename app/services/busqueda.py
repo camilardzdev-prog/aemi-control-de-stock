@@ -25,11 +25,11 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import func, literal_column, select, union_all
+from sqlalchemy import and_, func, literal_column, select, union_all
 from sqlalchemy.dialects.mysql import match
 from sqlalchemy.orm import Session
 
-from app.models import Producto, Variante
+from app.models import Presentacion, Producto, Variante
 from app.services import imagenes
 from app.services.catalogo import patron_like, serializar_variante
 
@@ -163,6 +163,11 @@ def buscar_variantes(
             )
         )
         ramas.append(rama(Variante.codigo_barras == texto, POR_CODIGO, [Variante.id]))
+        # Código de barras de un bulto (presentación, migración 0003): encuentra su variante.
+        escaneada = select(Presentacion.variante_id).where(
+            Presentacion.codigo_barras == texto, Presentacion.activo.is_(True)
+        )
+        ramas.append(rama(Variante.id.in_(escaneada), POR_CODIGO, [Variante.id]))
 
     candidatos = union_all(
         *(select(r.c.id, r.c.prioridad, r.c.relevancia) for r in ramas)
@@ -176,17 +181,34 @@ def buscar_variantes(
         .group_by(candidatos.c.id)
         .subquery()
     )
-    filas = session.execute(
-        select(Variante, Producto.nombre, Producto.imagen_path)
+    # Si el texto es el código de un bulto, se devuelve esa presentación para cargarla
+    # directamente (en la MISMA consulta: join opcional por código exacto).
+    columnas_bulto = (
+        (Presentacion.id, Presentacion.nombre, Presentacion.factor)
+        if _admite_codigo(texto)
+        else (literal_column("NULL"), literal_column("NULL"), literal_column("NULL"))
+    )
+    consulta = (
+        select(Variante, Producto.nombre, Producto.imagen_path, *columnas_bulto)
         .join(mejores, mejores.c.id == Variante.id)
         .join(Producto, Producto.id == Variante.producto_id)
-        .order_by(
+    )
+    if _admite_codigo(texto):
+        consulta = consulta.outerjoin(
+            Presentacion,
+            and_(
+                Presentacion.variante_id == Variante.id,
+                Presentacion.codigo_barras == texto,
+                Presentacion.activo.is_(True),
+            ),
+        )
+    filas = session.execute(
+        consulta.order_by(
             mejores.c.prioridad.desc(),
             mejores.c.relevancia.desc(),
             Producto.nombre,
             Variante.sku,
-        )
-        .limit(limite)
+        ).limit(limite)
     ).all()
     return [
         {
@@ -196,6 +218,9 @@ def buscar_variantes(
                 "nombre": nombre,
                 "imagen_url": imagenes.url_publica(imagen),
             },
+            "presentacion_escaneada": (
+                {"id": pres_id, "nombre": pres_nombre, "factor": factor} if pres_id else None
+            ),
         }
-        for variante, nombre, imagen in filas
+        for variante, nombre, imagen, pres_id, pres_nombre, factor in filas
     ]

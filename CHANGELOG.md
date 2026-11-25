@@ -4,6 +4,32 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Operativa mayorista y panel de análisis (esquema 0003)
+- **Migración 0003** (solo agrega): `clientes`, `listas_precios`, `precios_lista`,
+  `presentaciones`, `pedidos`, `detalle_pedidos`, `cobros`, `imputaciones`; columnas
+  opcionales en ventas (`cliente_id`, `lista_id`, medio `cuenta_corriente`) y en los detalles
+  de ventas y compras (presentación, bultos, factor). Triggers de inmutabilidad, CHECK de
+  coherencia, secuencias `pedido` y `cobro`, y `trg_ventas_bu` ampliado. La bajada se niega
+  si ya hay datos mayoristas. **Después de migrar hay que volver a ejecutar
+  `sql/grants_app.sql.template`** (permisos de las tablas nuevas).
+- **Clientes** con CUIT validado, condición comercial, límite de crédito y lista de precios.
+- **Listas de precios con escalas por cantidad**; el servidor calcula siempre el precio
+  (`POST /ventas/cotizar`); elegir una lista a mano requiere `precios.editar`.
+- **Presentaciones (bultos)** con factor entero exacto, también en compras; el buscador
+  encuentra el código de barras de un bulto y lo carga directo.
+- **Pedidos y presupuestos** con reserva de stock (sin movimientos), vencimiento,
+  conversión en venta (precios cotizados o actuales) y cancelación.
+- **Cuenta corriente**: ventas a crédito (`ventas.credito`, límite de crédito), cobros con
+  imputación automática o manual, anulación de cobros y estado de cuenta.
+- **Permisos nuevos**: `clientes.ver/editar`, `precios.editar`, `pedidos.ver/registrar`,
+  `ventas.credito`, `cuentas.ver`, `cobros.registrar/anular` (ver `docs/PERMISOS.md`).
+- **Panel de Análisis**: evolución de ventas por día/semana/mes contra el período anterior,
+  ventas vs. costo y margen (solo con costos), participación por categoría y medio de pago,
+  más vendidos, baja rotación, inventario por categoría y stock crítico.
+- Pantallas nuevas: Clientes, Pedidos, Listas de precios y Análisis; Ventas, Compras y
+  Productos ganan cliente, presentaciones y precio cotizado por el servidor.
+- `stock_insuficiente` informa además `stock` y `reservado`.
+
 ### Bloque final — pantallas, roles, anulación de compras y entrega
 - **Roles nuevos** (migración `0002`, solo amplía el ENUM `usuarios.rol`): **Caja**
   (vende y consulta ventas), **Depósito** (compras sin históricos de costos, ajustes,

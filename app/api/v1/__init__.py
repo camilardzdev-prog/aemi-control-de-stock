@@ -12,6 +12,7 @@ from app.api.v1 import (  # noqa: E402,F401  (registra las rutas)
     compras,
     health,
     informes,
+    mayorista,
     movimientos,
     planillas,
     productos,

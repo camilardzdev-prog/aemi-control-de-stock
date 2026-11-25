@@ -25,7 +25,7 @@ from app.models import (
     Usuario,
     Variante,
 )
-from app.services import auditoria, numeracion, stock
+from app.services import auditoria, numeracion, precios, stock
 from app.validacion import normalizar_cuit, normalizar_email
 
 CERO = Decimal("0.00")
@@ -202,25 +202,20 @@ def crear_compra(
 
     items = datos["items"]
     variantes = stock.bloquear_variantes(session, [i["variante_id"] for i in items])
-    errores = {}
-    for i, item in enumerate(items):
-        variante = variantes.get(item["variante_id"])
-        if variante is None:
-            errores[i] = {"variante_id": ["La variante no existe."]}
-        elif not variante.activo:
-            errores[i] = {"variante_id": ["La variante está desactivada."]}
-    if errores:
-        raise ValidacionError(details={"campos": {"items": errores}})
-
+    # Presentaciones (bultos) -> unidades base exactas; el costo es siempre por unidad base.
+    convertidas = precios.lineas_desde_items(
+        session, items, variantes, exigir_producto_activo=False
+    )
     lineas = [
         (
-            item,
-            variantes[item["variante_id"]],
-            precision.importe_linea(item["costo_unitario"], item["cantidad"]),
+            {**items[ln.indice], "cantidad": ln.cantidad},
+            ln.variante,
+            precision.importe_linea(items[ln.indice]["costo_unitario"], ln.cantidad),
+            ln,
         )
-        for item in items
+        for ln in convertidas
     ]
-    total = precision.verificar_rango(precision.sumar(i for _, _, i in lineas), campo="items")
+    total = precision.verificar_rango(precision.sumar(i for _, _, i, _ in lineas), campo="items")
 
     compra = Compra(
         numero=numeracion.siguiente_numero(session, "compra"),
@@ -237,7 +232,7 @@ def crear_compra(
     session.flush()
 
     costos_actualizados = []
-    for item, variante, importe in sorted(lineas, key=lambda linea: linea[1].id):
+    for item, variante, importe, linea in sorted(lineas, key=lambda x: x[1].id):
         session.add(
             DetalleCompra(
                 compra_id=compra.id,
@@ -245,6 +240,9 @@ def crear_compra(
                 cantidad=item["cantidad"],
                 costo_unitario=item["costo_unitario"],
                 subtotal=importe,
+                presentacion_id=linea.presentacion.id if linea.presentacion else None,
+                cantidad_presentacion=linea.cantidad_presentacion,
+                factor=linea.factor,
             )
         )
         stock.registrar_movimiento(

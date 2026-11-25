@@ -277,3 +277,61 @@ def informe_valor_inventario():
     if al and al > informes.hoy_local(zona):
         raise ValidacionError(details={"campos": {"al": "No puede ser una fecha futura."}})
     return ok(informes.valor_inventario(db.session, zona=zona, categoria_id=_categoria(), al=al))
+
+
+# ------------------------------------------------------------------ análisis (panel BI)
+@bp.get("/analisis/ventas")
+@requiere_permiso("informes.ver")
+def analisis_ventas():
+    """Serie de ventas (día/semana/mes) y comparación con el período anterior."""
+    from app.services import analisis
+
+    agrupar = request.args.get("agrupar", "dia")
+    if agrupar not in analisis.AGRUPACIONES:
+        raise ValidacionError(details={"campos": {"agrupar": "Valores: dia, semana, mes"}})
+    zona = stock.zona_horaria_negocio(db.session)
+    desde, hasta = _periodo(zona)
+    if agrupar == "dia" and (hasta - desde).days > 186:
+        raise ValidacionError(
+            details={"campos": {"agrupar": "Para más de 6 meses, agrupá por semana o mes."}}
+        )
+    return ok(
+        analisis.comparativa(
+            db.session, desde, hasta, agrupar, ver_costos=puede("productos.ver_costos")
+        )
+    )
+
+
+@bp.get("/analisis/participacion")
+@requiere_permiso("informes.ver")
+def analisis_participacion():
+    from app.services import analisis
+
+    zona = stock.zona_horaria_negocio(db.session)
+    desde, hasta = _periodo(zona)
+    return ok(
+        analisis.participacion(db.session, desde, hasta, ver_costos=puede("productos.ver_costos"))
+    )
+
+
+@bp.get("/analisis/baja-rotacion")
+@requiere_permiso("informes.ver")
+def analisis_baja_rotacion():
+    from app.services import analisis
+
+    return ok(
+        analisis.baja_rotacion(
+            db.session,
+            dias=_entero("dias", 60, 7, 730),
+            limite=_entero("limite", 20, 1, 100),
+            ver_costos=puede("productos.ver_costos"),
+        )
+    )
+
+
+@bp.get("/analisis/inventario")
+@requiere_permiso("informes.ver")
+def analisis_inventario():
+    from app.services import analisis
+
+    return ok(analisis.inventario(db.session, ver_costos=puede("productos.ver_costos")))

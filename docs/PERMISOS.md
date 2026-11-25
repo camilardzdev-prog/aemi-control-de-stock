@@ -41,6 +41,22 @@ y en la auditoría aparecen como "[oculto: requiere permiso para ver costos]".
 | `configuracion.administrar` | Datos del negocio, moneda y preferencias | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `backups.administrar` | Crear y descargar copias de seguridad | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `auditoria.ver` | Consultar el registro de auditoría | ✅ | ❌ | ❌ | ❌ | ✅ |
+| `clientes.ver` | Ver clientes y su historial de ventas y pedidos | ✅ | ✅ | ✅ | ❌ | ✅ |
+| `clientes.editar` | Crear y editar clientes (condición comercial y límite de crédito) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `precios.editar` | Crear listas de precios y escalas por cantidad; aplicar una lista a mano | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `pedidos.ver` | Consultar pedidos y presupuestos | ✅ | ✅ | ❌ | ✅ | ✅ |
+| `pedidos.registrar` | Crear, reservar, convertir en venta y cancelar pedidos | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `ventas.credito` | Vender a cuenta corriente | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `cuentas.ver` | Consultar saldos y movimientos de cuenta corriente | ✅ | ❌ | ✅ | ❌ | ✅ |
+| `cobros.registrar` | Registrar cobros de cuenta corriente e imputarlos a ventas | ✅ | ❌ | ✅ | ❌ | ❌ |
+| `cobros.anular` | Anular cobros de cuenta corriente | ✅ | ❌ | ❌ | ❌ | ❌ |
+
+Operativa mayorista (desde la versión de esquema 0003): **Empleado** arma presupuestos y
+pedidos; **Caja** consulta saldos y registra cobros de cuenta corriente; **Depósito** ve los
+pedidos para preparar la mercadería; **Auditor** consulta clientes, pedidos y cuentas. Vender
+a cuenta corriente, editar listas de precios y anular cobros queda solo para el
+administrador. Convertir un pedido en venta exige además `ventas.registrar`. Ninguna de
+estas pantallas muestra costos ni márgenes.
 
 ## Sesiones
 

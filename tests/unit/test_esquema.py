@@ -1,4 +1,5 @@
-"""Verificación OFFLINE del esquema: la migración 0001 genera SQL coherente con los modelos.
+"""Verificación OFFLINE del esquema: las migraciones (hasta head) generan SQL coherente con
+los modelos.
 
 No se conecta a MySQL. La verificación contra un servidor real está en tests/mysql/.
 """
@@ -37,6 +38,15 @@ TABLAS_ESPERADAS = {
     "secuencias",
     "idempotencia",
     "importaciones",
+    # Operativa mayorista (0003)
+    "clientes",
+    "listas_precios",
+    "precios_lista",
+    "presentaciones",
+    "pedidos",
+    "detalle_pedidos",
+    "cobros",
+    "imputaciones",
 }
 
 TRIGGERS_ESPERADOS = {
@@ -56,6 +66,15 @@ TRIGGERS_ESPERADOS = {
     "trg_variantes_bu",
     "trg_movimientos_stock_bi",
     "trg_movimientos_stock_ai",
+    # 0003
+    "trg_detalle_pedidos_bu",
+    "trg_detalle_pedidos_bd",
+    "trg_imputaciones_bu",
+    "trg_imputaciones_bd",
+    "trg_pedidos_bd",
+    "trg_pedidos_bu",
+    "trg_cobros_bd",
+    "trg_cobros_bu",
 }
 
 
@@ -89,7 +108,9 @@ def test_migracion_crea_cada_tabla_con_las_columnas_del_modelo(sql_migracion):
     for nombre, tabla in db.metadata.tables.items():
         bloque = _bloque_create_table(sql_migracion, nombre)
         for columna in tabla.columns:
-            assert re.search(rf"^\s*{columna.name} ", bloque, re.M), f"{nombre}.{columna.name}"
+            creada = re.search(rf"^\s*{columna.name} ", bloque, re.M)
+            agregada = f"ALTER TABLE {nombre} ADD COLUMN {columna.name} " in sql_migracion
+            assert creada or agregada, f"{nombre}.{columna.name}"
 
 
 def test_migracion_incluye_checks_e_indices_del_modelo(sql_migracion):
@@ -129,6 +150,8 @@ def test_mensajes_de_signal_respetan_limite_de_mysql(sql_migracion):
 def test_secuencias_base(sql_migracion):
     assert re.search(r"INSERT INTO secuencias .*'venta', 0", sql_migracion)
     assert re.search(r"INSERT INTO secuencias .*'compra', 0", sql_migracion)
+    assert re.search(r"INSERT INTO secuencias .*'pedido', 0", sql_migracion)
+    assert re.search(r"INSERT INTO secuencias .*'cobro', 0", sql_migracion)
 
 
 def test_migracion_no_contiene_datos_de_prueba(sql_migracion):

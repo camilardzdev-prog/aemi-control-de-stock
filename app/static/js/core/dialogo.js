@@ -97,7 +97,7 @@ export function abrirFormulario({ titulo, campos, textoBoton = "Guardar", intro,
       await alGuardar(leer(form, campos), clave);
       cerrar();
     } catch (error) {
-      mostrarErrores(form, error instanceof ErrorApi ? error : null);
+      mostrarErrores(form, error instanceof ErrorApi || error?.campos ? error : null);
       errorGeneral.textContent = error.message;
       errorGeneral.hidden = false;
     } finally {

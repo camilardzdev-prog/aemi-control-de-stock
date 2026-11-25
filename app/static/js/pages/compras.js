@@ -5,6 +5,7 @@ import { cargador } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
+import { agregarAlCarrito, controlCantidad, itemDe } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -57,27 +58,20 @@ function campoCosto(f) {
 function prepararItems() {
   vistaItems = tablaViva(document.getElementById("items"), [
     { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
-    { titulo: "Cantidad", celda: (f) => h("input", { type: "number", min: 1, value: f.cantidad, class: "cantidad", "aria-label": `Cantidad de ${f.producto.nombre}`,
-      oninput: (e) => { f.cantidad = Math.max(1, Math.trunc(Number(e.target.value)) || 1); actualizarTotal(); } }), numero: true },
-    { titulo: "Costo unitario", celda: campoCosto, numero: true },
+    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, actualizarTotal), numero: true },
+    { titulo: "Costo por unidad", celda: campoCosto, numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`, onclick: () => { items.delete(f.variante.id); vistaItems.quitar(f.variante.id); actualizarTotal(); } }) },
   ], { clave: (f) => f.variante.id, vacio: "Buscá los productos que llegaron." });
   actualizarTotal();
 }
 
 function agregar(variante, producto) {
-  const actual = items.get(variante.id);
-  if (actual) {
-    actual.cantidad += 1;
-    const entrada = vistaItems.fila(variante.id)?.querySelector("input.cantidad");
-    if (entrada) entrada.value = actual.cantidad;
-  } else {
-    // Solo quien puede ver costos recibe el precio de compra vigente como sugerencia.
-    const fila = { variante, producto, cantidad: 1, costo: variante.precio_compra ? String(variante.precio_compra).replace(".", ",") : "" };
-    items.set(variante.id, fila);
-    vistaItems.poner(fila);
-    vistaItems.fila(variante.id)?.querySelector("input.importe")?.focus();
-  }
+  const nueva = !items.has(variante.id);
+  // Solo quien puede ver costos recibe el precio de compra vigente como sugerencia.
+  const sugerido = variante.precio_compra ? String(variante.precio_compra).replace(".", ",") : "";
+  const fila = agregarAlCarrito(items, variante, producto, { costo: sugerido });
+  vistaItems.poner(fila); // solo esa fila
+  if (nueva) vistaItems.fila(variante.id)?.querySelector("input.importe")?.focus();
   actualizarTotal();
 }
 
@@ -90,7 +84,8 @@ form.addEventListener("submit", async (e) => {
     nro_comprobante: form.nro_comprobante.value.trim() || null,
     notas: form.notas.value.trim() || null,
     actualizar_costos: Boolean(form.actualizar_costos?.checked),
-    items: [...items.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad, costo_unitario: aTexto(aCentavos(f.costo) ?? 0n) })),
+    // Costo SIEMPRE por unidad base (aunque se cargue por bulto): subtotal exacto en el servidor.
+    items: [...items.values()].map((f) => ({ ...itemDe(f), costo_unitario: aTexto(aCentavos(f.costo) ?? 0n) })),
   };
   ocupado(boton, true, "Registrando…");
   try {

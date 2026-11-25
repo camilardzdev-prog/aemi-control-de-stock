@@ -27,7 +27,11 @@ MENU = (
     ("pages.proveedores", "Proveedores", "proveedores", ("proveedores.ver",)),
     ("pages.categorias", "Categorías", "categorias", ("categorias.editar",)),
     ("pages.importacion", "Importación", "importacion", ("importacion.ejecutar",)),
+    ("pages.clientes", "Clientes", "clientes", ("clientes.ver",)),
+    ("pages.pedidos", "Pedidos", "pedidos", ("pedidos.ver",)),
+    ("pages.listas", "Listas de precios", "listas", ("precios.editar",)),
     ("pages.informes", "Informes", "informes", ("informes.ver",)),
+    ("pages.analisis", "Análisis", "analisis", ("informes.ver",)),
     ("pages.auditoria", "Auditoría", "auditoria", ("auditoria.ver",)),
     ("pages.usuarios", "Usuarios", "usuarios", ("usuarios.administrar",)),
     ("pages.configuracion", "Configuración", "configuracion", ("configuracion.administrar",)),
@@ -140,3 +144,23 @@ def usuarios():
 @bp.get("/cuenta")
 def cuenta():
     return _pagina("paginas/cuenta.html", "pages.cuenta")
+
+
+@bp.get("/clientes")
+def clientes():
+    return _pagina("paginas/clientes.html", "pages.clientes")
+
+
+@bp.get("/pedidos")
+def pedidos():
+    return _pagina("paginas/pedidos.html", "pages.pedidos")
+
+
+@bp.get("/listas-precios")
+def listas():
+    return _pagina("paginas/listas.html", "pages.listas")
+
+
+@bp.get("/analisis")
+def analisis():
+    return _pagina("paginas/analisis.html", "pages.analisis")

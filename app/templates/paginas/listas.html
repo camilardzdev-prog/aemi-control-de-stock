@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}Listas de precios · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Listas de precios{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-listas">
+  <div class="tarjeta-titulo">
+    <h2 id="t-listas">Listas</h2>
+    <button type="button" class="boton boton-primario boton-chico" id="nueva">+ Nueva lista</button>
+  </div>
+  <p class="ayuda">El precio de venta de cada variante es el <strong>precio base</strong>. Una lista (por ejemplo "Mayorista") define precios distintos, con escalas por cantidad: desde N unidades, cada unidad vale tanto. Se aplica a los clientes que la tengan asignada; el servidor siempre calcula el precio final.</p>
+  <div id="listas" aria-live="polite"></div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-escalas" id="bloque-escalas" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-escalas">Escalas</h2></div>
+  <div class="grilla-2">
+    <div>
+      <div id="buscador"></div>
+    </div>
+    <form id="form-escala" novalidate hidden>
+      <p class="ayuda" id="escala-variante"></p>
+      <div class="fila-form">
+        <div class="campo"><label for="e-minima">Desde (unidades)</label><input id="e-minima" name="cantidad_minima" type="number" min="1" step="1" value="1" required><p class="campo-error" data-error="cantidad_minima" hidden></p></div>
+        <div class="campo"><label for="e-precio">Precio por unidad</label><input id="e-precio" name="precio" inputmode="decimal" required><p class="campo-error" data-error="precio" hidden></p></div>
+      </div>
+      <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar escala</span></button></div>
+    </form>
+  </div>
+  <div id="escalas" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/listas.js') }}"></script>{% endblock %}

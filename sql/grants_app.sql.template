@@ -9,7 +9,8 @@
 --   * Ninguna tabla admite DROP, ALTER ni TRUNCATE desde la aplicación.
 --   * Historial inmutable (movimientos, auditoría, detalles): solo SELECT e INSERT.
 --   * DELETE únicamente donde es parte del funcionamiento normal:
---     producto_proveedor (desasociar) e idempotencia (limpieza de claves vencidas).
+--     producto_proveedor (desasociar), precios_lista (quitar una escala de precio)
+--     e idempotencia (limpieza de claves vencidas).
 --
 -- Si una migración futura agrega tablas, este archivo se actualiza en la
 -- misma versión (lo verifica tests/unit/test_grants.py).
@@ -25,6 +26,15 @@ GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`configuracion` TO 'stock_app'@'__
 GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`importaciones` TO 'stock_app'@'__APP_HOST__';
 GRANT SELECT, INSERT, DELETE ON `__DB_NAME__`.`producto_proveedor` TO 'stock_app'@'__APP_HOST__';
 
+-- Operativa mayorista (migración 0003)
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`clientes`        TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`listas_precios`  TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `__DB_NAME__`.`precios_lista` TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`presentaciones`  TO 'stock_app'@'__APP_HOST__';
+-- Pedidos y cobros: UPDATE solo para cambiar de estado o anular (lo restringen los triggers)
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`pedidos`         TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`cobros`          TO 'stock_app'@'__APP_HOST__';
+
 -- Operaciones (UPDATE solo para anular; lo restringen los triggers)
 GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`ventas`  TO 'stock_app'@'__APP_HOST__';
 GRANT SELECT, INSERT, UPDATE ON `__DB_NAME__`.`compras` TO 'stock_app'@'__APP_HOST__';
@@ -34,6 +44,8 @@ GRANT SELECT, INSERT ON `__DB_NAME__`.`detalle_ventas`    TO 'stock_app'@'__APP_
 GRANT SELECT, INSERT ON `__DB_NAME__`.`detalle_compras`   TO 'stock_app'@'__APP_HOST__';
 GRANT SELECT, INSERT ON `__DB_NAME__`.`movimientos_stock` TO 'stock_app'@'__APP_HOST__';
 GRANT SELECT, INSERT ON `__DB_NAME__`.`auditoria`         TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT ON `__DB_NAME__`.`detalle_pedidos`   TO 'stock_app'@'__APP_HOST__';
+GRANT SELECT, INSERT ON `__DB_NAME__`.`imputaciones`      TO 'stock_app'@'__APP_HOST__';
 
 -- Soporte
 GRANT SELECT, UPDATE         ON `__DB_NAME__`.`secuencias`   TO 'stock_app'@'__APP_HOST__';

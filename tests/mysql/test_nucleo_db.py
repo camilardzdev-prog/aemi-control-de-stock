@@ -173,7 +173,7 @@ def test_instalar_sobre_base_vacia(app_mysql, engine_directo):
     # Ningún dato de ejemplo
     for tabla in TABLAS_DE_NEGOCIO:
         assert _contar(engine_directo, tabla) == 0, tabla
-    assert secuencias == {"venta": 0, "compra": 0}
+    assert secuencias == {"venta": 0, "compra": 0, "pedido": 0, "cobro": 0}
 
 
 def test_instalar_dos_veces_no_modifica_nada(app_mysql, engine_directo):

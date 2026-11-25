@@ -749,3 +749,265 @@ input[type="file"].sr-solo:focus-visible + label.boton {
     width: 100%;
   }
 }
+
+/* ---- Gráficos (core/graficos.js) --------------------------------------- */
+.grafico {
+  margin: 0;
+  min-width: 0;
+}
+
+.grafico figcaption {
+  margin-bottom: var(--espacio-2, 8px);
+}
+
+.grafico-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grafico-grilla {
+  stroke: var(--color-borde);
+  stroke-width: 1;
+}
+
+.grafico-eje,
+.grafico-valor {
+  fill: var(--color-texto-suave);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico-valor {
+  fill: var(--color-texto);
+}
+
+.grafico-linea {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.grafico-linea.serie-2 {
+  stroke-dasharray: 6 5;
+}
+
+/* Colores por serie (también en la leyenda). La serie 2 se distingue además por el trazo. */
+.serie-1 { stroke: var(--color-primario); fill: var(--color-primario); }
+.serie-2 { stroke: var(--color-texto-tenue); fill: var(--color-texto-tenue); }
+.serie-3 { stroke: var(--color-exito); fill: var(--color-exito); }
+.serie-4 { stroke: var(--color-alerta); fill: var(--color-alerta); }
+.serie-5 { stroke: var(--color-peligro); fill: var(--color-peligro); }
+.grafico-linea.serie-1,
+.grafico-linea.serie-2 { fill: none; }
+
+.grafico-barra {
+  stroke: none;
+}
+
+.grafico-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 var(--espacio-2, 8px);
+  padding: 0;
+  list-style: none;
+  color: var(--color-texto-suave);
+  font-size: 13px;
+}
+
+.grafico-leyenda .marca {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: currentColor;
+}
+
+.grafico-leyenda .marca.serie-1 { background: var(--color-primario); }
+.grafico-leyenda .marca.serie-2 { background: var(--color-texto-tenue); }
+.grafico-leyenda .marca.serie-3 { background: var(--color-exito); }
+.grafico-leyenda .marca.serie-4 { background: var(--color-alerta); }
+.grafico-leyenda .marca.serie-5 { background: var(--color-peligro); }
+
+.grafico-datos {
+  margin-top: var(--espacio-2, 8px);
+  font-size: 14px;
+}
+
+.grafico-datos summary {
+  cursor: pointer;
+  color: var(--color-primario);
+}
+
+.kpi-comparacion {
+  font-size: 13px;
+  color: var(--color-texto-suave);
+}
+
+.kpi-comparacion.sube { color: var(--color-exito); }
+.kpi-comparacion.baja { color: var(--color-peligro); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .grafico-barra,
+  .grafico-punto {
+    transition: opacity 0.2s ease;
+  }
+
+  .grafico-barra:hover,
+  .grafico-punto:hover {
+    opacity: 0.75;
+  }
+}
+
+@media (max-width: 600px) {
+  .grafico-eje,
+  .grafico-valor {
+    font-size: 16px; /* el viewBox se achica: se compensa para que siga legible */
+  }
+}
+
+.campo-en-linea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.campo-en-linea label {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tarjeta-titulo {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- Mayorista: cantidad por presentación y clientes ------------------- */
+.cantidad-presentacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+
+.cantidad-presentacion .cantidad {
+  width: 5rem;
+}
+
+.cantidad-presentacion .unidad {
+  max-width: 11rem;
+}
+
+.cliente-elegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: 10px;
+}
+
+.resultado-cliente {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-borde);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resultado-cliente:hover,
+.resultado-cliente:focus-visible {
+  background: var(--color-primario-suave);
+}
+
+.precio-linea small {
+  display: block;
+  color: var(--color-texto-suave);
+}
+
+@media (max-width: 600px) {
+  .cantidad-presentacion {
+    justify-content: flex-start;
+  }
+}
+
+/* Barras horizontales en HTML (legibles a cualquier ancho) */
+.barras-h {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barras-h-fila {
+  display: grid;
+  grid-template-columns: minmax(7rem, 30%) 1fr minmax(6.5rem, auto);
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.barras-h-etiqueta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barras-h-pista {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--color-superficie-2);
+  overflow: hidden;
+}
+
+.barras-h-relleno {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.barras-h-relleno.serie-1 { background: var(--color-primario); }
+.barras-h-relleno.serie-2 { background: var(--color-texto-tenue); }
+.barras-h-relleno.serie-3 { background: var(--color-exito); }
+.barras-h-relleno.serie-4 { background: var(--color-alerta); }
+.barras-h-relleno.serie-5 { background: var(--color-peligro); }
+
+.barras-h-valor {
+  color: var(--color-texto-suave);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .barras-h-relleno {
+    transition: width 0.3s ease;
+  }
+}
+
+@media (max-width: 600px) {
+  .barras-h-fila {
+    grid-template-columns: 1fr auto;
+  }
+
+  .barras-h-etiqueta {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+}

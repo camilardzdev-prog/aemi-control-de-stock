@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% block title %}Análisis · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Análisis{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-filtros">
+  <h2 id="t-filtros" class="sr-solo">Período</h2>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="a-periodo">Período</label>
+      <select id="a-periodo" name="periodo">
+        <option value="7">Últimos 7 días</option>
+        <option value="30" selected>Últimos 30 días</option>
+        <option value="90">Últimos 90 días</option>
+        <option value="365">Último año</option>
+      </select></div>
+    <div class="campo"><label for="a-agrupar">Agrupar por</label>
+      <select id="a-agrupar" name="agrupar">
+        <option value="dia">Día</option>
+        <option value="semana">Semana</option>
+        <option value="mes">Mes</option>
+      </select></div>
+  </form>
+  <p class="ayuda">Ventas confirmadas en la zona horaria del negocio (las anuladas no cuentan), comparadas con el período anterior de igual duración.</p>
+</section>
+
+<section aria-labelledby="t-kpis">
+  <h2 id="t-kpis" class="sr-solo">Indicadores</h2>
+  <div class="grilla-kpi" id="kpis" aria-live="polite"></div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-evolucion">
+  <div class="tarjeta-titulo"><h2 id="t-evolucion">Evolución de ventas</h2></div>
+  <div id="evolucion" aria-live="polite"></div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-rentabilidad" id="bloque-rentabilidad" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-rentabilidad">Ventas, costo y margen bruto</h2></div>
+  <div id="rentabilidad" aria-live="polite"></div>
+</section>
+
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-categorias">
+    <div class="tarjeta-titulo"><h2 id="t-categorias">Ventas por categoría</h2></div>
+    <div id="categorias" aria-live="polite"></div>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-pagos">
+    <div class="tarjeta-titulo"><h2 id="t-pagos">Por medio de pago</h2></div>
+    <div id="pagos" aria-live="polite"></div>
+  </section>
+</div>
+
+<section class="tarjeta" aria-labelledby="t-ranking">
+  <div class="tarjeta-titulo">
+    <h2 id="t-ranking">Más vendidos</h2>
+    <div class="campo campo-en-linea"><label for="a-ranking">Ordenar por</label>
+      <select id="a-ranking"><option value="unidades">Unidades</option><option value="importe">Importe</option></select></div>
+  </div>
+  <div id="ranking" aria-live="polite"></div>
+</section>
+
+<div class="grilla-2">
+  <section class="tarjeta" aria-labelledby="t-rotacion">
+    <div class="tarjeta-titulo">
+      <h2 id="t-rotacion">Baja rotación</h2>
+      <div class="campo campo-en-linea"><label for="a-dias">Sin ventas en</label>
+        <select id="a-dias"><option value="30">30 días</option><option value="60" selected>60 días</option><option value="90">90 días</option><option value="180">180 días</option></select></div>
+    </div>
+    <p class="ayuda">Productos activos con stock que no se vendieron en ese plazo.</p>
+    <div id="rotacion" aria-live="polite"></div>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-inventario">
+    <div class="tarjeta-titulo"><h2 id="t-inventario">Inventario por categoría</h2></div>
+    <div id="inventario" aria-live="polite"></div>
+  </section>
+</div>
+
+<section class="tarjeta" aria-labelledby="t-reposicion">
+  <div class="tarjeta-titulo"><h2 id="t-reposicion">Reposición: stock crítico</h2></div>
+  <div id="reposicion" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/analisis.js') }}"></script>{% endblock %}

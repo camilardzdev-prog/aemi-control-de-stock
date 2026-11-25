@@ -49,6 +49,8 @@ def ventas_crear(payload, session):
         usuario_id=usuario_actual_id(),
         clave=clave,
         hash_payload=idempotencia.hash_payload(payload),
+        puede_elegir_lista=puede("precios.editar"),
+        puede_credito=puede("ventas.credito"),
     )
     return 201, ventas.serializar(session, venta, ver_costos=puede("productos.ver_costos"))
 
@@ -74,7 +76,11 @@ def ventas_filtradas():
                     details={"campos": {nombre: f"Valores: {', '.join(validos)}"}}
                 )
             consulta = consulta.where(getattr(Venta, nombre) == valor)
-    for nombre, columna in (("usuario_id", Venta.usuario_id), ("numero", Venta.numero)):
+    for nombre, columna in (
+        ("usuario_id", Venta.usuario_id),
+        ("numero", Venta.numero),
+        ("cliente_id", Venta.cliente_id),
+    ):
         valor = request.args.get(nombre)
         if valor:
             if not valor.isdigit():

@@ -29,13 +29,20 @@ def test_cada_tabla_tiene_permisos_para_la_app():
 
 def test_historial_inmutable_solo_select_insert():
     permisos = _permisos_app()
-    for tabla in ("movimientos_stock", "auditoria", "detalle_ventas", "detalle_compras"):
+    for tabla in (
+        "movimientos_stock",
+        "auditoria",
+        "detalle_ventas",
+        "detalle_compras",
+        "detalle_pedidos",
+        "imputaciones",
+    ):
         assert permisos[tabla] == {"SELECT", "INSERT"}, tabla
 
 
 def test_delete_solo_donde_corresponde():
     con_delete = {t for t, p in _permisos_app().items() if "DELETE" in p}
-    assert con_delete == {"producto_proveedor", "idempotencia"}
+    assert con_delete == {"producto_proveedor", "idempotencia", "precios_lista"}
 
 
 def test_app_nunca_recibe_privilegios_de_esquema():

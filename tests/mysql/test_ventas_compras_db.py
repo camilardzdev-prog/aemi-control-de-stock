@@ -184,7 +184,15 @@ def test_stock_insuficiente_no_vende_ni_consume_numero(admin, engine_directo):
     error = r.get_json()["error"]
     assert error["code"] == "stock_insuficiente"
     assert error["details"]["items"] == [
-        {"indice": 1, "variante_id": V["VEN-C"], "sku": "VEN-C", "disponible": 3, "solicitado": 4}
+        {
+            "indice": 1,
+            "variante_id": V["VEN-C"],
+            "sku": "VEN-C",
+            "stock": 3,
+            "reservado": 0,  # pedidos reservados (migración 0003)
+            "disponible": 3,
+            "solicitado": 4,
+        }
     ]
     assert (_stock(engine_directo, "VEN-A"), _stock(engine_directo, "VEN-C")) == (8, 3)
     r = _vender(admin, [{"variante_id": V["VEN-C"], "cantidad": 1}])

@@ -37,6 +37,16 @@ PERMISOS: dict[str, str] = {
     "configuracion.administrar": "Datos del negocio, moneda y preferencias",
     "backups.administrar": "Crear y descargar copias de seguridad",
     "auditoria.ver": "Consultar el registro de auditoría",
+    # Operativa mayorista (migración 0003)
+    "clientes.ver": "Ver clientes y su historial de ventas y pedidos",
+    "clientes.editar": "Crear y editar clientes (condición comercial y límite de crédito)",
+    "precios.editar": "Crear listas de precios y escalas por cantidad; aplicar una lista a mano",
+    "pedidos.ver": "Consultar pedidos y presupuestos",
+    "pedidos.registrar": "Crear, reservar, convertir en venta y cancelar pedidos",
+    "ventas.credito": "Vender a cuenta corriente",
+    "cuentas.ver": "Consultar saldos y movimientos de cuenta corriente",
+    "cobros.registrar": "Registrar cobros de cuenta corriente e imputarlos a ventas",
+    "cobros.anular": "Anular cobros de cuenta corriente",
 }
 
 ROLES: dict[str, frozenset[str]] = {
@@ -48,10 +58,23 @@ ROLES: dict[str, frozenset[str]] = {
             "ventas.ver",
             "compras.registrar",
             "proveedores.ver",
+            # Mayorista: arma presupuestos y pedidos (convertirlos exige ventas.registrar).
+            "clientes.ver",
+            "pedidos.ver",
+            "pedidos.registrar",
         }
     ),
-    # Solo vende: buscador, carrito y consulta de ventas.
-    "caja": frozenset({"productos.ver", "ventas.registrar", "ventas.ver"}),
+    # Vende, consulta ventas y cobra cuentas corrientes en el mostrador.
+    "caja": frozenset(
+        {
+            "productos.ver",
+            "ventas.registrar",
+            "ventas.ver",
+            "clientes.ver",
+            "cuentas.ver",
+            "cobros.registrar",
+        }
+    ),
     # Mercadería: compras (carga costos pero no consulta los históricos), ajustes,
     # conteos y movimientos. No ve márgenes ni valor del inventario.
     "deposito": frozenset(
@@ -61,6 +84,7 @@ ROLES: dict[str, frozenset[str]] = {
             "stock.ajustar",
             "movimientos.ver",
             "proveedores.ver",
+            "pedidos.ver",  # para preparar la mercadería de los pedidos
         }
     ),
     # Solo lectura para control. Nunca costos ni márgenes: sin productos.ver_costos ni
@@ -74,6 +98,9 @@ ROLES: dict[str, frozenset[str]] = {
             "informes.ver",
             "informes.exportar",
             "auditoria.ver",
+            "clientes.ver",
+            "pedidos.ver",
+            "cuentas.ver",
         }
     ),
 }

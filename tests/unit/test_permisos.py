@@ -20,6 +20,9 @@ def test_empleado_tiene_exactamente_los_permisos_acordados():
         "ventas.ver",
         "compras.registrar",
         "proveedores.ver",
+        "clientes.ver",
+        "pedidos.ver",
+        "pedidos.registrar",
     }
 
 
@@ -93,6 +96,9 @@ def test_solo_el_administrador_ve_costos_y_administra(rol):
         "productos.ver_costos",
         "compras.ver",
         "compras.anular",
+        "precios.editar",
+        "ventas.credito",
+        "cobros.anular",
         "usuarios.administrar",
         "configuracion.administrar",
     ):
@@ -100,7 +106,14 @@ def test_solo_el_administrador_ve_costos_y_administra(rol):
 
 
 def test_permisos_de_los_roles_nuevos():
-    assert ROLES["caja"] == {"productos.ver", "ventas.registrar", "ventas.ver"}
+    assert ROLES["caja"] == {
+        "productos.ver",
+        "ventas.registrar",
+        "ventas.ver",
+        "clientes.ver",
+        "cuentas.ver",
+        "cobros.registrar",
+    }
     assert {"compras.registrar", "stock.ajustar", "movimientos.ver"} <= ROLES["deposito"]
     assert not {"ventas.registrar", "ventas.anular"} & ROLES["deposito"]
     escritura = {p for p in PERMISOS if p.split(".")[1] not in ("ver", "exportar")}

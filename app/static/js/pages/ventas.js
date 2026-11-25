@@ -1,22 +1,75 @@
-import { api, ErrorApi, nuevaClave } from "../core/api.js";
+import { api, ErrorApi, esCancelado, nuevaClave } from "../core/api.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
+import { agregarAlCarrito, controlCantidad, itemDe, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
-const carrito = new Map(); // variante_id -> {variante, producto, cantidad}
+// variante_id -> {variante, producto, presentacion, cantidadPresentacion, cantidad, precio?, ...}
+const carrito = new Map();
 let clave = nuevaClave();
 let pagina = 1;
 const form = document.getElementById("form-venta");
 const errorVenta = document.getElementById("error-venta");
+let selectorDeCliente = null;
 
-// Totales en centavos enteros (BigInt) calculados desde el texto de los precios.
+// El precio lo decide el servidor (listas del cliente y escalas por cantidad): el carrito
+// pide una cotización cada vez que cambia (con espera y cancelando la anterior). Mientras
+// llega, se muestra una estimación con el precio base y no se puede confirmar.
+let cotizacion = { subtotal: null, vigente: false, error: null };
+let cotizando = null;
+
+function estimadoLocal() {
+  return sumarCentavos([...carrito.values()].map((f) => lineaCentavos(f.precio ?? f.variante.precio_venta, f.cantidad) ?? 0n));
+}
+
+// Totales en centavos enteros (BigInt) calculados desde el texto de los importes.
 function totalEstimado() {
-  const subtotal = sumarCentavos([...carrito.values()].map(({ variante, cantidad }) => lineaCentavos(variante.precio_venta, cantidad) ?? 0n));
+  const subtotal = cotizacion.vigente ? aCentavos(cotizacion.subtotal) : estimadoLocal();
   const descuento = aCentavos(form.descuento.value);
   return { subtotal, descuento, total: subtotal - (descuento ?? 0n) };
 }
+
+function contenidoPrecio(f) {
+  return [
+    dinero(f.precio ?? f.variante.precio_venta),
+    f.origen === "lista" ? h("small", { text: `lista, desde ${f.escala} u.` }) : null,
+    f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null,
+  ].filter(Boolean);
+}
+
+function pintarPrecio(f) {
+  vistaCarrito.fila(f.variante.id)?.querySelector(".precio-linea")?.replaceChildren(...contenidoPrecio(f));
+}
+
+async function cotizar() {
+  cotizando?.abort();
+  cotizacion = { subtotal: null, vigente: false, error: null };
+  if (!carrito.size) { actualizarTotal(); return; }
+  const controlador = new AbortController();
+  cotizando = controlador;
+  actualizarTotal();
+  try {
+    const { data } = await api("POST", "/api/v1/ventas/cotizar", {
+      cuerpo: { items: [...carrito.values()].map(itemDe), cliente_id: selectorDeCliente?.cliente()?.id ?? null },
+      signal: controlador.signal,
+    });
+    if (cotizando !== controlador) return;
+    for (const linea of data.items) {
+      const f = carrito.get(linea.variante_id);
+      if (!f) continue;
+      Object.assign(f, { precio: linea.precio_unitario, origen: linea.origen_precio, escala: linea.escala_desde, disponible: linea.disponible });
+      pintarPrecio(f);
+    }
+    cotizacion = { subtotal: data.subtotal, vigente: true, error: null };
+  } catch (error) {
+    if (esCancelado(error) || cotizando !== controlador) return;
+    cotizacion = { subtotal: null, vigente: false, error: error.message };
+  }
+  actualizarTotal();
+}
+const cotizarAlCambiar = esperar(cotizar, 250);
 
 // El carrito se actualiza de a una fila: agregar o quitar un producto no redibuja los demás
 // ni pierde lo que se está escribiendo en otra cantidad.
@@ -24,9 +77,8 @@ let vistaCarrito = null;
 function columnasCarrito() {
   return [
     { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
-    { titulo: "Cant.", celda: (f) => h("input", { type: "number", min: 1, max: f.variante.stock_actual, value: f.cantidad, class: "cantidad", "aria-label": `Cantidad de ${f.producto.nombre}`,
-        oninput: (e) => { f.cantidad = Math.max(1, Math.min(Math.trunc(Number(e.target.value)) || 1, f.variante.stock_actual)); actualizarTotal(); } }), numero: true },
-    { titulo: "Precio", celda: (f) => dinero(f.variante.precio_venta), numero: true },
+    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, () => { actualizarTotal(); cotizarAlCambiar(); }), numero: true },
+    { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...contenidoPrecio(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", "aria-label": `Quitar ${f.producto.nombre}`, text: "✕", onclick: () => quitar(f.variante.id) }) },
   ];
 }
@@ -42,12 +94,15 @@ function prepararCarrito() {
 function quitar(varianteId) {
   carrito.delete(varianteId);
   vistaCarrito.quitar(varianteId);
+  cotizarAlCambiar();
   actualizarTotal();
 }
 
 function vaciarCarrito() {
   carrito.clear();
   vistaCarrito.vaciar();
+  cotizando?.abort();
+  cotizacion = { subtotal: null, vigente: false, error: null };
 }
 
 function actualizarTotal() {
@@ -60,24 +115,21 @@ function actualizarTotal() {
   // El servidor rechaza una venta cuyo subtotal pase el máximo: se avisa antes de enviarla.
   const errorTotal = document.getElementById("error-total");
   const excedido = excedeMaximo(subtotal);
-  errorTotal.textContent = excedido ? `${MENSAJE_MAXIMO} Reducí cantidades o dividí la venta.` : "";
-  errorTotal.hidden = !excedido;
-  document.getElementById("total").textContent = excedido ? "—" : dinero(total > 0n ? total : 0n);
-  document.getElementById("confirmar").disabled = carrito.size === 0 || Boolean(mensajeDescuento) || excedido;
+  const sinCliente = form.metodo_pago.value === "cuenta_corriente" && !selectorDeCliente?.cliente();
+  const mensaje = excedido ? `${MENSAJE_MAXIMO} Reducí cantidades o dividí la venta.`
+    : cotizacion.error ? `No se pudo calcular el precio: ${cotizacion.error}`
+      : sinCliente ? "Para vender a cuenta corriente elegí el cliente." : "";
+  errorTotal.textContent = mensaje;
+  errorTotal.hidden = !mensaje;
+  const calculando = carrito.size > 0 && !cotizacion.vigente && !cotizacion.error;
+  document.getElementById("total").textContent = excedido ? "—" : `${dinero(total > 0n ? total : 0n)}${calculando ? " (calculando…)" : ""}`;
+  document.getElementById("confirmar").disabled = carrito.size === 0 || Boolean(mensajeDescuento) || excedido || sinCliente || !cotizacion.vigente;
 }
 
 function agregar(variante, producto) {
-  const actual = carrito.get(variante.id);
-  if (actual) {
-    actual.cantidad = Math.min(actual.cantidad + 1, variante.stock_actual);
-    const entrada = vistaCarrito.fila(variante.id)?.querySelector("input.cantidad");
-    if (entrada) entrada.value = actual.cantidad; // solo cambia ese número
-  } else {
-    const fila = { variante, producto, cantidad: 1 };
-    carrito.set(variante.id, fila);
-    vistaCarrito.poner(fila);
-  }
+  vistaCarrito.poner(agregarAlCarrito(carrito, variante, producto)); // solo esa fila
   actualizarTotal();
+  cotizarAlCambiar();
 }
 
 form.addEventListener("submit", async (e) => {
@@ -85,21 +137,26 @@ form.addEventListener("submit", async (e) => {
   if (!carrito.size) return;
   const boton = document.getElementById("confirmar");
   errorVenta.hidden = true;
+  if (!cotizacion.vigente) await cotizar(); // nunca se confirma con un total sin cotizar
+  if (!cotizacion.vigente) return;
   const { total, descuento } = totalEstimado();
+  const cliente = selectorDeCliente?.cliente();
   const cuerpo = {
-    items: [...carrito.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad })),
+    items: [...carrito.values()].map(itemDe),
     metodo_pago: form.metodo_pago.value,
     descuento: form.descuento.value.trim() ? aTexto(descuento) : null,
-    cliente_nombre: form.cliente_nombre.value.trim() || null,
+    cliente_id: cliente?.id ?? null,
+    cliente_nombre: cliente ? null : form.cliente_nombre.value.trim() || null,
     total_esperado: aTexto(total > 0n ? total : 0n),
   };
-  if (cuerpo.descuento === null) delete cuerpo.descuento;
+  for (const k of ["descuento", "cliente_id", "cliente_nombre"]) if (cuerpo[k] === null) delete cuerpo[k];
   ocupado(boton, true, "Registrando…");
   try {
     const { data } = await api("POST", "/api/v1/ventas", { cuerpo, clave });
     aviso(`Venta ${data.comprobante} registrada: ${dinero(data.total)}.`);
     vaciarCarrito();
     form.reset();
+    selectorDeCliente?.elegir(null);
     clave = nuevaClave();
     actualizarTotal();
     cargar();
@@ -107,12 +164,17 @@ form.addEventListener("submit", async (e) => {
     if (error instanceof ErrorApi) mostrarErrores(form, error);
     let texto = error.message;
     if (error.code === "stock_insuficiente") {
-      texto = "Stock insuficiente: " + error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ");
+      texto = "Stock insuficiente: " + error.details.items.map((i) => `${i.sku} (disponible ${i.disponible}${i.reservado ? `, ${i.reservado} reservado en pedidos` : ""})`).join(", ");
+    } else if (error.code === "limite_credito_excedido") {
+      texto = `${error.message} Crédito disponible: ${dinero(error.details.disponible)}.`;
     }
     errorVenta.textContent = texto;
     errorVenta.hidden = false;
     // Si los datos cambiaron (precio o stock), la próxima confirmación es una intención nueva.
-    if (["total_cambio", "stock_insuficiente"].includes(error.code)) clave = nuevaClave();
+    if (["total_cambio", "stock_insuficiente", "limite_credito_excedido"].includes(error.code)) {
+      clave = nuevaClave();
+      cotizar();
+    }
   } finally {
     ocupado(boton, false);
     actualizarTotal();
@@ -182,6 +244,20 @@ formFiltros.addEventListener("submit", (e) => { e.preventDefault(); filtrar.ahor
 if (puede("ventas.registrar")) {
   document.getElementById("bloque-nueva").hidden = false;
   selectorVariantes(document.getElementById("buscador"), agregar, { soloConStock: true });
+  if (puede("clientes.ver")) {
+    selectorDeCliente = selectorCliente(document.getElementById("cliente-venta"), {
+      ayuda: "Con cliente se aplica su lista de precios. Sin cliente, precio base.",
+      alCambiar: (cliente) => {
+        document.getElementById("campo-cliente-nombre").hidden = Boolean(cliente);
+        actualizarTotal();
+        cotizarAlCambiar();
+      },
+    });
+  }
+  if (puede("ventas.credito")) {
+    form.metodo_pago.append(h("option", { value: "cuenta_corriente", text: "Cuenta corriente" }));
+  }
+  form.metodo_pago.addEventListener("change", actualizarTotal);
   prepararCarrito();
 }
 if (puede("ventas.ver")) cargar();

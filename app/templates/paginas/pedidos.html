@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% block title %}Pedidos · AEMICODE Stock{% endblock %}
+{% block titulo_pagina %}Pedidos y presupuestos{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-nuevo" id="bloque-nuevo" hidden>
+  <div class="tarjeta-titulo"><h2 id="t-nuevo">Nuevo presupuesto / pedido</h2></div>
+  <p class="ayuda">Un pedido no descuenta stock. Si lo reservás, esas unidades dejan de estar disponibles para otras ventas hasta que lo conviertas en venta o lo canceles.</p>
+  <div class="grilla-2">
+    <div>
+      <div id="cliente-pedido"></div>
+      <div id="buscador"></div>
+    </div>
+    <form id="form-pedido" novalidate>
+      <div id="items" aria-live="polite"></div>
+      <p class="campo-error" data-error="items" hidden></p>
+      <div class="fila-form">
+        <div class="campo"><label for="p-valido">Válido hasta (opcional)</label><input id="p-valido" name="valido_hasta" type="date"><p class="campo-error" data-error="valido_hasta" hidden></p></div>
+        <div class="campo"><label for="p-notas">Notas (opcional)</label><input id="p-notas" name="notas" maxlength="500"></div>
+      </div>
+      <label class="ayuda"><input type="checkbox" name="reservar"> Reservar el stock ahora</label>
+      <p class="ayuda">Subtotal cotizado</p>
+      <p class="total-grande" id="subtotal">$ 0,00</p>
+      <p class="campo-error" id="error-cotizacion" role="alert" hidden></p>
+      <p class="alerta alerta-error" id="error-pedido" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario" id="guardar-pedido" disabled><span class="boton-texto">Guardar pedido</span></button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-historial">
+  <div class="tarjeta-titulo"><h2 id="t-historial">Pedidos</h2></div>
+  <form class="filtros" id="filtros">
+    <div class="campo"><label for="f-estado">Estado</label>
+      <select id="f-estado" name="estado"><option value="">Todos</option><option value="abierto">Abiertos</option><option value="reservado">Reservados</option><option value="convertido">Convertidos en venta</option><option value="cancelado">Cancelados</option></select></div>
+    <div class="campo"><label for="f-semanas">Período</label>
+      <select id="f-semanas" name="semanas"><option value="4">Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option><option value="">Todos</option></select></div>
+  </form>
+  <div id="lista" aria-live="polite"></div>
+</section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/pedidos.js') }}"></script>{% endblock %}

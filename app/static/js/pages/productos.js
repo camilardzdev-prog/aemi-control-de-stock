@@ -1,5 +1,5 @@
 import { api, ErrorApi, nuevaClave, subir } from "../core/api.js";
-import { abrirFormulario } from "../core/dialogo.js";
+import { abrirDetalle, abrirFormulario } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
@@ -101,10 +101,11 @@ async function verDetalle(id) {
     columnas.push({ titulo: "Margen", celda: (v) => (v.margen_porcentaje === null ? "—" : `${v.margen_porcentaje}%`), numero: true });
   }
   const editable = puede("productos.editar");
-  if (editable) {
-    columnas.push({ titulo: "", celda: (v) => h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Editar",
-      "aria-label": `Editar variante ${v.sku}`, onclick: () => editarVariante(p, v) }) });
-  }
+  columnas.push({ titulo: "", celda: (v) => h("div", { class: "acciones" },
+    editable ? h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Editar",
+      "aria-label": `Editar variante ${v.sku}`, onclick: () => editarVariante(p, v) }) : null,
+    h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Bultos",
+      "aria-label": `Presentaciones de ${v.sku}`, onclick: () => verPresentaciones(p, v) })) });
   // h() ignora los null, pero replaceChildren los escribiría como texto: se filtran.
   document.getElementById("detalle").replaceChildren(...[
     p.imagen_url ? h("img", { class: "imagen-producto", src: p.imagen_url, alt: `Imagen de ${p.nombre}`, loading: "lazy" }) : null,
@@ -115,6 +116,54 @@ async function verDetalle(id) {
     editable ? h("p", { class: "ayuda", text: "El stock no se edita acá: cambia solo con ventas, compras y movimientos (así el historial siempre cuadra)." }) : null,
   ].filter(Boolean));
   if (!dialogoDetalle.open) dialogoDetalle.showModal();
+}
+
+// ------------------------------------------------------------------ presentaciones (bultos)
+async function verPresentaciones(p, v) {
+  let lista;
+  try {
+    ({ data: lista } = await api("GET", `/api/v1/variantes/${v.id}/presentaciones`));
+  } catch (error) {
+    aviso(error.message, "error");
+    return;
+  }
+  const editable = puede("productos.editar");
+  const dialogo = abrirDetalle(`Presentaciones de ${v.sku}`,
+    h("p", { class: "ayuda", text: "Un bulto agrupa una cantidad fija de unidades (por ejemplo, Caja x12). El stock se lleva siempre en unidades; al vender o comprar por bulto se convierte exacto." }),
+    tabla([
+      { titulo: "Presentación", celda: (x) => x.nombre },
+      { titulo: "Unidades", celda: (x) => numero(x.factor), numero: true },
+      { titulo: "Código de barras", celda: (x) => x.codigo_barras || "—" },
+      { titulo: "Estado", celda: (x) => (x.activo ? "Activa" : "Desactivada") },
+      ...(editable ? [{ titulo: "", celda: (x) => h("button", { type: "button", class: "boton boton-secundario boton-chico",
+        text: x.activo ? "Desactivar" : "Activar", "aria-label": `${x.activo ? "Desactivar" : "Activar"} ${x.nombre}`,
+        onclick: async () => {
+          try {
+            await api("PATCH", `/api/v1/presentaciones/${x.id}`, { cuerpo: { activo: !x.activo }, clave: nuevaClave() });
+            dialogo.close();
+            verPresentaciones(p, v);
+          } catch (error) { aviso(error.message, "error"); }
+        } }) }] : []),
+    ], lista, { vacio: "Esta variante se vende y compra solo por unidad." }),
+    editable ? h("div", { class: "acciones" }, h("button", { type: "button", class: "boton boton-primario boton-chico", text: "+ Agregar presentación",
+      onclick: () => { dialogo.close(); nuevaPresentacion(p, v); } })) : null);
+}
+
+function nuevaPresentacion(p, v) {
+  abrirFormulario({
+    titulo: `Nueva presentación de ${v.sku}`,
+    campos: [
+      { nombre: "nombre", etiqueta: "Nombre", requerido: true, ayuda: "Por ejemplo: Caja x12, Pack x6, Bolsa 25 u.", atributos: { maxlength: 60 } },
+      { nombre: "factor", etiqueta: "Unidades por bulto", tipo: "number", requerido: true, ayuda: "Número entero, 2 o más.", atributos: { min: 2, max: 100000, step: 1 } },
+      { nombre: "codigo_barras", etiqueta: "Código de barras del bulto (opcional)", atributos: { maxlength: 64 } },
+    ],
+    alGuardar: async (datos, claveIdem) => {
+      await api("POST", `/api/v1/variantes/${v.id}/presentaciones`, { clave: claveIdem,
+        cuerpo: { nombre: datos.nombre, factor: datos.factor, codigo_barras: datos.codigo_barras || null } });
+      aviso("Presentación agregada.");
+      verPresentaciones(p, v);
+    },
+  });
 }
 
 // ------------------------------------------------------------------ edición

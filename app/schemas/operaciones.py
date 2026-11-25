@@ -37,10 +37,34 @@ def _sin_variantes_repetidas(items) -> None:
         raise ValidationError({"items": errores})
 
 
-# ------------------------------------------------------------------ ventas
-class ItemVentaEsquema(EsquemaBase):
+class _ItemConPresentacion(EsquemaBase):
+    """``cantidad`` en unidades base, o ``presentacion_id`` + ``cantidad_presentacion``."""
+
     variante_id = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
-    cantidad = _cantidad()
+    cantidad = fields.Integer(
+        strict=True, validate=validate.Range(min=1, max=MAX_STOCK, error="Entero mayor que cero.")
+    )
+    presentacion_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    cantidad_presentacion = fields.Integer(
+        strict=True, validate=validate.Range(min=1, max=MAX_STOCK, error="Entero mayor que cero.")
+    )
+
+    @validates_schema
+    def _una_forma(self, datos, **kwargs):
+        por_unidad = "cantidad" in datos
+        por_bulto = "presentacion_id" in datos or "cantidad_presentacion" in datos
+        if por_unidad == por_bulto:
+            raise ValidationError(
+                "Indicá la cantidad en unidades o la presentación y su cantidad (no ambas).",
+                "cantidad",
+            )
+        if por_bulto and not ("presentacion_id" in datos and "cantidad_presentacion" in datos):
+            raise ValidationError("Faltan la presentación o su cantidad.", "cantidad_presentacion")
+
+
+# ------------------------------------------------------------------ ventas
+class ItemVentaEsquema(_ItemConPresentacion):
+    pass
 
 
 class VentaNuevaEsquema(EsquemaBase):
@@ -52,6 +76,8 @@ class VentaNuevaEsquema(EsquemaBase):
     metodo_pago = fields.String(required=True, validate=validate.OneOf(METODOS_PAGO))
     descuento = Dinero(load_default=None)
     cliente_nombre = fields.String(allow_none=True, validate=validate.Length(max=120))
+    cliente_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+    lista_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
     total_esperado = Dinero(load_default=None)
 
     @validates_schema
@@ -92,9 +118,8 @@ class AsociacionProductoEsquema(EsquemaBase):
 
 
 # ------------------------------------------------------------------ compras
-class ItemCompraEsquema(EsquemaBase):
-    variante_id = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
-    cantidad = _cantidad()
+class ItemCompraEsquema(_ItemConPresentacion):
+    # Siempre por UNIDAD BASE (aunque se cargue por bulto): subtotal exacto, sin divisiones.
     costo_unitario = Dinero(required=True)
 
 
