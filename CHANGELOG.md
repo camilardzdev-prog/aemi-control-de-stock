@@ -4,6 +4,18 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Preparación de la entrega
+- `flask stock verificar` agrega el chequeo **`permisos_app`**: compara los permisos del
+  usuario de la aplicación, tabla por tabla, con `sql/grants_app.sql.template` y falla si
+  falta alguno (por ejemplo, si no se volvió a ejecutar la plantilla después de la 0003).
+- `flask stock instalar` hace la misma comparación y se detiene sin guardar nada si falta
+  algún permiso (antes solo probaba las tablas de la instalación).
+- `scripts/build_release.py` también se niega si la documentación entregada conserva un
+  marcador «[a completar…]».
+- Documentación: apartado «Licencia» de `docs/ENTREGA.md`, verificación del SHA-256 por
+  canal separado (`docs/ACTUALIZACION.md`) y orden de puesta en marcha en
+  `devtools/README.md`.
+
 ### Operativa mayorista y panel de análisis (esquema 0003)
 - **Migración 0003** (solo agrega): `clientes`, `listas_precios`, `precios_lista`,
   `presentaciones`, `pedidos`, `detalle_pedidos`, `cobros`, `imputaciones`; columnas

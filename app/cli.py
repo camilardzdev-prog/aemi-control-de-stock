@@ -124,9 +124,16 @@ def instalar(sin_migrar: bool) -> None:
     if not base_de_datos_disponible():
         _fallar("No hay conexión con MySQL usando DB_APP_USER (ver instance/logs/app.log).")
     faltantes = instalacion.permisos_de_escritura_faltantes(db.engine)
+    if not faltantes:
+        # Lo anterior prueba las tablas que usa la instalación; esto detecta las que agregó
+        # una migración posterior (p. ej. la 0003) si no se volvió a ejecutar grants_app.
+        from app.services.verificacion import permisos_faltantes_app
+
+        with db.engine.connect() as conexion:
+            faltantes = permisos_faltantes_app(conexion)
     if faltantes:
         _fallar(
-            f"El usuario de la aplicación no puede escribir en: {', '.join(faltantes)}.\n"
+            f"Al usuario de la aplicación le faltan permisos en: {'; '.join(faltantes)}.\n"
             "Ejecutá sql/grants_app.sql.template como administrador de MySQL "
             "y volvé a correr `flask stock instalar`."
         )

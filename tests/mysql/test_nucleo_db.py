@@ -187,7 +187,8 @@ def test_instalar_dos_veces_no_modifica_nada(app_mysql, engine_directo):
 def test_verificar_detecta_estado_y_privilegios(app_mysql):
     resultado = app_mysql.test_cli_runner().invoke(args=["stock", "verificar"])
     salida = resultado.output
-    for chequeo in ("conexion", "esquema", "instalacion", "conciliacion_stock"):
+    # permisos_app: el comodín de la cuenta de pruebas cubre todas las tablas de grants_app.
+    for chequeo in ("conexion", "esquema", "instalacion", "conciliacion_stock", "permisos_app"):
         assert f"[OK] {chequeo}" in salida, salida
     # La cuenta de pruebas tiene ALL PRIVILEGES sobre su base: debe señalarse como exceso.
     assert "[FALLA] privilegios_app" in salida and "privilegios amplios" in salida

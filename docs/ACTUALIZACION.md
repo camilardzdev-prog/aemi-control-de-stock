@@ -17,8 +17,9 @@ se conservan.
    .\.venv\Scripts\flask.exe stock migrar
    ```
    Si el `CHANGELOG.md` indica tablas nuevas, volvé a ejecutar
-   `sql/grants_app.sql.template` como administrador de MySQL.
-6. Verificá: `flask stock verificar` (todo en OK).
+   `sql/grants_app.sql.template` como administrador de MySQL (es seguro repetirlo).
+6. Verificá: `flask stock verificar` (todo en OK). El chequeo `permisos_app` falla si
+   quedó alguna tabla sin los permisos de `sql/grants_app.sql.template`.
 7. Iniciá el sistema y comprobá el inicio de sesión.
 
 ## Volver atrás
@@ -34,4 +35,6 @@ Cada paquete viene con un archivo `.sha256`. Para comprobarlo:
 Get-FileHash .\aemicode-stock-X.Y.Z.zip -Algorithm SHA256
 ```
 
-El valor debe coincidir con el del archivo `.sha256`.
+El valor debe coincidir con el del archivo `.sha256` y con el que el titular te informó
+por un canal separado (por ejemplo, un mensaje distinto del que trajo el paquete). Si no
+coincide, no instales: pedí un paquete nuevo.

@@ -84,7 +84,9 @@ ejecutarlo como administrador de MySQL. Desde ese momento `stock_app` puede oper
 El comando:
 
 1. aplica el esquema si falta (es seguro repetirlo);
-2. verifica la conexión y que `stock_app` tenga los permisos del paso 6;
+2. verifica la conexión y que `stock_app` tenga **todos** los permisos del paso 6 (los
+   compara tabla por tabla con `sql/grants_app.sql.template`); si falta alguno se detiene
+   sin guardar nada y dice en qué tablas;
 3. pide nombre del negocio, CUIT (opcional, se valida el dígito verificador), moneda
    (ARS por defecto), zona horaria y los datos del primer administrador;
 4. crea **solo** la configuración del negocio y ese administrador. No carga productos,
@@ -102,7 +104,7 @@ Si el sistema ya está instalado, el comando se niega y no modifica ningún dato
 
 Revisa conexión, versión del esquema, instalación, que el stock de cada variante coincida
 con la suma de sus movimientos y que el usuario de la aplicación no tenga privilegios de
-más. Termina con código 0 si todo está bien. Conviene ejecutarlo después de instalar, de
+más (`privilegios_app`) ni le falten (`permisos_app`). Termina con código 0 si todo está bien. Conviene ejecutarlo después de instalar, de
 actualizar y periódicamente.
 
 ## 9. Correo (opcional)

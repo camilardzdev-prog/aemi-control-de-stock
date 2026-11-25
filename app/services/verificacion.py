@@ -67,6 +67,74 @@ def privilegios_excesivos(grants: list[str]) -> list[str]:
     return problemas
 
 
+_GRANT_PLANTILLA = re.compile(r"^GRANT (.+?)\s+ON `__DB_NAME__`\.`(\w+)`\s+TO ", re.MULTILINE)
+
+
+def permisos_esperados(plantilla: str | None = None) -> dict[str, set[str]]:
+    """Privilegios por tabla que otorga sql/grants_app.sql.template (la fuente de verdad)."""
+    if plantilla is None:
+        from app.config import PROJECT_ROOT
+
+        plantilla = (PROJECT_ROOT / "sql" / "grants_app.sql.template").read_text(encoding="utf-8")
+    esperados: dict[str, set[str]] = {}
+    for privilegios, tabla in _GRANT_PLANTILLA.findall(plantilla):
+        esperados.setdefault(tabla, set()).update(p.strip() for p in privilegios.split(","))
+    return esperados
+
+
+def _base_coincide(patron: str, base: str) -> bool:
+    """Compara el nombre de base de un GRANT (admite comodines % y _) con la base."""
+    regex, i = "", 0
+    while i < len(patron):
+        c = patron[i]
+        if c == "\\" and i + 1 < len(patron):
+            regex += re.escape(patron[i + 1])
+            i += 2
+            continue
+        regex += ".*" if c == "%" else "." if c == "_" else re.escape(c)
+        i += 1
+    return re.fullmatch(regex, base) is not None
+
+
+def privilegios_faltantes(
+    grants: list[str], base: str, esperados: dict[str, set[str]]
+) -> list[str]:
+    """Tablas en las que la cuenta de la app no tiene lo que otorga grants_app.
+
+    Detecta que falte volver a ejecutar la plantilla después de una migración que agregó
+    tablas (por ejemplo la 0003): sin esto la app arranca pero falla al usar esas tablas.
+    """
+    actuales: dict[str, set[str]] = {}
+    toda_la_base: set[str] = set()
+    for linea in grants:
+        m = _GRANT.match(linea)
+        if not m:
+            continue
+        privilegios = {p.strip() for p in m.group(1).split(",")}
+        if "ALL PRIVILEGES" in privilegios:
+            privilegios = {"SELECT", "INSERT", "UPDATE", "DELETE"}
+        esquema, _, tabla = m.group(2).replace("`", "").partition(".")
+        if esquema != "*" and not _base_coincide(esquema, base):
+            continue
+        if tabla == "*":
+            toda_la_base |= privilegios
+        else:
+            actuales.setdefault(tabla, set()).update(privilegios)
+    problemas = []
+    for tabla, requeridos in sorted(esperados.items()):
+        faltan = requeridos - actuales.get(tabla, set()) - toda_la_base
+        if faltan:
+            problemas.append(f"{tabla}: falta {', '.join(sorted(faltan))}")
+    return problemas
+
+
+def permisos_faltantes_app(conexion) -> list[str]:
+    """Compara SHOW GRANTS de la cuenta conectada con sql/grants_app.sql.template."""
+    grants = [fila[0] for fila in conexion.execute(text("SHOW GRANTS"))]
+    base = conexion.execute(text("SELECT DATABASE()")).scalar() or ""
+    return privilegios_faltantes(grants, base, permisos_esperados())
+
+
 def ejecutar_chequeos() -> list[Chequeo]:
     chequeos: list[Chequeo] = []
     cfg = current_app.config
@@ -142,6 +210,17 @@ def ejecutar_chequeos() -> list[Chequeo]:
                 "privilegios_app",
                 not excesos,
                 "mínimo privilegio" if not excesos else "; ".join(excesos),
+            )
+        )
+        faltantes = permisos_faltantes_app(conexion)
+        chequeos.append(
+            Chequeo(
+                "permisos_app",
+                not faltantes,
+                "completos según sql/grants_app.sql.template"
+                if not faltantes
+                else "; ".join(faltantes)
+                + " -> ejecutar sql/grants_app.sql.template como administrador de MySQL",
             )
         )
     return chequeos

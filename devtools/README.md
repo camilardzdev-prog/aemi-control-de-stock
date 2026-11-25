@@ -1,28 +1,54 @@
 # devtools/ — SOLO desarrollo
 
 Esta carpeta **no se entrega** al comprador (está fuera de `scripts/release_manifest.txt`).
+El comprador sigue `docs/INSTALACION.md`, que hace los mismos pasos a mano con las
+plantillas de `sql/`.
+
+## Contenido
+
+- `crear_env_local.ps1`: genera `instance\.env` a partir de `.env.example` con secretos
+  aleatorios. No los muestra y no sobrescribe un `instance\.env` existente.
+- `crear_usuarios_mysql.ps1`: aplica las plantillas SQL con una cuenta administradora de
+  MySQL, tomando nombres y contraseñas de `instance\.env`. La contraseña del administrador
+  la pide el cliente `mysql` en la consola; el SQL completado se escribe en un temporal
+  con permisos solo para tu usuario y se borra siempre al terminar.
+- `cuenta_tests.sql.template`: cuenta MySQL `stock_test`, limitada a las bases
+  `aemicode_stock_test_%`, para ejecutar `tests/mysql/`.
+
+## Puesta en marcha de una base (orden obligatorio)
+
+MySQL no permite otorgar permisos sobre tablas que todavía no existen: los permisos de la
+aplicación van **después** de crear el esquema y **antes** de `instalar`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso usuarios
+.\.venv\Scripts\flask.exe stock migrar
+powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso grants_app
+.\.venv\Scripts\flask.exe stock instalar
+.\.venv\Scripts\flask.exe stock verificar
+```
+
+- `-Paso usuarios` hace falta solo si los usuarios de MySQL no existen o cambiaste sus
+  contraseñas en `instance\.env`.
+- Después de cada migración que agregue tablas, repetí `-Paso grants_app` (es seguro
+  repetirlo). Si falta, `flask stock instalar` se detiene en el paso 2 sin guardar nada y
+  `flask stock verificar` marca `[FALLA] permisos_app` con las tablas afectadas.
+- `flask stock instalar` pide los datos del negocio y del primer administrador, y se niega
+  si el sistema ya está instalado.
 
 ## Armar el paquete de entrega (lo hace el titular, no el comprador)
 
-1. Completá `LICENSE` con el texto legal definitivo: mientras diga "PENDIENTE", el
+1. Completá `LICENSE` con el texto legal definitivo: mientras diga «PENDIENTE», el
    empaquetado se niega.
-2. Completá el apartado "Licencia" de `docs/ENTREGA.md` (tiene un marcador).
+2. Antes de cada entrega, actualizá `VERSION` y pasá el apartado «Sin publicar» de
+   `CHANGELOG.md` a esa versión.
 3. Desde la raíz del proyecto:
    ```powershell
    .\.venv\Scripts\python.exe scripts\build_release.py
    ```
-   Corre el control de entrega (lista blanca y búsqueda de datos sensibles) y la batería
-   de tests, y genera `dist\aemicode-stock-<versión>.zip` con su `.sha256`.
+   Corre el control de entrega (lista blanca, búsqueda de datos sensibles y marcadores
+   «a completar» en la documentación) y la batería de tests, y genera
+   `dist\aemicode-stock-<versión>.zip` con su `.sha256`. Para correr solo el control, sin
+   generar nada: `.\.venv\Scripts\python.exe scripts\release_check.py`.
 4. Entregá el zip y el valor SHA-256 por canales separados: así el comprador puede
-   comprobar la integridad antes de instalar.
-
-Contendrá, a partir de la Etapa 3:
-
-- `seed_demo.py`: carga de datos ficticios para demos. Se niega a ejecutarse si
-  `APP_ENV` no es `development` y exige `--confirmar`.
-- `fixtures/`: archivos de ejemplo para pruebas de importación.
-
-Disponible desde la verificación de la Etapa 2:
-
-- `cuenta_tests.sql.template`: cuenta MySQL `stock_test`, limitada a las bases
-  `aemicode_stock_test_%`, para ejecutar `tests/mysql/`.
+   comprobar la integridad antes de instalar (`docs/ACTUALIZACION.md`).

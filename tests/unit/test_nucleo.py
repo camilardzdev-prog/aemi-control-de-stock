@@ -15,7 +15,11 @@ from app.models import Categoria
 from app.security import passwords
 from app.services import auditoria, idempotencia
 from app.services.transacciones import ejecutar_transaccion, traducir_error_db
-from app.services.verificacion import privilegios_excesivos
+from app.services.verificacion import (
+    permisos_esperados,
+    privilegios_excesivos,
+    privilegios_faltantes,
+)
 from app.validacion import normalizar_cuit, normalizar_email
 
 
@@ -274,3 +278,41 @@ def test_privilegios_excesivos_se_detectan():
     ]
     problemas = privilegios_excesivos(grants)
     assert len(problemas) == 3
+
+
+def _grants_de_plantilla(base="aemicode_stock", sin=()):
+    return ["GRANT USAGE ON *.* TO `stock_app`@`127.0.0.1`"] + [
+        f"GRANT {', '.join(sorted(p))} ON `{base}`.`{t}` TO `stock_app`@`127.0.0.1`"
+        for t, p in permisos_esperados().items()
+        if t not in sin
+    ]
+
+
+def test_permisos_esperados_salen_de_la_plantilla():
+    esperados = permisos_esperados()
+    assert esperados["clientes"] == {"SELECT", "INSERT", "UPDATE"}
+    assert esperados["imputaciones"] == {"SELECT", "INSERT"}
+    assert esperados["precios_lista"] == {"SELECT", "INSERT", "UPDATE", "DELETE"}
+    assert "alembic_version" in esperados
+
+
+def test_permisos_completos_no_se_marcan():
+    esperados = permisos_esperados()
+    assert privilegios_faltantes(_grants_de_plantilla(), "aemicode_stock", esperados) == []
+    # Un GRANT sobre toda la base (o con comodines que la incluyen) cubre todas las tablas.
+    amplio = ["GRANT ALL PRIVILEGES ON `aemicode\\_stock\\_test\\_%`.* TO `x`@`%`"]
+    assert privilegios_faltantes(amplio, "aemicode_stock_test_ab12", esperados) == []
+
+
+def test_permisos_faltantes_tras_migracion_sin_grants_app():
+    """Base con los permisos de 0001 pero sin volver a ejecutar grants_app tras la 0003."""
+    nuevas = ("clientes", "pedidos", "cobros", "imputaciones")
+    problemas = privilegios_faltantes(
+        _grants_de_plantilla(sin=nuevas), "aemicode_stock", permisos_esperados()
+    )
+    assert [p.split(":")[0] for p in problemas] == sorted(nuevas)
+    # Permisos otorgados en OTRA base no cuentan.
+    otra = privilegios_faltantes(
+        _grants_de_plantilla(base="otra"), "aemicode_stock", permisos_esperados()
+    )
+    assert len(otra) == len(permisos_esperados())

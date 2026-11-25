@@ -76,6 +76,26 @@ establezca la licencia y el acuerdo comercial vigentes.
 
 ## Licencia
 
-Las condiciones de uso están en `LICENSE`. **[a completar por el titular del sistema antes
-de la entrega: alcance, cantidad de instalaciones, soporte y responsabilidades]**. Este
-documento no reemplaza ni interpreta esas condiciones.
+Las condiciones de uso del sistema son **únicamente** las del archivo `LICENSE` que viene
+en el paquete, junto con el acuerdo comercial que el negocio haya firmado con el titular.
+Este documento es una guía técnica: no reemplaza, no amplía ni interpreta esas condiciones,
+y ante cualquier diferencia prevalece `LICENSE`.
+
+Lo que conviene que el negocio revise en `LICENSE` antes de instalar:
+
+- **Alcance:** quién puede usar el sistema y para qué.
+- **Instalaciones:** en cuántos equipos o bases de datos se puede instalar.
+- **Soporte y actualizaciones:** si están incluidos, por cuánto tiempo y por qué medio.
+- **Responsabilidades:** qué corresponde al titular y qué al negocio (por ejemplo,
+  equipos, respaldos y credenciales, que son siempre del negocio, ver arriba).
+
+Garantías técnicas del paquete, independientes de la licencia:
+
+- Cada paquete se genera solo cuando `LICENSE` tiene su texto definitivo: el empaquetado
+  se niega mientras diga «PENDIENTE».
+- El paquete viene con su suma SHA-256, que el titular entrega por un canal separado.
+  Comprobala antes de instalar (ver `ACTUALIZACION.md`, «Verificar la integridad del
+  paquete»). Si no coincide, no instales y pedí un paquete nuevo.
+- El sistema funciona sin conexión con el titular: no le envía datos, no consulta
+  licencias en línea ni requiere activación. Lo único que sale del equipo son los correos
+  que el propio negocio configure, por su servidor SMTP.

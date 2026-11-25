@@ -35,6 +35,12 @@ def main() -> int:
     licencia = (RAIZ / "LICENSE").read_text(encoding="utf-8")
     if "PENDIENTE" in licencia:
         problemas.append("LICENSE: la licencia comercial está pendiente de definir.")
+    for relativo in archivos:  # documentación con marcadores sin completar
+        if (
+            relativo.endswith(".md")
+            and "[a completar" in (RAIZ / relativo).read_text(encoding="utf-8").lower()
+        ):
+            problemas.append(f"{relativo}: tiene un marcador «[a completar…]» sin resolver.")
     if problemas:
         print("No se genera el paquete:")
         for p in problemas:
