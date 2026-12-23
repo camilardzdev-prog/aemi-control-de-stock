@@ -1,0 +1,200 @@
+/* ---- Complementos de formularios y buscador ---------------------------- */
+.boton-enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primario);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.boton-enlace:hover {
+  text-decoration: underline;
+}
+
+.accion-discreta {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-chico);
+}
+
+.lista-resultados {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-3);
+}
+
+.resultado {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+fieldset.variante {
+  margin: 0;
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.tabla input[type="number"],
+.tabla input.importe,
+.tabla select {
+  min-height: 38px;
+  padding: 0 var(--espacio-2);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-s);
+  background: var(--color-fondo-2);
+  color: var(--color-texto);
+  font: inherit;
+}
+
+.tabla input[type="number"] {
+  width: 84px;
+  text-align: right;
+}
+
+.tabla input.importe:focus,
+.tabla select:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  box-shadow: var(--enfoque);
+}
+
+pre#previa,
+pre#resumen-vista {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: var(--texto-medio);
+}
+
+code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-fondo-2);
+  font-size: 1em;
+}
+
+/* ---- Estados de carga (core/carga.js) ---------------------------------- */
+/* Mientras llega una respuesta lenta, el contenido anterior queda atenuado (sin parpadeo). */
+.cargando {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.estado {
+  padding: var(--espacio-6);
+  text-align: center;
+  color: var(--color-texto-suave);
+}
+
+.estado-error {
+  display: grid;
+  justify-items: center;
+  gap: var(--espacio-3);
+}
+
+.estado-error .campo-error {
+  margin: 0;
+}
+
+.zona-aparte:empty {
+  display: none;
+}
+
+.zona-aparte .estado {
+  padding: var(--espacio-2) 0;
+}
+
+form[inert] {
+  opacity: 0.55; /* esperando los datos guardados */
+}
+
+.grilla-kpi > .estado {
+  grid-column: 1 / -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cargando {
+    transition: none;
+  }
+}
+
+/* ---- Configuración de correo ------------------------------------------- */
+.lista-advertencias {
+  margin: var(--espacio-3) 0;
+  padding-left: 1.2em;
+  color: var(--color-alerta);
+}
+
+.lista-advertencias li + li {
+  margin-top: 4px;
+}
+
+/* ---- Pantallas de administración --------------------------------------- */
+.definiciones {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--espacio-2, 8px) var(--espacio-3);
+  margin: 0 0 var(--espacio-3);
+}
+
+.definiciones dt {
+  color: var(--color-texto-suave);
+}
+
+.definiciones dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.imagen-producto {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin: 0 0 var(--espacio-3);
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.campo-check label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pasos {
+  margin: 0 0 var(--espacio-3);
+  padding-left: 1.4em;
+}
+
+.pasos li + li {
+  margin-top: 4px;
+}
+
+input.importe {
+  width: 9rem;
+  text-align: right;
+}
+
+label.boton {
+  cursor: pointer;
+}
+
+input[type="file"].sr-solo:focus-visible + label.boton {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .definiciones {
+    grid-template-columns: 1fr;
+  }
+
+  .definiciones dd {
+    margin-bottom: var(--espacio-2, 8px);
+  }
+
+  input.importe {
+    width: 100%;
+  }
+}

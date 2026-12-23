@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "_iconos.html" import icono %}
-{% block head %}<link rel="stylesheet" href="{{ estatico('css/app.css') }}">{% endblock %}
+{# El orden importa: las reglas de celular y de cada módulo ajustan las generales. #}
+{% block head %}
+{% for hoja in ("menu", "contenido", "formularios", "celular", "complementos", "graficos", "mayorista") %}
+<link rel="stylesheet" href="{{ estatico('css/' ~ hoja ~ '.css') }}">
+{% endfor %}
+{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <div class="panel" id="panel" data-moneda="{{ moneda }}" data-permisos="{{ permisos_usuario|join(' ') }}">

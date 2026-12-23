@@ -1,5 +1,5 @@
 // Filtros plegables: en el celular un botón "Filtros" los muestra u oculta, para llegar antes a
-// la lista, y dice cuántos están en uso. En pantallas anchas están siempre a la vista (app.css).
+// la lista, y dice cuántos están en uso. En pantallas anchas están siempre a la vista (formularios.css).
 import { h } from "./formato.js";
 
 const botones = new WeakMap(); // formulario -> botón que lo despliega

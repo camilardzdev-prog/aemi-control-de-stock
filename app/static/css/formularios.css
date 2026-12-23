@@ -1,0 +1,267 @@
+/* ---- Filtros y formularios en línea ------------------------------------ */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.filtros .campo {
+  min-width: 150px;
+  flex: 1 1 160px;
+}
+
+.filtros-boton {
+  display: none;
+}
+
+.filtros-cantidad {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-primario);
+  color: var(--color-fondo);
+  font-size: var(--texto-mini);
+  line-height: 22px;
+  text-align: center;
+}
+
+@media (min-width: 1025px) {
+  .filtros .campo {
+    max-width: 340px;
+  }
+}
+
+/* En el celular se ve el buscador y un botón que despliega el resto (core/filtros.js). */
+@media (max-width: 768px) {
+  .filtros-boton {
+    display: inline-flex;
+    gap: var(--espacio-2);
+  }
+
+  .filtros-boton:first-child {
+    flex: 1 1 100%;
+  }
+
+  .filtros[data-plegable]:not(.filtros-abiertos) .campo:not(.campo-fijo) {
+    display: none;
+  }
+}
+
+.campo select,
+.campo textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 var(--espacio-4);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-m);
+  background: var(--color-fondo-2);
+  color: var(--color-texto);
+  font: inherit;
+}
+
+.campo textarea {
+  min-height: 90px;
+  padding: var(--espacio-3) var(--espacio-4);
+  resize: vertical;
+}
+
+.campo select:focus,
+.campo textarea:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  box-shadow: var(--enfoque);
+}
+
+.fila-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--espacio-3);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+}
+
+.fila-form > .acciones {
+  align-items: end; /* a la altura del campo, no de su rótulo */
+}
+
+.boton-chico {
+  min-height: 36px;
+  padding: 0 var(--espacio-3);
+  font-size: var(--texto-chico);
+}
+
+.boton-peligro {
+  background: transparent;
+  border-color: var(--color-peligro-borde);
+  color: var(--color-peligro-texto);
+}
+
+.ayuda {
+  max-width: 80ch;
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
+}
+
+.tarjeta > .ayuda:has(+ form, + .grilla-2) {
+  margin-bottom: var(--espacio-4);
+}
+
+.total-grande {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+/* Caja: en la computadora el carrito se desplaza por dentro y el total queda siempre a la vista. */
+.cobro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+/* En el celular, con productos cargados, el total y el botón quedan fijos sobre la barra de
+   navegación. Es el mismo bloque del formulario: con el teclado abierto vuelve a su lugar. */
+@media (max-width: 768px) {
+  :root:has(.cobro):has(.tabla-viva) {
+    --alto-cobro: 76px;
+  }
+
+  :root {
+    scroll-padding: 76px 0 calc(var(--alto-barra) + var(--alto-cobro) + env(safe-area-inset-bottom) + 12px);
+  }
+
+  .panel:not(.teclado-abierto) form:has(.tabla-viva) .cobro {
+    position: fixed;
+    inset: auto 0 calc(var(--alto-barra) + env(safe-area-inset-bottom));
+    z-index: 15;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: var(--alto-cobro);
+    padding: 0 max(var(--espacio-4), env(safe-area-inset-right)) 0 max(var(--espacio-4), env(safe-area-inset-left));
+    border-top: 1px solid var(--color-borde-campo);
+    background: var(--color-superficie-2);
+  }
+
+  form:has(.tabla-viva) .cobro .total-grande {
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  form:has(.tabla-viva) .cobro .rotulo-largo {
+    display: none;
+  }
+
+  .cobro .boton {
+    flex: none;
+    padding: 0 var(--espacio-4);
+  }
+}
+
+/* Ayuda al costado de la caja: solo donde sobra lugar y mientras no haya resultados. */
+.guia-venta {
+  display: none;
+}
+
+@media (min-width: 1025px) {
+  .guia-venta {
+    display: block;
+    margin-top: var(--espacio-4);
+    padding: var(--espacio-4);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-m);
+  }
+
+  #buscador:has(.lista-resultados > *) + .guia-venta {
+    display: none;
+  }
+
+  .guia-venta h3 {
+    margin: 0 0 var(--espacio-3);
+    font-size: var(--texto-base);
+  }
+
+  .guia-venta ol {
+    display: grid;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding-left: 1.4em;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-medio);
+  }
+
+  .guia-venta strong {
+    color: var(--color-texto);
+  }
+
+  .caja-venta {
+    position: sticky;
+    top: 80px;
+    align-self: start;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+
+  .caja-venta #carrito {
+    max-height: max(170px, calc(100vh - 510px));
+    overflow-y: auto;
+  }
+
+  .caja-venta .cobro {
+    position: sticky;
+    bottom: 0;
+    padding-top: var(--espacio-2);
+    background: var(--color-superficie);
+  }
+}
+
+/* ---- Diálogos ----------------------------------------------------------- */
+dialog.dialogo {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-xl);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+dialog.dialogo::backdrop {
+  background: var(--fondo-velo);
+}
+
+.dialogo-cuerpo {
+  display: grid;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5);
+  overflow-y: auto;
+}
+
+.dialogo-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--espacio-4) var(--espacio-5);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.dialogo-cabecera h2 {
+  font-size: 18px;
+}
+
+.vista-previa-correo {
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-m);
+  background: #fff;
+}

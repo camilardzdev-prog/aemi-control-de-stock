@@ -1,0 +1,161 @@
+/* ---- Celular y pantallas chicas ---------------------------------------- */
+@media (max-width: 1024px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lateral {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(280px, 85vw);
+    transform: translateX(-100%);
+    visibility: hidden; /* cerrado, tampoco se llega con el teclado */
+    transition: transform 200ms ease, visibility 200ms;
+    box-shadow: var(--sombra-tarjeta);
+  }
+
+  .panel.menu-abierto .lateral {
+    transform: none;
+    visibility: visible;
+    transition: transform 200ms ease; /* visible desde el inicio: recibe el foco al abrir */
+  }
+
+  .velo {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: var(--fondo-velo);
+  }
+
+  .abrir-menu,
+  .cerrar-menu {
+    display: inline-grid;
+  }
+
+  .grilla-2,
+  .grilla-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1399px) {
+  .grilla-ancha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .superior {
+    padding: 0 var(--espacio-4);
+  }
+
+  .contenido {
+    padding: var(--espacio-4);
+  }
+
+  .tarjeta {
+    padding: var(--espacio-4);
+  }
+
+  .usuario-datos,
+  .avatar {
+    display: none; /* el nombre está en "Mi cuenta"; el lugar es para el título y los botones */
+  }
+
+  .usuario {
+    gap: 0;
+  }
+
+  .kpi-valor {
+    font-size: 20px;
+  }
+
+  .superior h1 {
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lateral,
+  .panel.menu-abierto .lateral {
+    transition: none;
+  }
+}
+
+/* ---- Barra inferior del celular ----------------------------------------- */
+@media (max-width: 768px) {
+  :root {
+    --alto-barra: 60px;
+  }
+
+  .superior .abrir-menu {
+    display: none; /* el menú completo se abre desde "Más", al alcance del pulgar */
+  }
+
+  .superior {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .contenido {
+    padding-bottom: calc(var(--espacio-4) + var(--alto-barra) + var(--alto-cobro) + env(safe-area-inset-bottom));
+  }
+
+  .lateral {
+    padding-bottom: calc(var(--espacio-5) + env(safe-area-inset-bottom));
+  }
+
+  .barra-celular {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--color-borde);
+    background: var(--color-fondo-2);
+  }
+
+  .teclado-abierto .barra-celular {
+    display: none;
+  }
+
+  .barra-celular > * {
+    display: grid;
+    flex: 1 1 0;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-width: 0;
+    height: var(--alto-barra);
+    padding: 0;
+    border: 0;
+    border-top: 3px solid transparent;
+    background: none;
+    color: var(--color-texto-suave);
+    font: inherit;
+    font-size: var(--texto-mini);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .barra-celular > [aria-current="page"],
+  .barra-celular > .activo {
+    border-top-color: var(--color-primario);
+    color: var(--color-texto);
+    font-weight: 600;
+  }
+
+  .barra-celular > :focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-primario);
+  }
+
+  .barra-celular svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

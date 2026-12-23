@@ -1,0 +1,314 @@
+/* ---- Contenido ----------------------------------------------------------- */
+.principal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.superior {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 64px;
+  padding: 0 var(--espacio-6);
+  border-bottom: 1px solid var(--color-borde);
+  background: var(--fondo-superior);
+  backdrop-filter: blur(8px);
+}
+
+.superior h1 {
+  font-family: var(--fuente-titulo);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin-left: auto;
+  font-size: var(--texto-medio);
+}
+
+.usuario-rol {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-chico);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-primario);
+  color: var(--color-sobre-primario);
+  font-weight: 700;
+}
+
+#boton-tema[aria-pressed="true"] {
+  background: var(--color-primario-suave);
+  color: var(--color-primario);
+}
+
+.contenido {
+  display: grid;
+  gap: var(--espacio-5);
+  padding: var(--espacio-6);
+}
+
+.abrir-menu,
+.cerrar-menu,
+.barra-celular {
+  display: none;
+}
+
+.lateral .cerrar-menu {
+  margin-left: auto;
+}
+
+/* ---- Tarjetas y KPIs ---------------------------------------------------- */
+.tarjeta {
+  padding: var(--espacio-5);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-l);
+  background: var(--fondo-tarjeta);
+  min-width: 0;
+}
+
+.tarjeta-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.tarjeta-titulo h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Indicadores: el principal y, al lado, los demás. Cada cantidad (de-N) completa sus renglones. */
+.grilla-kpi {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.kpi {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+}
+
+.kpi-valor {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-etiqueta {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
+}
+
+.kpi-etiqueta .icono {
+  color: var(--color-primario);
+}
+
+.kpi-principal {
+  border-color: var(--color-primario-fuerte);
+  background: var(--fondo-destacado);
+}
+
+.kpi-principal .kpi-valor {
+  font-size: clamp(28px, 2.6vw, 38px);
+}
+
+.kpi-secundarios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+}
+
+@media (max-width: 1023px) {
+  .kpi-secundarios > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grilla-kpi {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+  }
+
+  .kpi-secundarios {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--espacio-4);
+  }
+
+  .kpi-secundarios > :nth-child(n) {
+    grid-column: span 3;
+  }
+
+  .kpi-secundarios.de-3 > :nth-child(n),
+  .kpi-secundarios.de-5 > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+}
+
+.grilla-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--espacio-5);
+}
+
+.grilla-pareja {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grilla-operacion {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.grilla-2 > :only-child {
+  grid-column: 1 / -1;
+}
+
+.grilla-2 > form {
+  display: grid;
+  align-content: start;
+  gap: var(--espacio-3);
+}
+
+.grilla-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-5);
+}
+
+/* ---- Listas, insignias y tablas ---------------------------------------- */
+.lista {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3);
+  border-radius: var(--radio-m);
+  background: var(--color-fondo-2);
+}
+
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--texto-chico);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.insignia-agotado,
+.insignia-anulada {
+  background: var(--color-peligro-suave);
+  color: var(--color-peligro-texto);
+}
+
+.insignia-bajo {
+  background: var(--color-alerta-suave);
+  color: var(--color-alerta);
+}
+
+.insignia-normal,
+.insignia-confirmada {
+  background: var(--color-exito-suave);
+  color: var(--color-exito);
+}
+
+.tabla-contenedor {
+  overflow-x: auto;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-m);
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-medio);
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--espacio-3) var(--espacio-4);
+  border-bottom: 1px solid var(--color-borde);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabla th {
+  position: sticky;
+  top: 0;
+  background: var(--color-superficie-2);
+  color: var(--color-texto-suave);
+  font-size: var(--texto-mini);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tabla tbody tr:hover {
+  background: color-mix(in srgb, var(--color-primario) 5%, transparent);
+}
+
+/* Media pantalla: menos aire entre columnas para que entren los importes completos. */
+.grilla-2 .tabla :is(th, td) {
+  padding-inline: var(--espacio-3);
+}
+
+@media (max-width: 1439px) {
+  .tabla :is(th, td) {
+    padding-inline: 10px;
+  }
+
+  .grilla-2 .tabla :is(th, td) {
+    padding-inline: var(--espacio-2);
+  }
+}
+
+.tabla .numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vacio {
+  padding: var(--espacio-6);
+  text-align: center;
+  color: var(--color-texto-suave);
+}
+
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-3);
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
+}

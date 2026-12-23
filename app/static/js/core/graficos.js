@@ -3,7 +3,7 @@
 // - Cada gráfico es un <figure> con título, descripción y una tabla con los valores exactos en
 //   "Ver datos". Las series se distinguen también por el trazo o la trama, no solo por el color.
 // - Al pasar el mouse, tocar o recorrer con las flechas se ve el valor exacto de cada período.
-// - Los colores salen de clases CSS (app.css): no hay estilos en línea en el HTML.
+// - Los colores salen de clases CSS (graficos.css): no hay estilos en línea en el HTML.
 // - Los valores llegan como texto decimal exacto desde el servidor; Number() se usa SOLO para
 //   calcular posiciones en pantalla, nunca para mostrar importes (eso lo hace formato.dinero).
 // - Se dibujan al ancho real del contenedor: el texto no se achica en el celular.

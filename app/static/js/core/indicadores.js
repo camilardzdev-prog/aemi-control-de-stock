@@ -1,5 +1,5 @@
 // Tarjetas de indicadores: una principal y las demás en una grilla que siempre queda completa,
-// sea cual sea la cantidad que permita ver el rol (reglas .de-N en app.css).
+// sea cual sea la cantidad que permita ver el rol (reglas .de-N en contenido.css).
 import { h } from "./formato.js";
 import { icono } from "./iconos.js";
 

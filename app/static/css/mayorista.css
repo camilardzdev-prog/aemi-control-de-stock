@@ -1,0 +1,305 @@
+/* ---- Mayorista: cantidad por presentación y clientes ------------------- */
+.cantidad-presentacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+
+.cantidad-presentacion .cantidad {
+  width: 5rem;
+}
+
+.cantidad-presentacion .unidad {
+  max-width: 11rem;
+}
+
+.cliente-elegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: 10px;
+}
+
+.resultado-cliente {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-borde);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resultado-cliente:hover,
+.resultado-cliente:focus-visible {
+  background: var(--color-primario-suave);
+}
+
+/* Listados en celular y tableta: cada fila es una ficha con el rótulo de cada dato. */
+@media (max-width: 768px) {
+  /* Oculto a la vista, no al lector de pantalla; mide 1 px para no ensanchar la página. */
+  .tabla-fichas .tabla thead {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .tabla-fichas .tabla tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espacio-2) var(--espacio-3);
+    padding: var(--espacio-3);
+    border-bottom: 1px solid var(--color-borde);
+  }
+
+  .tabla-fichas .tabla tr:last-child {
+    border-bottom: 0;
+  }
+
+  .tabla-fichas .tabla td:nth-child(n) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tabla-fichas .tabla td::before {
+    content: attr(data-titulo);
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-chico);
+  }
+
+  .tabla-fichas .tabla td:first-child:not(.numero) {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+
+  .tabla-fichas .tabla td .acciones {
+    justify-content: flex-start;
+  }
+}
+
+.producto-fila {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.producto-fila > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Mide lo mismo con foto o sin ella: la fila no salta cuando carga. */
+.miniatura {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radio-s);
+  background: var(--color-fondo-2);
+  color: var(--color-texto-suave);
+}
+
+.miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icono {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.precio-linea small {
+  display: block;
+  color: var(--color-texto-suave);
+}
+
+.subtotal-linea {
+  font-weight: 600;
+}
+
+/* Carrito angosto (celular o columna de escritorio): cada producto ocupa tres renglones, el
+   nombre con su botón de quitar, la cantidad con el precio y el subtotal. */
+.tabla-viva {
+  container-type: inline-size;
+}
+
+.tabla-viva .producto-fila {
+  min-width: 11rem;
+}
+
+@container (max-width: 560px) {
+  .tabla-viva .tabla thead {
+    display: none;
+  }
+
+  .tabla-viva .tabla tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--espacio-2) var(--espacio-3);
+    padding: var(--espacio-3);
+    border-bottom: 1px solid var(--color-borde);
+  }
+
+  .tabla-viva .tabla tr:last-child {
+    border-bottom: 0;
+  }
+
+  .tabla-viva .tabla td:nth-child(n) {
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla-viva .tabla td.numero::before {
+    content: attr(data-titulo);
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: var(--texto-chico);
+  }
+
+  .tabla-viva .tabla td.numero:nth-child(2) {
+    text-align: left;
+  }
+
+  .tabla-viva .tabla td.numero:nth-child(4) {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+
+  .tabla-viva .tabla td:last-child {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .tabla-viva .cantidad-presentacion {
+    justify-content: flex-start;
+  }
+
+  .tabla-viva .tabla input.cantidad {
+    width: 68px;
+  }
+
+  .tabla-viva .tabla input.importe {
+    width: 7.5rem;
+  }
+}
+
+/* Barras horizontales en HTML (legibles a cualquier ancho) */
+.barras-h {
+  display: grid;
+  grid-template-columns: minmax(6rem, 24%) minmax(3rem, 1fr) fit-content(50%);
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barras-h-fila {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid; /* todas las pistas miden lo mismo: las barras son comparables */
+  align-items: center;
+  font-size: var(--texto-medio);
+}
+
+.barras-h-etiqueta {
+  overflow-wrap: anywhere;
+}
+
+.barras-h-pista {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--color-superficie-2);
+  overflow: hidden;
+}
+
+.barras-h-relleno {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.barras-h-relleno.serie-1 { background: var(--color-primario); }
+.barras-h-relleno.serie-2 { background: var(--color-texto-tenue); }
+.barras-h-relleno.serie-3 { background: var(--color-exito); }
+.barras-h-relleno.serie-4 { background: var(--color-alerta); }
+.barras-h-relleno.serie-5 { background: var(--color-peligro); }
+
+.barras-h-valor {
+  color: var(--color-texto-suave);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .barras-h-relleno {
+    transition: width 0.3s ease;
+  }
+}
+
+@media (max-width: 600px) {
+  .barras-h {
+    grid-template-columns: minmax(3rem, 1fr) auto;
+  }
+
+  .barras-h-fila {
+    row-gap: 2px;
+  }
+
+  .barras-h-etiqueta {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Con el dedo, todo lo que se toca mide al menos 44 px. */
+@media (pointer: coarse) {
+  .menu a,
+  .boton-chico,
+  .boton-icono,
+  .boton-enlace,
+  .grafico-serie,
+  .grafico-datos summary,
+  .tarjeta-titulo > a,
+  .tabla input[type="number"],
+  .tabla input.importe,
+  .tabla select {
+    min-height: 44px;
+  }
+
+  .boton-icono {
+    min-width: 44px;
+  }
+
+  .grafico-datos summary,
+  .tarjeta-titulo > a:not(.boton) {
+    line-height: 44px;
+  }
+}
