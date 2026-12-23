@@ -4,6 +4,7 @@ import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, 
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
 import { cargador, cargarOpciones } from "../core/carga.js";
+import { conIntencion } from "../core/intenciones.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
 // "1.500,50" -> "1500.50" exacto; si no es un importe válido se envía tal cual y el servidor lo informa.
@@ -69,7 +70,7 @@ async function cambiarActivo(producto) {
   const accion = producto.activo ? "desactivar" : "activar";
   if (!confirm(`¿Querés ${accion} "${producto.nombre}"? ${producto.activo ? "No se borra: conserva todo su historial." : ""}`)) return;
   try {
-    await api("PATCH", `/api/v1/productos/${producto.id}`, { cuerpo: { activo: !producto.activo }, clave: nuevaClave() });
+    await conIntencion(`producto:${producto.id}:${accion}`, (clave) => api("PATCH", `/api/v1/productos/${producto.id}`, { cuerpo: { activo: !producto.activo }, clave }));
     aviso(`Producto ${producto.activo ? "desactivado" : "activado"}.`);
     cargar();
   } catch (error) {
@@ -137,7 +138,7 @@ async function verPresentaciones(p, v) {
         text: x.activo ? "Desactivar" : "Activar", "aria-label": `${x.activo ? "Desactivar" : "Activar"} ${x.nombre}`,
         onclick: async () => {
           try {
-            await api("PATCH", `/api/v1/presentaciones/${x.id}`, { cuerpo: { activo: !x.activo }, clave: nuevaClave() });
+            await conIntencion(`presentacion:${x.id}:${!x.activo}`, (clave) => api("PATCH", `/api/v1/presentaciones/${x.id}`, { cuerpo: { activo: !x.activo }, clave }));
             dialogo.close();
             verPresentaciones(p, v);
           } catch (error) { aviso(error.message, "error"); }
