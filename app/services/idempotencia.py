@@ -54,6 +54,15 @@ class ResultadoIdempotente:
     repetida: bool
 
 
+@dataclass(frozen=True)
+class Operacion:
+    """Quién pide una venta o compra y cómo reconocerla si se reintenta."""
+
+    usuario_id: int
+    clave: str
+    hash_payload: str
+
+
 def validar_clave(clave: str | None) -> str:
     if not clave or not _PATRON_CLAVE.match(clave):
         raise ValidacionError(

@@ -39,6 +39,7 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, clientes, numeracion, precios, reservas, stock, ventas
+from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 
 
@@ -290,15 +291,18 @@ def convertir(
             "total_esperado": datos["total_esperado"],
             "cliente_id": pedido.cliente_id,
         },
-        usuario_id=usuario_id,
-        clave=clave,
-        hash_payload=hash_payload,
-        puede_credito=puede_credito,
-        lista=_lista_para_convertir(session, pedido, recalcular=recalcular),
-        precios_fijos=None if recalcular else {d.variante_id: d.precio_unitario for d in detalles},
-        excluir_pedido_id=pedido.id,
-        permitir_inactivos=pedido.estado == "reservado",
-        sin_tope_descuento=sin_tope_descuento,
+        Operacion(usuario_id, clave, hash_payload),
+        ventas.Autorizacion(
+            vender_a_credito=puede_credito, superar_tope_descuento=sin_tope_descuento
+        ),
+        ventas.PedidoConvertido(
+            id=pedido.id,
+            lista=_lista_para_convertir(session, pedido, recalcular=recalcular),
+            precios_fijos=(
+                None if recalcular else {d.variante_id: d.precio_unitario for d in detalles}
+            ),
+            permitir_inactivos=pedido.estado == "reservado",
+        ),
     )
     antes = pedido.estado
     pedido.estado = "convertido"

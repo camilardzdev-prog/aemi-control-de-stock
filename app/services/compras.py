@@ -25,6 +25,7 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, numeracion, precios, stock
+from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 from app.validacion import normalizar_cuit, normalizar_email
 
@@ -178,18 +179,19 @@ def productos_del_proveedor(session: Session, proveedor_id: int) -> list[dict]:
 
 
 # ------------------------------------------------------------------ compras
-def crear_compra(
-    session: Session, datos: dict, *, usuario_id: int, clave: str, hash_payload: str
-) -> Compra:
-    proveedor = session.get(Proveedor, datos["proveedor_id"])
+def _proveedor_activo(session: Session, proveedor_id: int) -> Proveedor:
+    proveedor = session.get(Proveedor, proveedor_id)
     if proveedor is None or not proveedor.activo:
         raise ValidacionError(
             details={"campos": {"proveedor_id": ["El proveedor no existe o está desactivado."]}}
         )
-    comprobante = datos.get("nro_comprobante") or None
+    return proveedor
+
+
+def _exigir_comprobante_nuevo(session: Session, proveedor_id: int, comprobante: str | None) -> None:
     if comprobante and session.scalar(
         select(Compra.id).where(
-            Compra.proveedor_id == proveedor.id, Compra.nro_comprobante == comprobante
+            Compra.proveedor_id == proveedor_id, Compra.nro_comprobante == comprobante
         )
     ):
         raise ValidacionError(
@@ -200,77 +202,92 @@ def crear_compra(
             }
         )
 
+
+def _ingresar_linea(
+    session: Session, compra: Compra, linea: precios.Linea, costo: Decimal, importe: Decimal
+) -> None:
+    """Detalle de la compra y entrada de stock, con la variante ya bloqueada."""
+    session.add(
+        DetalleCompra(
+            compra_id=compra.id,
+            variante_id=linea.variante.id,
+            cantidad=linea.cantidad,
+            costo_unitario=costo,
+            subtotal=importe,
+            presentacion_id=linea.presentacion.id if linea.presentacion else None,
+            cantidad_presentacion=linea.cantidad_presentacion,
+            factor=linea.factor,
+        )
+    )
+    comprobante = compra.nro_comprobante
+    stock.registrar_movimiento(
+        session,
+        variante_id=linea.variante.id,
+        tipo="entrada_compra",
+        cantidad=linea.cantidad,
+        motivo=f"Compra {numeracion.formatear('C', compra.numero)}"
+        + (f" (comprobante {comprobante})" if comprobante else ""),
+        usuario_id=compra.usuario_id,
+        clave_idempotencia=f"compra:{compra.id}:{linea.variante.id}",
+        referencia_tipo="compra",
+        referencia_id=compra.id,
+    )
+
+
+def _actualizar_costo(variante: Variante, costo: Decimal) -> dict | None:
+    """Cambia el costo de catálogo y devuelve el cambio para la auditoría, si lo hubo."""
+    if variante.precio_compra == costo:
+        return None
+    cambio = {"variante_id": variante.id, "antes": variante.precio_compra, "despues": costo}
+    variante.precio_compra = costo
+    return cambio
+
+
+def _asociar_al_proveedor(session: Session, producto_ids: set[int], proveedor_id: int) -> None:
+    asociados = session.scalars(
+        select(ProductoProveedor.producto_id).where(
+            ProductoProveedor.proveedor_id == proveedor_id,
+            ProductoProveedor.producto_id.in_(producto_ids),
+        )
+    )
+    for producto_id in sorted(producto_ids.difference(asociados)):
+        session.add(ProductoProveedor(producto_id=producto_id, proveedor_id=proveedor_id))
+
+
+def crear_compra(session: Session, datos: dict, operacion: Operacion) -> Compra:
+    proveedor = _proveedor_activo(session, datos["proveedor_id"])
+    comprobante = datos.get("nro_comprobante") or None
+    _exigir_comprobante_nuevo(session, proveedor.id, comprobante)
+
     items = datos["items"]
     variantes = stock.bloquear_variantes(session, [i["variante_id"] for i in items])
     # Presentaciones (bultos) -> unidades base exactas; el costo es siempre por unidad base.
-    convertidas = precios.lineas_desde_items(
-        session, items, variantes, exigir_producto_activo=False
-    )
-    lineas = [
-        (
-            {**items[ln.indice], "cantidad": ln.cantidad},
-            ln.variante,
-            precision.importe_linea(items[ln.indice]["costo_unitario"], ln.cantidad),
-            ln,
-        )
-        for ln in convertidas
-    ]
-    total = precision.verificar_rango(precision.sumar(i for _, _, i, _ in lineas), campo="items")
+    lineas = precios.lineas_desde_items(session, items, variantes, exigir_producto_activo=False)
+    costos = {ln.indice: items[ln.indice]["costo_unitario"] for ln in lineas}
+    importes = {ln.indice: precision.importe_linea(costos[ln.indice], ln.cantidad) for ln in lineas}
+    total = precision.verificar_rango(precision.sumar(importes.values()), campo="items")
 
     compra = Compra(
         numero=numeracion.siguiente_numero(session, "compra"),
         proveedor_id=proveedor.id,
-        usuario_id=usuario_id,
+        usuario_id=operacion.usuario_id,
         fecha=ahora_utc(),
         nro_comprobante=comprobante,
         total=total,
         notas=datos.get("notas") or None,
-        clave_idempotencia=clave,
-        hash_payload=hash_payload,
+        clave_idempotencia=operacion.clave,
+        hash_payload=operacion.hash_payload,
     )
     session.add(compra)
     session.flush()
 
-    costos_actualizados = []
-    for item, variante, importe, linea in sorted(lineas, key=lambda x: x[1].id):
-        session.add(
-            DetalleCompra(
-                compra_id=compra.id,
-                variante_id=variante.id,
-                cantidad=item["cantidad"],
-                costo_unitario=item["costo_unitario"],
-                subtotal=importe,
-                presentacion_id=linea.presentacion.id if linea.presentacion else None,
-                cantidad_presentacion=linea.cantidad_presentacion,
-                factor=linea.factor,
-            )
-        )
-        stock.registrar_movimiento(
-            session,
-            variante_id=variante.id,
-            tipo="entrada_compra",
-            cantidad=item["cantidad"],
-            motivo=f"Compra {numeracion.formatear('C', compra.numero)}"
-            + (f" (comprobante {comprobante})" if comprobante else ""),
-            usuario_id=usuario_id,
-            clave_idempotencia=f"compra:{compra.id}:{variante.id}",
-            referencia_tipo="compra",
-            referencia_id=compra.id,
-        )
-        if datos.get("actualizar_costos") and variante.precio_compra != item["costo_unitario"]:
-            costos_actualizados.append(
-                {
-                    "variante_id": variante.id,
-                    "antes": variante.precio_compra,
-                    "despues": item["costo_unitario"],
-                }
-            )
-            variante.precio_compra = item["costo_unitario"]
-        if session.get(ProductoProveedor, (variante.producto_id, proveedor.id)) is None:
-            session.add(
-                ProductoProveedor(producto_id=variante.producto_id, proveedor_id=proveedor.id)
-            )
-            session.flush()
+    cambios_de_costo = []
+    for linea in sorted(lineas, key=lambda ln: ln.variante.id):
+        costo = costos[linea.indice]
+        _ingresar_linea(session, compra, linea, costo, importes[linea.indice])
+        if datos.get("actualizar_costos"):
+            cambios_de_costo.append(_actualizar_costo(linea.variante, costo))
+    _asociar_al_proveedor(session, {ln.variante.producto_id for ln in lineas}, proveedor.id)
     session.flush()
     auditoria.registrar(
         session,
@@ -283,9 +300,9 @@ def crear_compra(
             "nro_comprobante": comprobante,
             "total": total,
             "items": len(items),
-            "costos_actualizados": costos_actualizados,
+            "costos_actualizados": [c for c in cambios_de_costo if c],
         },
-        usuario_id=usuario_id,
+        usuario_id=operacion.usuario_id,
     )
     return compra
 

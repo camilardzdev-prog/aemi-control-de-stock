@@ -46,12 +46,12 @@ def ventas_crear(payload, session):
     venta = ventas.crear_venta(
         session,
         datos,
-        usuario_id=usuario_actual_id(),
-        clave=clave,
-        hash_payload=idempotencia.hash_payload(payload),
-        puede_elegir_lista=puede("precios.editar"),
-        puede_credito=puede("ventas.credito"),
-        sin_tope_descuento=puede("precios.editar"),
+        idempotencia.Operacion(usuario_actual_id(), clave, idempotencia.hash_payload(payload)),
+        ventas.Autorizacion(
+            elegir_lista=puede("precios.editar"),
+            vender_a_credito=puede("ventas.credito"),
+            superar_tope_descuento=puede("precios.editar"),
+        ),
     )
     return 201, ventas.serializar(session, venta, ver_costos=puede("productos.ver_costos"))
 

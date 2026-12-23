@@ -125,9 +125,7 @@ def compras_crear(payload, session):
     compra = compras.crear_compra(
         session,
         datos,
-        usuario_id=usuario_actual_id(),
-        clave=clave,
-        hash_payload=idempotencia.hash_payload(payload),
+        idempotencia.Operacion(usuario_actual_id(), clave, idempotencia.hash_payload(payload)),
     )
     if puede("compras.ver"):
         return 201, compras.serializar_compra(session, compra)

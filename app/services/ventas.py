@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -27,9 +28,35 @@ from app.models import (
     Venta,
 )
 from app.services import auditoria, clientes, numeracion, politicas, precios, reservas, stock
+from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 
 CERO = Decimal("0.00")
+
+
+@dataclass(frozen=True)
+class Autorizacion:
+    """Lo que puede hacer en una venta quien la registra."""
+
+    elegir_lista: bool = False
+    vender_a_credito: bool = False
+    superar_tope_descuento: bool = False
+
+
+@dataclass(frozen=True)
+class PedidoConvertido:
+    """Condiciones que una venta hereda del pedido que le dio origen.
+
+    La reserva del propio pedido no cuenta contra el disponible, y lo ya reservado se entrega
+    aunque después se haya desactivado (``permitir_inactivos``). Con ``precios_fijos`` se guarda
+    ``lista`` tal cual, aunque sea None: es la lista con la que se cotizó, no la que el cliente
+    tenga hoy.
+    """
+
+    id: int
+    lista: ListaPrecios | None
+    precios_fijos: dict[int, Decimal] | None
+    permitir_inactivos: bool
 
 
 def _cliente_activo(session: Session, cliente_id: int | None) -> Cliente | None:
@@ -83,53 +110,53 @@ def _guardar_items(session: Session, venta: Venta, lineas: list[precios.Linea]) 
         )
 
 
+def _lista_aplicable(
+    session: Session,
+    datos: dict,
+    cliente: Cliente | None,
+    autorizacion: Autorizacion,
+    pedido: PedidoConvertido | None,
+) -> ListaPrecios | None:
+    if pedido and (pedido.lista is not None or pedido.precios_fijos is not None):
+        return pedido.lista
+    return precios.resolver_lista(
+        session,
+        lista_id=datos.get("lista_id"),
+        cliente=cliente,
+        puede_elegir=autorizacion.elegir_lista,
+    )
+
+
 def crear_venta(
     session: Session,
     datos: dict,
-    *,
-    usuario_id: int,
-    clave: str,
-    hash_payload: str,
-    puede_elegir_lista: bool = False,
-    puede_credito: bool = False,
-    lista: ListaPrecios | None = None,
-    precios_fijos: dict[int, Decimal] | None = None,
-    excluir_pedido_id: int | None = None,
-    permitir_inactivos: bool = False,
-    sin_tope_descuento: bool = False,
+    operacion: Operacion,
+    autorizacion: Autorizacion,
+    pedido: PedidoConvertido | None = None,
 ) -> Venta:
-    """Registra una venta (también la usa la conversión de pedidos).
+    """Registra una venta, directa o al convertir un ``pedido``.
 
     Orden de bloqueos fijo: variantes -> cliente -> secuencia (ver services/numeracion).
-    ``lista``/``precios_fijos``/``excluir_pedido_id``/``permitir_inactivos`` los usa solo la
-    conversión de un pedido: precios cotizados, su propia reserva no cuenta contra el
-    disponible y lo ya reservado se puede entregar aunque después se haya desactivado.
-    Con ``precios_fijos`` la venta guarda ``lista`` tal cual (aunque sea None): es la lista
-    con la que se cotizó, no la que el cliente tenga hoy.
     """
     items = datos["items"]
     variantes = stock.bloquear_variantes(session, [i["variante_id"] for i in items])
     lineas = precios.lineas_desde_items(
-        session, items, variantes, permitir_inactivos=permitir_inactivos
+        session, items, variantes, permitir_inactivos=bool(pedido and pedido.permitir_inactivos)
     )
-
     cliente = _cliente_activo(session, datos.get("cliente_id"))
-    if lista is None and precios_fijos is None:
-        lista = precios.resolver_lista(
-            session,
-            lista_id=datos.get("lista_id"),
-            cliente=cliente,
-            puede_elegir=puede_elegir_lista,
-        )
+    lista = _lista_aplicable(session, datos, cliente, autorizacion, pedido)
     reservas.validar_disponible(
         session,
         lineas,
-        excluir_pedido_id=excluir_pedido_id,
+        excluir_pedido_id=pedido.id if pedido else None,
         mensaje="Stock insuficiente: no se registró la venta.",
     )
-    subtotal = precios.cotizar(session, lineas, lista=lista, precios_fijos=precios_fijos)
+
+    subtotal = precios.cotizar(
+        session, lineas, lista=lista, precios_fijos=pedido.precios_fijos if pedido else None
+    )
     descuento = _descuento_valido(
-        session, datos.get("descuento"), subtotal, sin_tope=sin_tope_descuento
+        session, datos.get("descuento"), subtotal, sin_tope=autorizacion.superar_tope_descuento
     )
     total = subtotal - descuento
     precios.exigir_total(
@@ -137,13 +164,14 @@ def crear_venta(
         total,
         "El total cambió (se actualizaron precios). Revisá la venta y confirmá de nuevo.",
     )
-
     if datos["metodo_pago"] == "cuenta_corriente":
-        _validar_cuenta_corriente(session, cliente, total, puede_credito=puede_credito)
+        _validar_cuenta_corriente(
+            session, cliente, total, puede_credito=autorizacion.vender_a_credito
+        )
 
     venta = Venta(
         numero=numeracion.siguiente_numero(session, "venta"),
-        usuario_id=usuario_id,
+        usuario_id=operacion.usuario_id,
         fecha=ahora_utc(),
         cliente_nombre=datos.get("cliente_nombre") or (cliente.nombre if cliente else None),
         cliente_id=cliente.id if cliente else None,
@@ -152,8 +180,8 @@ def crear_venta(
         descuento=descuento,
         total=total,
         metodo_pago=datos["metodo_pago"],
-        clave_idempotencia=clave,
-        hash_payload=hash_payload,
+        clave_idempotencia=operacion.clave,
+        hash_payload=operacion.hash_payload,
     )
     session.add(venta)
     session.flush()
@@ -172,7 +200,7 @@ def crear_venta(
             "lista_id": venta.lista_id,
             "metodo_pago": venta.metodo_pago,
         },
-        usuario_id=usuario_id,
+        usuario_id=operacion.usuario_id,
     )
     return venta
 

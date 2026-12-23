@@ -15,6 +15,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   referencia pública.
 - README más corto: problema, tecnologías, casos, instalación, pruebas y límites. El detalle pasó
   a `docs/ARQUITECTURA.md`.
+- El README muestra el recorrido de una venta, en `docs/capturas/venta.gif`.
 - Página de presentación en español e inglés para GitHub Pages, en `sitio/`.
 - README y casos también en inglés: `README.en.md` y `docs/CASOS.en.md`.
 - Capturas nuevas, con ventas ficticias de dos meses e ilustraciones hechas para el proyecto.
@@ -40,6 +41,10 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 ### Informes y API
 - El resumen de ventas suma en la base: con 60.000 ventas de prueba, un año pasa de 472 a 170 ms,
   con los mismos importes.
+
+### Código
+- El registro de ventas y de compras se divide en pasos y recibe sus datos agrupados. El
+  comportamiento no cambia.
 
 ### Pantallas
 - El menú agrupa las pantallas por tarea: vender, stock, resultados y administración.
