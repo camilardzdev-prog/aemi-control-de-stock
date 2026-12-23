@@ -16,7 +16,7 @@ function resumen(datos) {
   return texto || "—";
 }
 
-const cargarLista = cargador(document.getElementById("lista"));
+const cargarLista = cargador(document.getElementById("lista"), { filtros });
 function cargar() {
   const parametros = consulta({ ...Object.fromEntries(new FormData(filtros)), pagina, por_pagina: 25 });
   return cargarLista(async (signal) => {

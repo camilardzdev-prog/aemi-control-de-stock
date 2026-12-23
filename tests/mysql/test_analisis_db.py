@@ -132,6 +132,34 @@ def test_preparacion(admin, engine_directo, cuentas):
     _venta_historica(engine_directo, 902, 10, X["AN-A"], 1, 100, 60)
 
 
+def test_inicio_compara_con_el_periodo_anterior(app_an, admin):
+    """El gráfico de Inicio usa las mismas cifras que Análisis, sin costos ni anuladas."""
+    d = admin.get("/api/v1/dashboard?dias=7").get_json()["data"]["ventas"]
+    panel = admin.get(
+        f"/api/v1/analisis/ventas?agrupar=dia&desde={_dias(6)}&hasta={_dias(0)}"
+    ).get_json()["data"]
+    for serie, puntos in (("serie", "actual"), ("serie_anterior", "anterior")):
+        assert [(p["fecha"], p["importe_total"], p["cantidad_ventas"]) for p in d[serie]] == [
+            (p["grupo"], p["importe"], p["ventas"]) for p in panel[puntos]["puntos"]
+        ]
+        assert not _claves(d[serie]) & CLAVES_COSTO
+    assert (d["serie_anterior"][0]["fecha"], d["serie_anterior"][-1]["fecha"]) == (
+        _dias(13),
+        _dias(7),
+    )
+    assert [p["importe_total"] for p in d["serie_anterior"] if p["cantidad_ventas"]] == ["100.00"]
+
+    # Sin permiso de costos, la misma comparación; sin permiso de ventas, nada de ventas.
+    auditora = _entrar(app_an, "auditora@example.com", PWD_AUDITOR)
+    sin_costos = auditora.get("/api/v1/dashboard?dias=7").get_json()["data"]
+    assert sin_costos["ventas"]["serie_anterior"] == d["serie_anterior"]
+    assert not _claves(sin_costos["ventas"]) & CLAVES_COSTO
+    deposito = {"nombre": "Depósito", "email": "deposito@example.com", "rol": "deposito"}
+    assert admin.post("/api/v1/usuarios", {**deposito, "password": PWD_AUDITOR}).status_code == 201
+    sin_ventas = _entrar(app_an, deposito["email"], PWD_AUDITOR).get("/api/v1/dashboard?dias=7")
+    assert sin_ventas.status_code == 200 and "ventas" not in sin_ventas.get_json()["data"]
+
+
 def test_serie_y_comparacion(admin):
     r = admin.get("/api/v1/analisis/ventas?agrupar=dia&desde=" + _dias(6) + "&hasta=" + _dias(0))
     assert r.status_code == 200, r.get_json()

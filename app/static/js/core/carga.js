@@ -6,6 +6,7 @@
 //   "Cargando…" aparece solo si la respuesta tarda (y en la primera carga).
 // - Si falla, se muestra el error en la misma zona con un botón "Reintentar".
 import { esCancelado } from "./api.js";
+import { marcarErrores } from "./filtros.js";
 import { h } from "./formato.js";
 
 const DEMORA_INDICADOR_MS = 250;
@@ -31,11 +32,12 @@ export function compartir(pedir) {
 
 /**
  * @param {HTMLElement} zona  contenedor que se reemplaza con el resultado
+ * @param {{filtros?: HTMLFormElement}} opciones  formulario donde señalar los filtros rechazados
  * @returns {(tarea: (signal: AbortSignal) => Promise<Node|Node[]>) => Promise<boolean>}
  *   Ejecuta la tarea y dibuja lo que devuelve. Resuelve true si dibujó, false si fue
  *   reemplazada por una carga más nueva o falló (el error ya quedó a la vista).
  */
-export function cargador(zona) {
+export function cargador(zona, { filtros } = {}) {
   let actual = null;
 
   return async function cargar(tarea) {
@@ -55,10 +57,12 @@ export function cargador(zona) {
     try {
       const resultado = await tarea(controlador.signal);
       if (!vigente()) return false;
+      if (filtros) marcarErrores(filtros);
       zona.replaceChildren(...[resultado].flat().filter(Boolean));
       return true;
     } catch (error) {
       if (esCancelado(error) || !vigente()) return false;
+      if (filtros) marcarErrores(filtros, error.campos);
       zona.replaceChildren(estadoError(error.message, () => cargar(tarea)));
       return false;
     } finally {

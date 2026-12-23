@@ -19,7 +19,7 @@ const AYUDA_PASSWORD = "Mínimo 12 caracteres, sin el nombre ni el email. Convie
 
 const filtros = document.getElementById("filtros");
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros });
 const clave = (u) => u.id;
 let pagina = 1;
 

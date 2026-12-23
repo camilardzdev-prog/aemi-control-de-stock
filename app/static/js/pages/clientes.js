@@ -9,7 +9,7 @@ import { aviso, esperar } from "../core/ui.js";
 
 const filtros = document.getElementById("filtros");
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros });
 const editar = puede("clientes.editar");
 const clave = (c) => c.id;
 const CONDICION = { contado: "Contado", cuenta_corriente: "Cuenta corriente" };

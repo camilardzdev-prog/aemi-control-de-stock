@@ -99,7 +99,7 @@ form.addEventListener("submit", (e) => {
 
 // ------------------------------------------------------------------ listado y acciones
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros: document.getElementById("filtros") });
 let pagina = 1;
 
 function cargar() {

@@ -4,11 +4,11 @@
 {% block contenido %}
 <section class="tarjeta" aria-labelledby="t-filtros">
   <h2 id="t-filtros" class="sr-solo">Filtros</h2>
-  <form class="filtros" id="filtros">
+  <form class="filtros" id="filtros" data-plegable>
     <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" name="desde" type="date"></div>
     <div class="campo"><label for="f-hasta">Hasta</label><input id="f-hasta" name="hasta" type="date"></div>
     <div class="campo"><label for="f-categoria">Categoría</label><select id="f-categoria" name="categoria_id"><option value="">Todas</option></select></div>
-    <div class="campo"><label for="f-formato">Formato de exportación</label><select id="f-formato" name="formato"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></div>
+    <div class="campo" data-sin-contar><label for="f-formato">Formato de exportación</label><select id="f-formato" name="formato"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></div>
   </form>
   <p class="ayuda">Sin fechas se muestran los últimos 30 días. Las fechas son las del negocio.</p>
 </section>

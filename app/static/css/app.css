@@ -419,9 +419,40 @@
   flex: 1 1 160px;
 }
 
+.filtros-boton {
+  display: none;
+}
+
+.filtros-cantidad {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-primario);
+  color: var(--color-fondo);
+  font-size: 13px;
+  line-height: 22px;
+  text-align: center;
+}
+
 @media (min-width: 1025px) {
   .filtros .campo {
     max-width: 340px;
+  }
+}
+
+/* En el celular se ve el buscador y un botón que despliega el resto (core/filtros.js). */
+@media (max-width: 768px) {
+  .filtros-boton {
+    display: inline-flex;
+    gap: var(--espacio-2);
+  }
+
+  .filtros-boton:first-child {
+    flex: 1 1 100%;
+  }
+
+  .filtros[data-plegable]:not(.filtros-abiertos) .campo:not(.campo-fijo) {
+    display: none;
   }
 }
 
@@ -463,6 +494,10 @@
   gap: var(--espacio-3);
 }
 
+.fila-form > .acciones {
+  align-items: end; /* a la altura del campo, no de su rótulo */
+}
+
 .boton-chico {
   min-height: 36px;
   padding: 0 var(--espacio-3);
@@ -495,7 +530,42 @@
   gap: var(--espacio-3);
 }
 
+/* Ayuda al costado de la caja: solo donde sobra lugar y mientras no haya resultados. */
+.guia-venta {
+  display: none;
+}
+
 @media (min-width: 1025px) {
+  .guia-venta {
+    display: block;
+    margin-top: var(--espacio-4);
+    padding: var(--espacio-4);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-m);
+  }
+
+  #buscador:has(.lista-resultados > *) + .guia-venta {
+    display: none;
+  }
+
+  .guia-venta h3 {
+    margin: 0 0 var(--espacio-3);
+    font-size: 15px;
+  }
+
+  .guia-venta ol {
+    display: grid;
+    gap: var(--espacio-3);
+    margin: 0;
+    padding-left: 1.4em;
+    color: var(--color-texto-suave);
+    font-size: 14px;
+  }
+
+  .guia-venta strong {
+    color: var(--color-texto);
+  }
+
   .caja-venta {
     position: sticky;
     top: 80px;

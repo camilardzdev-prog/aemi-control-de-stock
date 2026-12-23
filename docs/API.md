@@ -103,7 +103,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `POST /api/v1/compras/{id}/anular` | `compras.anular` | `{motivo}`. Devuelve al proveedor lo que entró (movimientos `devolucion_proveedor` con referencia a la compra). Todo o nada: `409 stock_insuficiente` con `details.items` (`sku`, `comprado`, `disponible`) si parte ya salió; `409 compra_ya_anulada` |
 | `GET /api/v1/compras/{id}` | `compras.ver` | Detalle con costos |
 
-| `GET /api/v1/dashboard` | `productos.ver` | Indicadores; bloques según permisos (`dias`, 1–366, por defecto 30) |
+| `GET /api/v1/dashboard` | `productos.ver` | Indicadores; bloques según permisos (`dias`, 1–366, por defecto 30). `ventas.serie` y `ventas.serie_anterior` traen un punto por día del período y del anterior de igual duración |
 | `GET /api/v1/alertas` | `productos.ver` | `tipo` (`todas`, `agotado`, `bajo`), `categoria_id`, paginación |
 | `GET /api/v1/informes/inventario` | `informes.ver` | Por variante + `totales` (`categoria_id`, `incluir_inactivos=1`, `orden`) |
 | `GET /api/v1/informes/movimientos` | `informes.ver` | `resumen` por tipo + detalle por variante (`desde`, `hasta`, `categoria_id`) |

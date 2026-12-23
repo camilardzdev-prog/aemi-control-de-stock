@@ -7,8 +7,8 @@
     <h2 id="t-lista">Catálogo</h2>
     <button type="button" class="boton boton-primario boton-chico" id="nuevo-producto" hidden>+ Nuevo producto</button>
   </div>
-  <form class="filtros" id="filtros" role="search">
-    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre, SKU o código"></div>
+  <form class="filtros" id="filtros" data-plegable role="search">
+    <div class="campo campo-fijo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre, SKU o código"></div>
     <div class="campo"><label for="f-categoria">Categoría</label><select id="f-categoria" name="categoria_id"><option value="">Todas</option></select></div>
     <div class="campo"><label for="f-estado">Stock</label>
       <select id="f-estado" name="estado"><option value="">Todos</option><option value="bajo">Stock bajo</option><option value="agotado">Agotados</option></select></div>

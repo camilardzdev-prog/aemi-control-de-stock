@@ -8,8 +8,8 @@
     <button type="button" class="boton boton-primario boton-chico" id="nuevo">+ Nuevo usuario</button>
   </div>
   <p class="ayuda">Los usuarios no se borran: se desactivan, para conservar el historial. Cambiar el rol, desactivar o restablecer la contraseña cierra de inmediato las sesiones abiertas de esa persona. Siempre queda al menos un administrador activo.</p>
-  <form class="filtros" id="filtros" role="search">
-    <div class="campo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre o email" maxlength="100"></div>
+  <form class="filtros" id="filtros" data-plegable role="search">
+    <div class="campo campo-fijo"><label for="f-q">Buscar</label><input id="f-q" name="q" type="search" placeholder="Nombre o email" maxlength="100"></div>
     <div class="campo"><label for="f-rol">Rol</label><select id="f-rol" name="rol"><option value="">Todos</option></select></div>
     <div class="campo"><label for="f-activo">Estado</label>
       <select id="f-activo" name="activo"><option value="1">Activos</option><option value="0">Desactivados</option><option value="">Todos</option></select></div>

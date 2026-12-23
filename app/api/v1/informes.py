@@ -50,6 +50,17 @@ def ok_con(cuerpo: dict, estado: int = 200):
 
 
 # ------------------------------------------------------------------ dashboard
+def _serie_diaria(resumen: dict) -> list[dict]:
+    return [
+        {
+            "fecha": p["grupo"],
+            "importe_total": p["importe_total"],
+            "cantidad_ventas": p["cantidad_ventas"],
+        }
+        for p in resumen["serie"]
+    ]
+
+
 @bp.get("/dashboard")
 @requiere_permiso("productos.ver")
 def dashboard():
@@ -96,14 +107,8 @@ def dashboard():
             "variacion_cantidad_pct": informes.variacion_porcentual(
                 totales["cantidad_ventas"], anterior["totales"]["cantidad_ventas"]
             ),
-            "serie": [
-                {
-                    "fecha": p["grupo"],
-                    "importe_total": p["importe_total"],
-                    "cantidad_ventas": p["cantidad_ventas"],
-                }
-                for p in actual["serie"]
-            ],
+            "serie": _serie_diaria(actual),
+            "serie_anterior": _serie_diaria(anterior),
         }
         datos["mas_vendidos"] = informes.mas_vendidos(
             db.session, desde=desde, hasta=hasta, zona=zona, limite=5, ver_costos=ver_costos

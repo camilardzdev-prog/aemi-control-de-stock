@@ -5,7 +5,18 @@
 <section class="tarjeta" aria-labelledby="t-nueva" id="bloque-nueva" hidden>
   <div class="tarjeta-titulo"><h2 id="t-nueva">Nueva venta</h2></div>
   <div class="grilla-2 grilla-operacion">
-    <div id="buscador"></div>
+    <div>
+      <div id="buscador"></div>
+      <section class="guia-venta" aria-labelledby="t-guia">
+        <h3 id="t-guia">Cómo cargar la venta</h3>
+        <ol>
+          <li><strong>Buscá el producto.</strong> Escaneá el código o escribí el nombre, y tocá «Agregar». El cursor vuelve solo al buscador para el siguiente.</li>
+          <li><strong>Revisá la cantidad.</strong> Si se vende por bulto, elegilo al lado del número.</li>
+          {% if "clientes.ver" in permisos_usuario %}<li><strong>Elegí el cliente</strong> si tiene una lista de precios propia.</li>{% endif %}
+          <li><strong>Confirmá.</strong> Si un precio o el stock cambió, te avisa antes de cobrar.</li>
+        </ol>
+      </section>
+    </div>
     <form id="form-venta" class="caja-venta" novalidate>
       <div id="carrito" aria-live="polite"></div>
       <div class="fila-form">
@@ -33,7 +44,7 @@
 
 <section class="tarjeta" aria-labelledby="t-historial">
   <div class="tarjeta-titulo"><h2 id="t-historial">Ventas registradas</h2></div>
-  <form class="filtros" id="filtros">
+  <form class="filtros" id="filtros" data-plegable>
     <div class="campo"><label for="f-semanas">Período</label>
       <select id="f-semanas" name="semanas"><option value="">Todas / por fechas</option><option value="1">Última semana</option><option value="4">Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option><option value="52">Último año</option></select></div>
     <div class="campo"><label for="f-desde">Desde</label><input id="f-desde" name="desde" type="date"></div>

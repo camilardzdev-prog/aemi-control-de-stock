@@ -30,11 +30,18 @@ function indicadores({ stock, ventas }) {
 }
 
 function graficoVentas({ ventas }) {
-  if (!ventas.cantidad_ventas) return h("p", { class: "vacio", text: "Todavía no hay ventas en este período." });
+  const { serie, serie_anterior: anterior } = ventas;
+  if (![...serie, ...anterior].some((p) => p.cantidad_ventas)) return h("p", { class: "vacio", text: "Todavía no hay ventas en estos períodos." });
+  const etiquetas = (puntos) => puntos.map((p) => p.fecha.split("-").slice(1).reverse().join("/"));
+  const importes = (puntos) => puntos.map((p) => p.importe_total);
   return lineas({
     titulo: "Importe vendido por día",
-    etiquetas: ventas.serie.map((p) => p.fecha.split("-").slice(1).reverse().join("/")),
-    series: [{ nombre: "Ventas", valores: ventas.serie.map((p) => p.importe_total) }],
+    descripcion: "Período actual (línea llena) y anterior (línea punteada).",
+    etiquetas: etiquetas(serie),
+    series: [
+      { nombre: "Período actual", valores: importes(serie) },
+      { nombre: "Período anterior", valores: importes(anterior), etiquetas: etiquetas(anterior) },
+    ],
     formato: dinero,
     formatoEje: dineroCorto,
   });

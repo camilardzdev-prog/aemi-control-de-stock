@@ -71,6 +71,7 @@ async function graficos() {
   await page.unroute("**/api/v1/dashboard*");
   await page.click("#grafico >> text=Reintentar");
   await page.waitForFunction(() => document.querySelector("#grafico .grafico-lienzo")?.getAttribute("aria-valuemax") === "7");
+  assert.match(await page.locator("#grafico .grafico-lienzo").getAttribute("aria-valuetext"), /Período actual \$\s100,00; Período anterior \(\d\d\/\d\d\) \$\s0,00/);
 
   // La grilla de indicadores no deja huecos: cada renglón llega hasta el borde derecho.
   for (const ancho of [1024, 1280, 1440, 1920]) {
@@ -90,9 +91,13 @@ async function graficos() {
   // Ventas: con muchos productos el total y el botón siguen a la vista
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/ventas");
+  const guia = page.locator(".guia-venta");
+  assert(await guia.isVisible());
   for (let n = 1; n <= 8; n += 1) {
     await page.fill("#buscador input", `VARIOS-${n}`);
     await page.press("#buscador input", "Enter");
+    await page.locator("#buscador button").waitFor();
+    assert(await guia.isHidden()); // los resultados ocupan su lugar
     await page.click("#buscador button");
     assert(await page.locator("#buscador input").evaluate((el) => el === document.activeElement)); // lista para escanear
   }
@@ -104,6 +109,51 @@ async function graficos() {
     });
     assert(visible, `${sel} quedó tapado`);
   }
+}
+
+async function filtros() {
+  const page = await entrar("admin", CELULAR);
+  await page.goto("/ventas");
+  const boton = page.locator(".filtros-boton");
+  const desde = page.locator("#f-desde");
+  const abierto = () => boton.getAttribute("aria-expanded");
+  assert.equal(await abierto(), "false");
+  assert(await desde.isHidden());
+  assert.equal(await boton.innerText(), "Filtros");
+
+  // Teclado: Enter despliega y el foco sigue al primer filtro
+  await boton.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await abierto(), "true");
+  await page.keyboard.press("Tab");
+  assert(await page.locator("#f-semanas").evaluate((el) => el === document.activeElement));
+
+  // Plegados siguen contando, y un filtro rechazado por el servidor los vuelve a abrir
+  await page.selectOption("#f-estado", "confirmada");
+  await boton.click();
+  assert(await desde.isHidden());
+  assert.match(await boton.textContent(), /Filtros1 activo$/);
+  await boton.click();
+  await page.fill("#f-hasta", "2026-01-01");
+  await page.waitForLoadState("networkidle");
+  await page.fill("#f-desde", "2026-02-01");
+  await boton.click(); // se pliega antes de que llegue la respuesta...
+  await page.locator("#filtros .campo-error").waitFor();
+  await boton.click(); // ...y con el error a la vista ya no
+  assert.equal(await abierto(), "true");
+  assert.equal(await desde.getAttribute("aria-invalid"), "true");
+  assert.equal(await page.locator(`#${await desde.getAttribute("aria-describedby")}`).innerText(), "Debe ser anterior o igual a 'hasta'.");
+  await page.fill("#f-desde", "");
+  await page.locator("#filtros .campo-error").waitFor({ state: "detached" });
+  assert.equal(await desde.getAttribute("aria-invalid"), null);
+
+  // El buscador del catálogo queda siempre a la vista; en la computadora no hay nada plegado
+  await page.goto("/productos");
+  assert(await page.locator("#f-q").isVisible());
+  assert(await page.locator("#f-categoria").isHidden());
+  await page.setViewportSize({ width: 1280, height: 800 });
+  assert(await page.locator("#f-categoria").isVisible());
+  assert(await boton.isHidden());
 }
 
 const DESTINOS = {
@@ -145,6 +195,7 @@ async function celular(rol) {
       // Contra el ancho pedido: en celular, innerWidth crece junto con la página que desborda
       const sobra = (await page.evaluate(() => document.documentElement.scrollWidth)) - width;
       assert(sobra <= 0, `${rol} ${ruta} a ${width}px: ${sobra}`);
+      if (width === 390) await page.locator(".filtros-boton").evaluateAll((els) => els.forEach((el) => el.click())); // y con los filtros abiertos
       const tablas = await page.locator(".tabla-contenedor").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
       assert.equal(tablas, 0, `${rol} ${ruta} a ${width}px: tabla desplazable`);
     }
@@ -157,7 +208,7 @@ async function celular(rol) {
 }
 
 try {
-  await Promise.all([graficos(), ...Object.keys(DESTINOS).map(celular)]);
+  await Promise.all([graficos(), filtros(), ...Object.keys(DESTINOS).map(celular)]);
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

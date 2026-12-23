@@ -193,7 +193,7 @@ formAnular.addEventListener("submit", async (e) => {
 });
 
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros: document.getElementById("filtros") });
 const claveVenta = (v) => v.id;
 const COLUMNAS_VENTAS = [
   { titulo: "Comprobante", celda: (v) => v.comprobante },

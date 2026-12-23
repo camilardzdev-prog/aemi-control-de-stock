@@ -62,7 +62,7 @@ form.addEventListener("submit", (e) => {
   envio.enviar((clave) => api("POST", "/api/v1/movimientos", { cuerpo, clave }));
 });
 
-const cargarLista = cargador(document.getElementById("lista"));
+const cargarLista = cargador(document.getElementById("lista"), { filtros: document.getElementById("filtros") });
 function cargar() {
   const filtros = Object.fromEntries(new FormData(document.getElementById("filtros")));
   return cargarLista(async (signal) => {

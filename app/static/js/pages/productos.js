@@ -31,7 +31,7 @@ const botonAgregar = document.getElementById("agregar-variante");
 const dialogoDetalle = document.getElementById("dialogo-detalle");
 let pagina = 1;
 let clave = null;
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros });
 
 for (const d of [dialogo, dialogoDetalle]) d.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", () => d.close()));
 

@@ -9,7 +9,7 @@ import { aviso, esperar } from "../core/ui.js";
 
 const filtros = document.getElementById("filtros");
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros });
 const clave = (c) => c.id;
 let pagina = 1;
 

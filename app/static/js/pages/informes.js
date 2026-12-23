@@ -25,7 +25,7 @@ function actualizarExportaciones() {
 
 // Cada bloque se carga por su cuenta y en paralelo: uno lento o con error no frena a los
 // demás, y cambiar un filtro cancela las consultas anteriores que sigan en vuelo.
-const cargarKpis = cargador(document.getElementById("kpis"));
+const cargarKpis = cargador(document.getElementById("kpis"), { filtros });
 const cargarVendidos = cargador(document.getElementById("vendidos"));
 const zonaValor = document.getElementById("valor"); // solo está si el rol ve costos
 const cargarValor = zonaValor && cargador(zonaValor);

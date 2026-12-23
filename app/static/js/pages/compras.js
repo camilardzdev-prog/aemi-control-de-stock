@@ -106,7 +106,7 @@ form.addEventListener("submit", (e) => {
 
 // ------------------------------------------------------------------ historial
 const lista = document.getElementById("lista");
-const cargarLista = cargador(lista);
+const cargarLista = cargador(lista, { filtros: document.getElementById("filtros") });
 const claveCompra = (c) => c.id;
 const anular = puede("compras.anular");
 const COLUMNAS = [
