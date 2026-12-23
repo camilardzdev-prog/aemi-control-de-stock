@@ -195,8 +195,12 @@ def test_ajuste_por_debajo_de_lo_reservado_lo_advierte(nav):
 
 # ------------------------------------------------------------------ bloqueos
 def test_venta_cobro_y_anulacion_a_la_vez_sin_deadlock(
-    app_o, engine_directo, caplog, request, monkeypatch
-):  # noqa: F811
+    app_o,
+    engine_directo,  # noqa: F811
+    caplog,
+    request,
+    monkeypatch,
+):
     """Antes: venta (variantes) → cobro (cliente) → anulación (venta) → venta, un ciclo."""
     from app.services import clientes
 
