@@ -84,7 +84,12 @@ def _bloquear_para_actualizar(session: Session, usuario_id: int) -> Usuario:
 
 
 # ------------------------------------------------------------------ autenticación
-def autenticar(email: str, password: str) -> Usuario:
+def autenticar(email: str, password: str, *, dispositivo_conocido: bool = False) -> Usuario:
+    """Comprueba la contraseña y registra el resultado.
+
+    Un dispositivo conocido no suma al bloqueo de la cuenta, no lo padece ni lo levanta: la API
+    le lleva su propio contador (ver security/dispositivos).
+    """
     cfg = current_app.config
     email_normalizado = normalizar_email(email) or ""
     usuario = db.session.scalar(select(Usuario).where(Usuario.email == email_normalizado))
@@ -99,7 +104,8 @@ def autenticar(email: str, password: str) -> Usuario:
         )
         raise CredencialesInvalidasError()
 
-    if usuario.bloqueado_hasta and usuario.bloqueado_hasta > ahora_utc():
+    bloqueada = usuario.bloqueado_hasta and usuario.bloqueado_hasta > ahora_utc()
+    if bloqueada and not dispositivo_conocido:
         raise DemasiadosIntentosError()
 
     # Se verifica siempre: saltearlo en una cuenta desactivada la delataría por el tiempo.
@@ -107,7 +113,8 @@ def autenticar(email: str, password: str) -> Usuario:
 
         def _registrar_fallo(session: Session) -> None:
             u = _bloquear_para_actualizar(session, usuario.id)
-            u.intentos_fallidos += 1
+            if not dispositivo_conocido:
+                u.intentos_fallidos += 1
             bloqueada = u.intentos_fallidos >= cfg["LOGIN_MAX_INTENTOS"]
             if bloqueada:
                 u.bloqueado_hasta = ahora_utc() + timedelta(minutes=cfg["LOGIN_BLOQUEO_MINUTOS"])
@@ -125,8 +132,9 @@ def autenticar(email: str, password: str) -> Usuario:
 
     def _registrar_exito(session: Session) -> Usuario:
         u = _bloquear_para_actualizar(session, usuario.id)
-        u.intentos_fallidos = 0
-        u.bloqueado_hasta = None
+        if not dispositivo_conocido:
+            u.intentos_fallidos = 0
+            u.bloqueado_hasta = None
         u.ultimo_login = ahora_utc()
         if passwords.necesita_rehash(u.password_hash):
             u.password_hash = passwords.hashear(password)

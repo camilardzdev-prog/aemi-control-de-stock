@@ -71,8 +71,16 @@ la venta y en la auditoría, y cada cambio del tope también se audita.
 - **Inicio de sesión** con email y contraseña. Si falla, el mensaje es siempre el mismo
   ("Email o contraseña incorrectos"), exista o no la cuenta.
 - **Bloqueo temporal:** después de 5 intentos fallidos la cuenta queda bloqueada 15 minutos
-  (configurable con `LOGIN_MAX_INTENTOS` y `LOGIN_BLOQUEO_MINUTOS`). Un administrador
-  puede desbloquearla al restablecer la contraseña.
+  (configurable con `LOGIN_MAX_INTENTOS` y `LOGIN_BLOQUEO_MINUTOS`), sin importar desde cuántas
+  conexiones se intente. Un administrador puede desbloquearla al restablecer la contraseña.
+- **Dispositivos conocidos:** el bloqueo no alcanza a los navegadores que ya ingresaron a esa
+  cuenta en los últimos 180 días. Así, quien solo conoce un email no puede dejar afuera a su
+  dueño. Cada navegador conocido tiene su propio límite de 5 intentos cada 15 minutos. Es la técnica
+  de [cookies de dispositivo](https://owasp.org/www-community/Slow_Down_Online_Guessing_Attacks_with_Device_Cookies)
+  que describe OWASP.
+- **Lo que no cubre:** durante un ataque, un navegador nuevo, o uno al que se le borraron las
+  cookies, tiene que esperar. El contador de los navegadores conocidos se guarda en memoria y se
+  reinicia con el servidor. No hay segundo factor.
 - **Vencimiento:** la sesión se cierra tras 30 minutos sin actividad
   (`SESSION_IDLE_MINUTES`) y, en cualquier caso, a las 12 horas (`SESSION_MAX_HORAS`).
 - **Cerrar sesión** cierra la sesión **en todos los dispositivos** de ese usuario.

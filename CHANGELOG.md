@@ -30,6 +30,15 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   `.sha256` se puede comprobar también en Linux.
 - Las pruebas ya no toman la configuración de correo de `instance/.env`.
 
+### Seguridad
+- Conocer el email de una persona ya no alcanza para dejarla afuera del sistema: el bloqueo por
+  intentos fallidos no se aplica a los navegadores que ya ingresaron a esa cuenta. Los intentos
+  desde cualquier otro navegador siguen limitados por cuenta. No requiere migración.
+
+### Informes y API
+- El resumen de ventas suma en la base: con 60.000 ventas de prueba, un año pasa de 472 a 170 ms,
+  con los mismos importes.
+
 ### Pantallas
 - El menú agrupa las pantallas por tarea: vender, stock, resultados y administración.
 - El carrito de Ventas, Pedidos y Compras muestra el subtotal de cada producto.

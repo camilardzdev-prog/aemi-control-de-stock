@@ -11,7 +11,8 @@ from sqlalchemy import create_engine, text
 from app import create_app
 from app.config import engine_options
 from app.errors import ConflictoError
-from app.extensions import db
+from app.extensions import db, limiter
+from app.security import dispositivos
 from app.services import instalacion, usuarios
 from app.services.transacciones import ejecutar_transaccion
 from tests.mysql.ayudantes import Navegador
@@ -177,6 +178,94 @@ def test_limite_por_email_es_uniforme(
     assert codigos == [401] * 5 + [429]
     with app.app_context():
         db.engine.dispose()
+
+
+# ------------------------------------------------------------------ dispositivos conocidos
+@pytest.fixture
+def app_limitada(url_base_temporal, entorno_limpio, monkeypatch, secret_fuerte, cuentas):
+    """Con los límites activos. Cada prueba arranca y termina con las cuentas sin bloquear."""
+    monkeypatch.setenv("APP_ENV", "testing")
+    monkeypatch.setenv("SECRET_KEY", secret_fuerte)
+    app = _crear_app(url_base_temporal, RATELIMIT_ENABLED=True)
+
+    def limpiar():
+        with app.app_context():
+            limiter.reset()
+            db.session.execute(
+                text("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL")
+            )
+            db.session.commit()
+
+    limpiar()
+    yield app
+    limpiar()
+    with app.app_context():
+        db.engine.dispose()
+
+
+def _intentos(nav, email, cantidad, ip="203.0.113.9"):
+    nav.c.environ_base["REMOTE_ADDR"] = ip
+    return [nav.login(email, "mal-mal-mal-123").status_code for _ in range(cantidad)]
+
+
+def test_un_tercero_no_deja_afuera_a_quien_ya_ingreso(app_limitada):
+    propia = Navegador(app_limitada)
+    assert propia.login("empleado@example.com", PWD_EMPLEADO).status_code == 200
+    assert propia.post("/api/v1/auth/logout", {}, idempotente=False).status_code == 200
+
+    assert _intentos(Navegador(app_limitada), "empleado@example.com", 6) == [401] * 5 + [429]
+    # Desde la misma conexión, además, agota el límite por IP con otros emails
+    otro = Navegador(app_limitada)
+    otro.abrir_login()
+    for n in range(30):
+        otro.login(f"nadie{n}@example.com", "mal-mal-mal-123")
+
+    propia.token = None
+    assert propia.login("empleado@example.com", PWD_EMPLEADO).status_code == 200
+    # Entrar no levanta el bloqueo: el tercero no recupera intentos
+    assert _intentos(Navegador(app_limitada), "empleado@example.com", 1, "198.51.100.7") == [429]
+    r = Navegador(app_limitada).login("empleado@example.com", PWD_EMPLEADO)
+    assert r.status_code == 429  # un navegador nuevo sí espera: es el límite conocido
+
+
+def test_cambiar_de_ip_no_da_mas_intentos(app_limitada):
+    codigos = []
+    for n in range(8):
+        codigos += _intentos(Navegador(app_limitada), "admin@example.com", 1, f"203.0.113.{n}")
+    assert codigos == [401] * 5 + [429] * 3
+
+
+def test_un_dispositivo_conocido_tambien_tiene_limite(app_limitada):
+    nav = Navegador(app_limitada)
+    assert nav.login("empleado@example.com", PWD_EMPLEADO).status_code == 200
+    nav.post("/api/v1/auth/logout", {}, idempotente=False)
+    nav.token = None
+    assert _intentos(nav, "empleado@example.com", 6) == [401] * 5 + [429]
+    assert nav.login("empleado@example.com", PWD_EMPLEADO).status_code == 429
+    # Sus errores no bloquean la cuenta para los demás
+    assert Navegador(app_limitada).login("empleado@example.com", PWD_EMPLEADO).status_code == 200
+
+
+def test_la_cookie_del_dispositivo_vale_para_una_sola_cuenta(app_limitada):
+    nav = Navegador(app_limitada)
+    r = nav.login("empleado@example.com", PWD_EMPLEADO)
+    galleta = next(c for c in r.headers.getlist("Set-Cookie") if c.startswith("aemi_dispositivo_"))
+    assert "HttpOnly" in galleta and "SameSite=Strict" in galleta
+    assert "Path=/api/v1/auth/login" in galleta and "empleado" not in galleta
+
+    ruta = {"path": "/api/v1/auth/login"}
+    nombre, valor = galleta.split(";")[0].split("=", 1)
+    with app_limitada.test_request_context():
+        ajena = dispositivos._cookie(dispositivos._huella("admin@example.com"))
+    _intentos(Navegador(app_limitada), "admin@example.com", 5)
+    _intentos(Navegador(app_limitada), "empleado@example.com", 5)
+    for cookie, contenido, email, clave in (
+        (ajena, valor, "admin@example.com", PWD_ADMIN),  # copiada a otra cuenta
+        (nombre, valor[:-2] + "xx", "empleado@example.com", PWD_EMPLEADO),  # alterada
+    ):
+        intruso = Navegador(app_limitada)
+        intruso.c.set_cookie(cookie, contenido, **ruta)
+        assert intruso.login(email, clave).status_code == 429
 
 
 # ------------------------------------------------------------------ revocación de sesiones

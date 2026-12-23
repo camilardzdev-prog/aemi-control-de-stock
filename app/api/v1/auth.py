@@ -11,15 +11,27 @@ from app.api.v1 import bp
 from app.extensions import limiter
 from app.schemas import cargar
 from app.schemas.usuarios import CambiarPasswordEsquema, LoginEsquema
+from app.security import dispositivos
 from app.security.auth import finalizar_sesion, iniciar_sesion
 from app.services import usuarios
 from app.validacion import normalizar_email
 
 
-def _clave_por_email() -> str:
-    datos = request.get_json(silent=True) or {}
-    email = normalizar_email(str(datos.get("email", ""))) or "invalido"
-    return f"login:{email}"
+def _email_pedido() -> str:
+    datos = request.get_json(silent=True)
+    email = datos.get("email", "") if isinstance(datos, dict) else ""
+    return normalizar_email(str(email)) or "invalido"
+
+
+def _dispositivo_conocido() -> bool:
+    return dispositivos.identificar(_email_pedido()) is not None
+
+
+def _clave_de_intentos() -> str:
+    """Un contador por navegador conocido y uno solo por cuenta para todos los demás."""
+    email = _email_pedido()
+    dispositivo = dispositivos.identificar(email)
+    return f"login:dispositivo:{dispositivo}" if dispositivo else f"login:{email}"
 
 
 def _solo_fallos(respuesta) -> bool:
@@ -27,19 +39,27 @@ def _solo_fallos(respuesta) -> bool:
 
 
 @bp.post("/auth/login")
-@limiter.limit("30 per minute", deduct_when=_solo_fallos)  # por IP
+@limiter.limit(  # por IP; quien comparte la conexión no puede dejar afuera a los demás
+    "30 per minute", deduct_when=_solo_fallos, exempt_when=_dispositivo_conocido
+)
 @limiter.limit(
     lambda: f"{current_app.config['LOGIN_MAX_INTENTOS']} per 15 minutes",
-    key_func=_clave_por_email,
+    key_func=_clave_de_intentos,
     deduct_when=_solo_fallos,
-)  # por email, exista o no (respuesta uniforme)
+)  # exista o no la cuenta (respuesta uniforme)
 def auth_login():
     datos = cargar(LoginEsquema(), request.get_json(silent=True))
-    usuario = usuarios.autenticar(datos["email"], datos["password"])
+    usuario = usuarios.autenticar(
+        datos["email"], datos["password"], dispositivo_conocido=_dispositivo_conocido()
+    )
     iniciar_sesion(usuario)
     g.usuario_id, g.usuario_rol = usuario.id, usuario.rol
     # La sesión se regeneró: el token CSRF anterior ya no sirve.
-    return jsonify({"data": usuarios.serializar_sesion(usuario), "csrf_token": generate_csrf()})
+    respuesta = jsonify(
+        {"data": usuarios.serializar_sesion(usuario), "csrf_token": generate_csrf()}
+    )
+    dispositivos.recordar(respuesta, usuario.email)
+    return respuesta
 
 
 @bp.post("/auth/logout")
