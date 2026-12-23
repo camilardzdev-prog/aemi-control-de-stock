@@ -10,6 +10,10 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   carpeta conservan su nombre: las instalaciones existentes no cambian.
 - Las planillas exportadas se descargan como `aemi_<informe>_<fecha>`.
 
+### Documentación
+- `docs/CASOS.md`: cuatro problemas del proyecto, con su causa, solución, prueba y una
+  referencia pública.
+
 ### Instalación y entrega
 - `flask stock verificar` distingue una tabla que falta de una que la cuenta de la aplicación
   no puede ver por falta de permisos, y sigue con el respaldo y los permisos en lugar de cortar.

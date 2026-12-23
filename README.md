@@ -24,6 +24,16 @@ y del modo claro, en [escritorio](docs/capturas/claro-resumen-escritorio.png) y
 
 La [presentación](docs/PRESENTACION.md) muestra cómo se usa y explica las decisiones técnicas.
 
+## Problemas resueltos
+
+[Cuatro casos](docs/CASOS.md) con su causa, la solución, cómo se comprobó y una referencia
+pública. Se leen en unos minutos:
+
+1. Reintentar una venta después de un corte podía duplicarla.
+2. Vender, cobrar y anular a la vez se bloqueaban entre sí.
+3. El informe de un día recorría toda la historia: de 206 a 2 ms.
+4. Un respaldo sin los triggers que mueven el stock se daba por bueno.
+
 ## Lo técnico, en breve
 
 - Triggers y `CHECK` de MySQL protegen el historial aunque falle la aplicación.

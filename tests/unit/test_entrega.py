@@ -62,8 +62,11 @@ def test_el_paquete_trae_solo_las_capturas_que_enlaza():
     for relativo in (a for a in archivos if a.endswith(".md")):
         carpeta = (RAIZ / relativo).parent
         for destino in re.findall(r"\]\(([^)#:]+)\)", (RAIZ / relativo).read_text("utf-8")):
+            assert (carpeta / destino).exists(), f"{relativo}: enlace roto a {destino}"
             enlazados.add((carpeta / destino).resolve().relative_to(RAIZ).as_posix())
-    assert enlazados <= archivos, enlazados - archivos
+    # docs/CASOS.md enlaza pruebas y aclara que están solo en el repositorio.
+    faltan = {e for e in enlazados - archivos if not e.startswith("tests/")}
+    assert not faltan, faltan
     assert {a for a in archivos if a.startswith("docs/capturas/")} <= enlazados
 
 

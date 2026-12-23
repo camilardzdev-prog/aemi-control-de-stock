@@ -70,7 +70,8 @@ pantalla y una tarea programada pasan por el mismo código.
 
 ## Decisiones técnicas
 
-Cada una con el problema que atiende, lo que se ganó, la alternativa habitual y su costo.
+Cada una con el problema que atiende, lo que se ganó, la alternativa habitual y su costo. Cuatro
+problemas concretos, con su causa y sus pruebas, están en [CASOS](CASOS.md).
 
 ### El stock es un libro de movimientos
 - **Problema:** si el stock es un número editable, un error no deja rastro.
