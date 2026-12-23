@@ -7,6 +7,14 @@ markers = [
     "mysql: requiere una base MySQL 8 de prueba (STOCK_TEST_DB_* en el entorno); se omite si no está configurada",
 ]
 
+[tool.mypy]
+# Por ahora, solo los módulos que mueven stock y registran ventas.
+files = ["app/services/stock.py", "app/services/ventas.py", "app/services/filtros.py"]
+follow_imports = "silent"
+ignore_missing_imports = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

@@ -43,6 +43,8 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Tipos
+        run: mypy
       - name: Cuenta de pruebas
         run: |
           mysql -h 127.0.0.1 -uroot -psolo-para-ci <<'SQL'
