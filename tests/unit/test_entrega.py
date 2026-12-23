@@ -81,7 +81,7 @@ def test_sin_licencia_comercial_no_hay_paquete(monkeypatch, capsys):
     assert entrega.problema_de_licencia("No es Tipo de licencia: comercial") is not None
     assert entrega.problema_de_licencia(f"Texto\n{entrega.LICENCIA_COMERCIAL}\n") is None
 
-    if entrega.problema_de_licencia(actual):  # con la licencia de solo lectura se niega
+    if entrega.problema_de_licencia(actual):  # con la licencia de evaluación se niega
         monkeypatch.setattr(sys, "argv", ["build_release.py", "--saltear-tests"])
         assert entrega.main() == 1
         assert "falta la licencia comercial" in capsys.readouterr().out

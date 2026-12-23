@@ -29,7 +29,7 @@ LICENCIA_COMERCIAL = "Tipo de licencia: comercial"
 
 
 def problema_de_licencia(texto: str) -> str | None:
-    """El código publicado lleva una licencia de solo lectura: con esa no se entrega nada."""
+    """El código publicado lleva una licencia de evaluación: con esa no se entrega nada."""
     if LICENCIA_COMERCIAL in texto.splitlines():
         return None
     return f"LICENSE: falta la licencia comercial (una línea que diga «{LICENCIA_COMERCIAL}»)."
