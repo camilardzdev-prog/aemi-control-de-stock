@@ -33,12 +33,12 @@ sobrante. Otra pierde la respuesta en un navegador real y reintenta. Siempre que
 **Pruebas:** [test_reintentos_db.py](../tests/mysql/test_reintentos_db.py) ·
 [sistema.e2e.mjs](../tests/js/sistema.e2e.mjs).
 
-> **Referencia pública.** En la Navidad de 2021, Santander UK pagó dos veces unas 75.000
-> transferencias, por unos 130 millones de libras. La causa fue otra, una falla al agendar
-> los pagos, pero muestra lo que cuesta repetir una operación
+> **Referencia pública.** [Stripe](https://stripe.com/blog/idempotency) explica la técnica: si no se
+> sabe si una operación llegó a completarse, una clave única permite reintentarla sin repetir su
+> efecto. Como ejemplo de lo que cuesta pagar dos veces, en la Navidad de 2021 Santander UK duplicó
+> unas 75.000 transferencias, por unos 130 millones de libras. No fue por un reintento: el banco lo
+> atribuyó a una falla al agendar los pagos
 > ([RTÉ](https://www.rte.ie/news/business/2021/1230/1269219-santander-uks-christmas-mistake/)).
-> Stripe explica la técnica de la clave única en
-> [su blog](https://stripe.com/blog/idempotency).
 
 ## 2. Tres operaciones a la vez se bloqueaban entre sí
 
@@ -63,9 +63,7 @@ concurrencia.
 > **Referencia pública.** El
 > [manual de MySQL](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks-handling.html)
 > recomienda operar siempre en el mismo orden, usar transacciones cortas y estar preparado para
-> reintentar. Un caso extremo de concurrencia mal resuelta, aunque no de interbloqueo, es Flexcoin:
-> cerró en 2014 después de que miles de solicitudes simultáneas permitieran retirar más saldo del
-> disponible ([PCWorld](https://www.pcworld.com/article/444202/withdrawal-vulnerabilities-enabled-bitcoin-theft-from-flexcoin-and-poloniex.html)).
+> reintentar.
 
 ## 3. El informe de un día recorría toda la historia
 
@@ -76,8 +74,8 @@ el día, MySQL leía los 180.000 renglones guardados.
 fecha. La fecha está en otra tabla, así que MySQL no podía aplicar ese filtro dentro de la
 subconsulta.
 
-**Solución.** El período se filtra también adentro, antes de agrupar. Se descartó guardar totales
-por día, porque habría que mantenerlos sincronizados. El costo es repetir la condición de fecha en
+**Solución.** El período se filtra también adentro, antes de agrupar. La alternativa, guardar
+totales por día, obliga a mantenerlos sincronizados. El costo es repetir la condición de fecha en
 la consulta.
 
 **Cómo se comprobó.** Se comparó el plan de ejecución y el tiempo de las dos versiones con los
@@ -96,8 +94,8 @@ Las pruebas automáticas controlan los importes, no el tiempo.
 
 > **Referencia pública.** El
 > [manual de MySQL](https://dev.mysql.com/doc/refman/8.4/en/derived-condition-pushdown-optimization.html)
-> explica cuándo puede llevar un filtro externo adentro de una subconsulta agrupada: tiene que
-> aplicarse a columnas de esa subconsulta. Acá la fecha no era una de ellas.
+> explica que un filtro externo se puede aplicar antes de agrupar cuando usa las columnas de
+> agrupación de la subconsulta. Acá se agrupaba por venta y se filtraba por fecha.
 
 ## 4. Un respaldo incompleto se daba por bueno
 
@@ -123,7 +121,7 @@ restaura un respaldo en una base temporal, registra un movimiento y comprueba el
 > entonces que sus respaldos diarios no se estaban generando: usaban una versión incompatible de la
 > herramienta y los avisos por correo eran rechazados
 > ([informe de GitLab](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)).
-> Es una analogía: allá no había respaldo; acá se aceptaba uno incompleto.
+> Es una analogía: allá el respaldo diario no se generaba; acá se aceptaba uno incompleto.
 
 ---
 
