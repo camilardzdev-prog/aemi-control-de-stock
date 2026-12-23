@@ -332,7 +332,7 @@ def test_logo_que_no_se_pudo_guardar_no_queda_huerfano(app_final, admin, monkeyp
     def falla(*_args, **_kwargs):
         raise RuntimeError("base caída")
 
-    monkeypatch.setattr("app.api.v1.administracion.negocio.asignar_logo", falla)
+    monkeypatch.setattr("app.api.v1.configuracion.negocio.asignar_logo", falla)
     app_final.config["PROPAGATE_EXCEPTIONS"] = False
     assert admin.subir(RUTA_LOGO, _logo()).status_code == 500
     assert not _archivos_logo(app_final)

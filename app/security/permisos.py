@@ -88,7 +88,7 @@ ROLES: dict[str, frozenset[str]] = {
         }
     ),
     # Solo lectura para control. Nunca costos ni márgenes: sin productos.ver_costos ni
-    # compras.ver (y la auditoría le oculta los datos de costo, ver api/v1/administracion).
+    # compras.ver (y la auditoría le oculta los datos de costo, ver api/v1/auditoria).
     "auditor": frozenset(
         {
             "productos.ver",
