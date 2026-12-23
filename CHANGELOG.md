@@ -13,8 +13,11 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 ### Documentación
 - `docs/CASOS.md`: cuatro problemas del proyecto, con su causa, solución, prueba y una
   referencia pública.
+- El README explica para qué se usa cada tecnología, el uso por rol y una instalación rápida.
 
 ### Instalación y entrega
+- `LICENSE` permite leer el código para evaluarlo. El paquete para un negocio exige una licencia
+  comercial.
 - `flask stock verificar` distingue una tabla que falta de una que la cuenta de la aplicación
   no puede ver por falta de permisos, y sigue con el respaldo y los permisos en lugar de cortar.
 - Un respaldo hecho antes de una migración se informa como tal («es del esquema 0001») y pide
