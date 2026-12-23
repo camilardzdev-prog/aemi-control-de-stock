@@ -1,4 +1,4 @@
-"""Etapa 5 contra MySQL 8 real: categorías, productos, variantes, stock inicial como
+"""Contra MySQL 8 real: categorías, productos, variantes, stock inicial como
 movimiento, búsqueda/filtros, desactivación, imágenes seguras y ocultamiento de costos."""
 
 from __future__ import annotations

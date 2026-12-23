@@ -1,4 +1,4 @@
-"""Etapa 4 contra MySQL 8 real: correo de prueba (API y consola), errores claros, bloqueo de
+"""Contra MySQL 8 real: correo de prueba (API y consola), errores claros, bloqueo de
 envíos reales fuera de producción y resumen diario con costos solo para administradores.
 
 Todo corre con MAIL_MODO=archivo (los correos se guardan en la carpeta temporal de la
@@ -307,7 +307,8 @@ def test_resumen_respeta_correo_desactivado(app_correo, admin):
     assert datos["enviado"] is False and "desactivado" in datos["motivo"]
     # No cuenta como enviado: cuando se active el correo, ese día se puede enviar.
     with app_correo.app_context():
-        assert not resumen_diario.ya_enviado(db.session, _hoy(app_correo) - timedelta(days=1))
+        estado = resumen_diario.estado_del_dia(db.session, _hoy(app_correo) - timedelta(days=1))
+        assert not estado.recibido
 
 
 def test_dos_envios_con_la_misma_clave_y_reintento_de_auditoria(app_correo, admin, monkeypatch):

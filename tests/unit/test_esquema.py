@@ -18,6 +18,7 @@ from sqlalchemy.schema import CreateTable
 
 import app.models  # noqa: F401
 from app.extensions import db
+from app.services import esquema
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -134,6 +135,15 @@ def test_sin_borrado_en_cascada(sql_migracion):
 def test_triggers_de_integridad(sql_migracion):
     creados = set(re.findall(r"CREATE TRIGGER (\w+)", sql_migracion))
     assert creados == TRIGGERS_ESPERADOS
+    # Lo que controlan los respaldos y `flask stock verificar` es lo que crean las migraciones.
+    definidos = {
+        m[0]: (m[3], m[1], m[2])
+        for m in re.findall(
+            r"CREATE TRIGGER (\w+) (BEFORE|AFTER) (INSERT|UPDATE|DELETE) ON (\w+)", sql_migracion
+        )
+    }
+    assert definidos == esquema.TRIGGERS
+    assert TABLAS_ESPERADAS | {"alembic_version"} == esquema.TABLAS
     # El stock solo cambia por el trigger AFTER INSERT de movimientos.
     assert re.search(
         r"trg_movimientos_stock_ai AFTER INSERT ON movimientos_stock FOR EACH ROW "

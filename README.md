@@ -28,6 +28,6 @@ incluye en los paquetes de entrega, y pertenece exclusivamente al negocio que op
 
 ## Respaldos verificados antes de su publicación
 
-El volcado se escribe en una carpeta temporal del mismo volumen. Se leen bloques de hasta 64 KiB para comprobar por nombre todas las tablas de los modelos y alembic_version, rechazar duplicados y verificar el cierre de mysqldump. Solo después aparece el SQL definitivo, con un identificador por ejecución. Una interrupción controlada descarta el archivo parcial.
+El volcado se escribe en una carpeta temporal del mismo volumen. Se leen bloques de hasta 64 KiB para comprobar por nombre todas las tablas de los modelos, alembic_version con su versión y todos los triggers (nombre, tabla, momento y evento), rechazar duplicados y verificar el cierre de mysqldump. Solo después aparece el SQL definitivo, con un identificador por ejecución. Una interrupción controlada descarta el archivo parcial.
 
-Prueba local con `python -m pytest tests/unit/test_respaldo.py`. Simula un volcado completo, otro truncado, uno sin tablas y un error de escritura. Para validar la recuperación real sigue siendo necesario restaurar en una base aislada según docs/BACKUPS.md.
+Prueba local con `python -m pytest tests/unit/test_respaldo.py`. Simula un volcado completo, otro truncado, uno sin tablas, sin triggers o sin versión, y un error de escritura. Para validar la recuperación real sigue siendo necesario restaurar en una base aislada según docs/BACKUPS.md.

@@ -1,4 +1,4 @@
-"""Núcleo de la Etapa 3 sin base de datos: transacciones, idempotencia, respuestas, auditoría,
+"""Núcleo sin base de datos: transacciones, idempotencia, respuestas, auditoría,
 contraseñas y validaciones."""
 
 from __future__ import annotations

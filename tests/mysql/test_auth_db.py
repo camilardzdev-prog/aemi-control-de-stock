@@ -1,4 +1,4 @@
-"""Etapa 4 contra MySQL 8 real: login con CSRF real, bloqueo, revocación de sesiones,
+"""Contra MySQL 8 real: login con CSRF real, bloqueo, revocación de sesiones,
 roles y administración de usuarios. Base temporal propia de este módulo."""
 
 from __future__ import annotations
@@ -412,8 +412,17 @@ def test_listado_de_usuarios_paginado_y_filtrado(app_auth, cuentas):
 # ------------------------------------------------------------------ páginas
 def test_login_redirige_si_ya_hay_sesion_y_evita_redireccion_abierta(app_auth, cuentas):
     anonimo = app_auth.test_client()
-    html = anonimo.get("/login?siguiente=//sitio-externo.example").get_data(as_text=True)
-    assert 'data-siguiente="/"' in html
+    for destino in (
+        "//sitio-externo.example",
+        "/%09/sitio-externo.example",
+        "/%0A/sitio-externo.example",
+        "/%5Csitio-externo.example",
+        "https://sitio-externo.example",
+    ):
+        html = anonimo.get(f"/login?siguiente={destino}").get_data(as_text=True)
+        assert 'data-siguiente="/"' in html, destino
+    html = anonimo.get("/login?siguiente=/ventas").get_data(as_text=True)
+    assert 'data-siguiente="/ventas"' in html
 
     nav = Navegador(app_auth)
     nav.login("admin@example.com", PWD_ADMIN)
@@ -446,3 +455,42 @@ def test_paginas_del_panel_segun_rol(app_auth, cuentas, ruta, admin_ok, empleado
         if esperado:
             html = r.get_data(as_text=True)
             assert ('href="/configuracion"' in html) == (email.startswith("admin"))  # menú por rol
+
+
+# ------------------------------------------------------------------ límites y cuentas desactivadas
+def test_cambio_de_password_limita_los_intentos(
+    url_base_temporal, entorno_limpio, monkeypatch, secret_fuerte, cuentas
+):
+    monkeypatch.setenv("APP_ENV", "testing")
+    monkeypatch.setenv("SECRET_KEY", secret_fuerte)
+    app = create_app({"SQLALCHEMY_DATABASE_URI": url_base_temporal, "RATELIMIT_ENABLED": True})
+    nav = Navegador(app)
+    assert nav.login("admin@example.com", PWD_ADMIN).status_code == 200
+    cuerpo = {"actual": "no es la contraseña", "nueva": "otra frase larga y segura 2026"}
+    estados = [
+        nav.post("/api/v1/auth/cambiar-password", cuerpo, idempotente=False).status_code
+        for _ in range(11)
+    ]
+    assert 429 not in estados[:10] and estados[10] == 429
+    with app.app_context():
+        db.engine.dispose()
+
+
+def test_cuenta_desactivada_verifica_la_password_igual(app_auth, cuentas, monkeypatch):
+    from app.security import passwords
+
+    verificadas = []
+    real = passwords.verificar
+    monkeypatch.setattr(passwords, "verificar", lambda h, p: verificadas.append(h) or real(h, p))
+    with app_auth.app_context():
+        db.session.execute(
+            text("UPDATE usuarios SET activo = 0 WHERE email = 'empleado@example.com'")
+        )
+        db.session.commit()
+    try:
+        r = Navegador(app_auth).login("empleado@example.com", "cualquiera")
+        assert r.status_code == 401 and len(verificadas) == 1
+    finally:
+        with app_auth.app_context():
+            db.session.execute(text("UPDATE usuarios SET activo = 1"))
+            db.session.commit()

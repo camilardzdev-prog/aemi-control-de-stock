@@ -1,4 +1,4 @@
-"""Etapa 3 contra MySQL 8 real: instalación limpia, idempotencia por HTTP, reintento ante
+"""Contra MySQL 8 real: instalación limpia, idempotencia por HTTP, reintento ante
 deadlock real, traducción de errores, paginación y `flask stock verificar`.
 
 Los tests se ejecutan en orden sobre una base temporal propia de este módulo.
@@ -21,7 +21,7 @@ from app.errors import ConflictoError, ValidacionError
 from app.extensions import db
 from app.models import Auditoria
 from app.security import passwords
-from app.services import auditoria
+from app.services import auditoria, esquema
 from app.services.transacciones import ejecutar_transaccion
 from tests.conftest import simular_sesion
 
@@ -182,6 +182,44 @@ def test_instalar_dos_veces_no_modifica_nada(app_mysql, engine_directo):
     assert resultado.exit_code == 1
     assert "ya está instalado" in resultado.output
     assert (_contar(engine_directo, "usuarios"), _contar(engine_directo, "configuracion")) == antes
+
+
+def test_verificar_controla_tablas_triggers_y_respaldo(
+    app_mysql, engine_directo, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(app_mysql, "instance_path", str(tmp_path))
+    correr = app_mysql.test_cli_runner().invoke
+    salida = correr(args=["stock", "verificar"]).output
+    assert "[OK] tablas" in salida and "[OK] triggers" in salida, salida
+    assert "no hay respaldos" in salida
+
+    # La cuenta de la aplicación no ve triggers y no hay otra con qué mirarlos: no es un OK.
+    monkeypatch.setattr(esquema, "triggers_visibles", lambda conexion: {})
+    monkeypatch.delenv("DB_BACKUP_USER", raising=False)
+    salida = correr(args=["stock", "verificar"]).output
+    assert "[SIN VERIFICAR] triggers" in salida, salida
+    monkeypatch.undo()
+    monkeypatch.setattr(app_mysql, "instance_path", str(tmp_path))
+
+    (tmp_path / "backups").mkdir()
+    roto = tmp_path / "backups" / "stock-roto.sql"
+    roto.write_text("CREATE TABLE `ventas` ();\n")
+    with engine_directo.connect() as c:
+        definicion = c.execute(text("SHOW CREATE TRIGGER trg_ventas_bd")).one()[2]
+    with engine_directo.begin() as c:
+        c.execute(text("DROP TRIGGER trg_ventas_bd"))
+    try:
+        resultado = correr(args=["stock", "verificar"])
+    finally:
+        with engine_directo.begin() as c:
+            c.exec_driver_sql(definicion.replace("%", "%%"))
+    assert "[FALLA] triggers: falta trg_ventas_bd" in resultado.output, resultado.output
+    assert "[FALLA] ultimo_respaldo: stock-roto.sql" in resultado.output
+    assert resultado.exit_code == 1
+    assert "[OK] triggers" in correr(args=["stock", "verificar"]).output
+
+    resultado = correr(args=["stock", "verificar-respaldo", str(roto)])
+    assert resultado.exit_code == 1 and "NO utilizable" in resultado.output
 
 
 def test_verificar_detecta_estado_y_privilegios(app_mysql):

@@ -1,4 +1,4 @@
-"""Etapa 9 contra MySQL 8 real: importación (vista previa, errores por fila, confirmación,
+"""Contra MySQL 8 real: importación (vista previa, errores por fila, confirmación,
 nunca modifica existentes) y exportación protegida contra fórmulas."""
 
 from __future__ import annotations
@@ -377,3 +377,58 @@ def test_parametros_de_exportacion_invalidos(admin):
     assert admin.get("/api/v1/exportaciones/inventario?formato=pdf").status_code == 422
     assert admin.get("/api/v1/exportaciones/inventario?separador=|").status_code == 422
     assert admin.get("/api/v1/exportaciones/secreto").status_code == 404
+
+
+# ------------------------------------------------------------------ mismo criterio que MySQL
+def test_vista_previa_y_confirmacion_comparan_igual_que_la_base(admin, engine_directo):
+    r = admin.post("/api/v1/categorias", {"nombre": "Bazar"})
+    assert r.status_code == 201, r.get_json()
+    bazar = r.get_json()["data"]["id"]
+    r = admin.post(
+        "/api/v1/productos",
+        {
+            "nombre": "Café molido",
+            "variantes": [{"sku": "ACE-CAFE", "precio_compra": "1", "precio_venta": "2"}],
+        },
+    )
+    variante = r.get_json()["data"]["variantes"][0]["id"]
+    r = admin.post(
+        f"/api/v1/variantes/{variante}/presentaciones",
+        {"nombre": "Caja", "factor": 12, "codigo_barras": "BULTO-ACE-1"},
+    )
+    assert r.status_code == 201, r.get_json()
+
+    contenido = _csv(
+        "Olla,ACE-1,1,2,Bazár,,0,0,",  # existe como Bazar: se usa esa, no se crea otra
+        "Taza,ACE-2,1,2,Librería,,0,0,",
+        "Lápiz,ACE-3,1,2,LIBRERIA,,0,0,",  # la misma categoría nueva, escrita distinto
+        "cafe MOLIDO,ACE-4,1,2,,,0,0,",  # ya existe como Café molido
+        "Pava,ACE-5,1,2,,,0,0,bulto-ace-1",  # código de un bulto
+        "Jarrón,ACE-6,1,2,,color=Rojo,0,0,",
+        "Jarron,ACE-7,1,2,,color=Azul,0,0,",  # mismo producto: dos variantes
+        "Sartén,ace-8,1,2,,,0,0,",
+        "Sarten grande,ACE-8,1,2,,,0,0,",
+    )
+    previa = _previa(admin, contenido, crear_categorias="1")
+    assert previa.status_code in (200, 201), previa.get_json()
+    d = previa.get_json()["data"]
+    assert d["categorias_a_crear"] == ["Librería"]
+    errores = {(e["fila"], e["columna"]) for e in d["errores"]}
+    assert errores == {(5, "nombre"), (6, "codigo_barras"), (10, "sku")}
+    assert any("presentación" in e["mensaje"] for e in d["errores"])
+    assert (d["productos_a_crear"], d["variantes_a_crear"]) == (5, 6)
+
+    r = _confirmar(
+        admin, d["importacion"]["id"], contenido, crear_categorias="1", omitir_filas_con_error="1"
+    )
+    assert r.status_code == 200, r.get_json()
+    final = r.get_json()["data"]
+    assert (final["productos_creados"], final["variantes_creadas"]) == (5, 6)
+    assert final["categorias_creadas"] == ["Librería"]
+    with engine_directo.connect() as c:
+        olla = c.scalar(text("SELECT categoria_id FROM productos WHERE nombre = 'Olla'"))
+        libreria = c.scalars(
+            text("SELECT COUNT(*) FROM productos p JOIN categorias k ON k.id = p.categoria_id "
+                 "WHERE k.nombre = 'Librería'")
+        ).one()  # fmt: skip
+    assert olla == bazar and libreria == 2

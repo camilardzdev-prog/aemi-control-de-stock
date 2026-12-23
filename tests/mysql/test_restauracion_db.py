@@ -6,12 +6,33 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import DBAPIError
 
-from app.services import conciliacion, respaldo
-from tests.mysql.test_integridad_db import _mov, _stock, base, engine  # noqa: F401
+from app.services import conciliacion, esquema, respaldo
+from tests.mysql.test_integridad_db import (  # noqa: F401
+    CHECK_VIOLADO,
+    SIGNAL_TRIGGER,
+    _codigo,
+    _mov,
+    _stock,
+    base,
+    engine,
+)
 from tests.unit.test_esquema import TRIGGERS_ESPERADOS
 
 pytestmark = pytest.mark.mysql
+
+
+def _reglas(motor):
+    with motor.connect() as c:
+        return set(
+            c.execute(
+                text(
+                    "SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE, ENFORCED "
+                    "FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE()"
+                )
+            ).all()
+        )
 
 
 def test_restaurar_volcado_mysql(engine, base, tmp_path, monkeypatch, app):  # noqa: F811
@@ -74,6 +95,27 @@ def test_restaurar_volcado_mysql(engine, base, tmp_path, monkeypatch, app):  # n
         with copia.connect() as c:
             assert c.scalar(text("SELECT version_num FROM alembic_version")) == version
             assert set(c.scalars(text("SHOW TRIGGERS"))) == TRIGGERS_ESPERADOS
+            assert c.scalar(text("SELECT COUNT(*) FROM movimientos_stock")) == 1
+            assert not any(conciliacion.verificar(c).values())
+            assert esquema.tablas_faltantes(c) == []
+            assert esquema.diferencias_de_triggers(esquema.triggers_visibles(c)) == []
+        assert _reglas(copia) == _reglas(engine)  # CHECK, claves foráneas y únicas
+
+        # La base restaurada sigue trabajando: mueve el stock y protege el historial.
+        with copia.begin() as c:
+            _mov(c, "ajuste_negativo", -1, 4, 10)
+        assert _stock(copia) == 6 and _stock(engine) == 10
+        for sql, codigo in (
+            ("UPDATE movimientos_stock SET cantidad = 99", SIGNAL_TRIGGER),
+            ("DELETE FROM movimientos_stock", SIGNAL_TRIGGER),
+            ("UPDATE variantes SET stock_actual = 500", SIGNAL_TRIGGER),
+            ("UPDATE variantes SET precio_venta = -1", CHECK_VIOLADO),
+        ):
+            with pytest.raises(DBAPIError) as exc, copia.begin() as c:
+                c.execute(text(sql))
+            assert _codigo(exc) == codigo, sql
+        assert _stock(copia) == 6
+        with copia.connect() as c:
             assert not any(conciliacion.verificar(c).values())
     finally:
         copia.dispose()

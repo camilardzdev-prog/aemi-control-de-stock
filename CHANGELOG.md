@@ -4,6 +4,35 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Seguridad
+- **Redirección abierta** al iniciar sesión: `?siguiente=/%09/otro-sitio` llevaba a otro sitio,
+  porque el navegador descarta la tabulación. Se valida en el servidor y en el navegador.
+- Una cuenta desactivada ya no se distingue por el tiempo de respuesta del login.
+- El cambio de contraseña limita los intentos (10 cada 15 minutos por usuario).
+
+### Integridad de operaciones y respaldos
+- **Reintentos simultáneos**: si dos solicitudes con la misma clave se cruzan, la que pierde
+  devuelve el resultado ya registrado (antes podía responder «sin stock» o un error 500 de una
+  operación que sí se había hecho). Una conexión perdida al confirmar responde 503.
+- Las pantallas conservan la clave hasta saber el resultado; al reintentar muestran la
+  operación registrada, también si el carrito se editó después (`core/intenciones.js`).
+- **Pedidos**: convertir muestra y exige el importe vigente (`total_esperado` obligatorio en
+  la API); una cotización que ya no corresponde a los ítems deja de poder guardarse
+  (`core/cotizador.js`). Nuevo `GET /pedidos/{id}/cotizacion`.
+- Recalcular ya no usa una lista desactivada; convertir sin recalcular conserva la lista con
+  la que se cotizó aunque el cliente haya recibido otra.
+- Un pedido **reservado** se puede entregar aunque el producto, la variante o la presentación
+  se hayan desactivado después. Los no reservados siguen bloqueados.
+- **Bultos**: la presentación leída por código no se pierde si la lista de bultos tarda o falla.
+- **Clientes**: `1500.50` se enviaba como `150050` en cobros y límite de crédito; editar un
+  cliente con su lista desactivada se la quitaba sin aviso.
+- **Respaldos**: se rechazan los que no traen todos los triggers o la versión del esquema.
+  `flask stock verificar` suma `tablas`, `triggers` y `ultimo_respaldo`, y distingue
+  `[SIN VERIFICAR]`; nuevo `flask stock verificar-respaldo ARCHIVO`.
+- **Respaldos con GTID**: mysqldump se ejecuta con `--set-gtid-purged=OFF`. En un servidor con
+  `gtid_mode=ON` el respaldo fallaba por falta de privilegios (error 1227) y, de hacerse con
+  otra cuenta, no se podía restaurar en el mismo servidor (error 3546).
+
 ### Preparación de la entrega
 - `flask stock verificar` agrega el chequeo **`permisos_app`**: compara los permisos del
   usuario de la aplicación, tabla por tabla, con `sql/grants_app.sql.template` y falla si
@@ -15,6 +44,34 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Documentación: apartado «Licencia» de `docs/ENTREGA.md`, verificación del SHA-256 por
   canal separado (`docs/ACTUALIZACION.md`) y orden de puesta en marcha en
   `devtools/README.md`.
+
+### Correos, avisos e importación
+- **Correos**: se informan y auditan los destinatarios rechazados (entrega parcial); se
+  distingue fallo confirmado (se puede reintentar) de entrega incierta (nunca se repite
+  sola); un error en el QUIT ya no convierte en fallo un correo aceptado.
+- Con varios destinatarios el remitente recibía una copia, también del resumen con costos, y
+  su aceptación ocultaba el rechazo de todos los demás. Ahora solo van a los configurados.
+- **Resumen diario**: resultado guardado por correo y por persona; si falla una audiencia se
+  reintenta solo esa. «Enviar ahora» ya no fuerza: pide confirmación si ya se había enviado.
+- **Aviso de stock**: una vez por día aunque la tarea corra dos veces a la vez (`--forzar`
+  para repetir). El límite de 500 se aplicaba antes de filtrar por proveedor y dejaba
+  productos afuera sin avisar.
+- **Importación**: la vista previa compara como la base (sin distinguir acentos ni
+  mayúsculas) en nombres, categorías, SKU y códigos, y detecta los códigos de bultos.
+
+### Límites, políticas y rendimiento
+- Un importe de más de 28 dígitos o una fecha extrema (año 1 o 9999) en un filtro responde 422
+  (antes, error 500).
+- **Políticas comerciales** (Configuración): descuento máximo para quien no puede editar
+  precios y liberación de reservas vencidas (`flask stock liberar-reservas`, tarea nueva). Sin
+  configurarlas, todo funciona como antes. No requieren migración.
+- **Bloqueos**: anular una venta o un cobro usa el mismo orden que vender y cobrar; antes las
+  tres operaciones a la vez podían formar un deadlock (que se reintentaba).
+- Un ajuste, conteo o anulación de compra que deja menos stock que lo reservado lo advierte.
+- **Rendimiento**: el informe de ventas ya no agrupa toda la historia, un cobro solo trae y
+  bloquea las ventas con deuda, y los listados de pedidos y cobros no consultan por fila.
+- El listado de pedidos señala los vencidos. `docs/PERMISOS.md` corrige el alcance de Caja y
+  documenta los descuentos.
 
 ### Operativa mayorista y panel de análisis (esquema 0003)
 - **Migración 0003** (solo agrega): `clientes`, `listas_precios`, `precios_lista`,
@@ -67,7 +124,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   `scripts/build_release.py` una vez completada `LICENSE` (verificado sobre una copia con
   una licencia de prueba: 157 archivos, sin `instance/`, tests ni herramientas).
 
-### Cierre de los hallazgos de la auditoría de la Etapa 1
+### Importes y restauración
 - **Importes en el servidor**: el campo `Dinero` acepta como texto solo dígitos ASCII
   con punto o coma decimal, igual que el navegador. Se rechazan la notación científica
   (`1e3`), `+5`, `1_000`, `.5`, separadores de miles, `Infinity`/`NaN` y dígitos de otros
@@ -83,7 +140,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   cómo verificarlo y qué hacer si cambió el host. La carga en Windows usa `cmd /c` con `<`
   en lugar de `Get-Content | mysql`, que puede alterar tildes y eñes en PowerShell 5.1.
 
-### Etapa 4 (ciclo de mejoras) — Gmail y cierre autónomo
+### Gmail y cierre autónomo
 - **Gmail / Google Workspace**: detección automática (`smtp.gmail.com`, relay de
   Workspace o cuenta `@gmail.com`) y guía en `.env.example` (contraseña de aplicación con
   verificación en 2 pasos, alias "Enviar correo como", restricciones de Workspace, sin
@@ -111,7 +168,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   `INSTALACION.md`, `BACKUPS.md`, `API.md` y `README.md`. `tareas/` entra en el paquete.
 - `flask stock avisar-stock` informa los errores de correo sin traza técnica.
 
-### Etapa 3 (ciclo de mejoras) — Renderizado
+### Renderizado
 - **Cancelación de consultas viejas** (`AbortController`): al tipear rápido o cambiar un
   filtro, la consulta anterior se cancela; una respuesta tardía nunca pisa a la nueva.
   `api()` acepta `signal` y la cancelación no se muestra como error.
@@ -132,7 +189,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Tests: rutas versionadas, caché y rutas inválidas (Python); espera al tipear,
   cancelación y caché (JavaScript con Node).
 
-### Etapa 2 (ciclo de mejoras) — Búsqueda rápida
+### Búsqueda rápida
 - Nuevo `GET /api/v1/variantes?q=&con_stock=&limite=` (`services/busqueda.py`): devuelve
   cada variante con el nombre de su producto en **una sola consulta**. El buscador de
   Ventas y Movimientos (`core/selector.js`) hace ahora 1 petición en lugar de 1 + N
@@ -150,7 +207,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   ("remera azul" encuentra "Remera de algodón azul") y también en la descripción.
 - Sin migraciones: el índice FULLTEXT ya existía desde la migración 0001.
 
-### Etapa 1 (ciclo de mejoras) — Precisión y redondeo comercial
+### Precisión y redondeo comercial
 - Nuevo módulo único `app/precision.py`: todo redondeo pasa por ahí, con **redondeo
   comercial `ROUND_HALF_UP`** (0,125 → 0,13; 12,25 % → 12,3 %) en lugar del bancario por
   defecto de Python. Precisión intermedia de 40 dígitos; solo se redondea al final.
@@ -196,7 +253,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   (indicadores, más vendidos, valor del inventario, exportación), Auditoría y Configuración
   (estado del correo, avisos con vista previa, retención). Sin JS ni estilos inline (CSP).
 
-### Etapa 9 — Importación y exportación
+### Importación y exportación
 - **Importación de productos** (Excel .xlsx o CSV) en dos pasos: vista previa sin escribir
   nada (encabezados, tipos, formatos, duplicados en el archivo y contra la base, errores
   por número de fila) y confirmación con el **mismo archivo** (huella SHA-256), revalidado
@@ -216,7 +273,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   Excel además se guardan como texto. CSV en UTF-8 con BOM y separador `,` o `;`.
 - Nuevas dependencias: openpyxl y defusedxml (fijadas con hash).
 
-### Etapa 8 — Dashboard, alertas e informes
+### Dashboard, alertas e informes
 - `GET /dashboard`: indicadores de stock, resumen de ventas del período con variación
   contra el período anterior y serie diaria continua, top 5 más vendidos y alertas.
   Valor del inventario y márgenes solo con `productos.ver_costos`; últimos movimientos
@@ -232,7 +289,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Verificado en MySQL real con un escenario armado por la API: cada informe coincide con
   valores calculados a mano y con consultas independientes sobre las tablas.
 
-### Etapa 7 — Ventas, compras y proveedores
+### Ventas, compras y proveedores
 - **Ventas** con varios ítems: precios vigentes y totales calculados en el servidor (el
   cliente no puede enviar precios ni totales); descuento ≤ subtotal; `total_esperado`
   opcional que detecta cambios de precio (409 `total_cambio`). Stock insuficiente → 409
@@ -253,7 +310,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Compras: la anulación queda fuera de la v1; para revertir mercadería se usa un
   movimiento `devolucion_proveedor`.
 
-### Etapa 6 — Movimientos de stock
+### Movimientos de stock
 - `services/stock.py` ampliado: **lotes** de movimientos manuales "todo o nada" (hasta 200
   ítems), bloqueo de variantes en orden ascendente de id (sin deadlocks entre lotes), y
   **conteo físico** que genera el ajuste por la diferencia (o ninguno si coincide).
@@ -272,7 +329,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   deadlock; tres salidas simultáneas sobre 3 unidades → una pasa, dos se rechazan, stock
   final 1; una manipulación directa de la base (saltando triggers) es detectada.
 
-### Etapa 5 — Productos, variantes, categorías e imágenes
+### Productos, variantes, categorías e imágenes
 - Categorías: alta, edición, activación; nombre único sin distinguir mayúsculas; conteo de
   productos activos por categoría.
 - Productos con una o varias variantes (atributos libres normalizados, combinación única
@@ -296,7 +353,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   operación; el archivo viejo queda sin referencia y se informa en el log.
 - Nueva dependencia: Pillow (fijada con hash en `requirements.lock`).
 
-### Etapa 4 — Autenticación y permisos
+### Autenticación y permisos
 - Login/logout por sesión (Flask-Login) con CSRF real, Argon2id y rehash automático.
 - **Acceso denegado por defecto:** toda ruta de `/api` exige sesión salvo `health` y
   `auth/login`; toda página exige sesión salvo el login (un test recorre todas las rutas).
@@ -317,7 +374,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   estilos ni scripts inline; validación en el cliente y en el servidor, redirección
   segura con `siguiente`). Cliente `static/js/core/api.js` con CSRF e idempotencia.
 
-### Etapa 3 — Núcleo backend y API
+### Núcleo backend y API
 - `services/transacciones.py`: transacción con commit/rollback y **reintento automático**
   ante deadlock (1213) y lock wait timeout (1205), con backoff y jitter. Traducción de
   errores de MySQL a errores de dominio (SIGNAL de triggers → 409 con código; CHECK → 422;
@@ -340,7 +397,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   (valida el privilegio sin insertar filas), para no consumir `AUTO_INCREMENT`: el primer
   administrador de una instalación limpia queda con `id = 1`.
 
-### Etapa 1 — Esqueleto
+### Esqueleto
 - Fábrica de la aplicación, configuración solo por entorno (`instance/.env`).
 - Bloqueo de arranque inseguro en producción (DEBUG, SECRET_KEY débil, usuario root).
 - Errores JSON uniformes con `request_id`; headers de seguridad (CSP estricta, noindex).
@@ -348,7 +405,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - `GET /api/v1/health`; CLI `flask stock verificar-config`.
 - Lista blanca de entrega y escáner de datos sensibles (`scripts/release_check.py`).
 
-### Etapa 2 — Base de datos
+### Base de datos
 - Migración `0001`: 16 tablas con FK (RESTRICT), índices, FULLTEXT y CHECK.
 - Triggers: historial inmutable; ventas/compras solo anulables; el stock solo cambia
   insertando un movimiento (`stock_actual = Σ movimientos` garantizado por la base).
@@ -356,7 +413,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - CLI: `flask stock migrar`, `estado-migracion`, `sql-migracion`.
 - Consultas de conciliación (`app/services/conciliacion.py`).
 
-### Etapa 2 — Verificación contra MySQL 8.4.9 real
+### Verificación contra MySQL 8.4.9 real
 - La migración `0001` se aplicó sin cambios: los 32 `CHECK` (incluido el `REGEXP` del
   CUIT), las 19 FK y los 16 triggers funcionan tal como se diseñaron. No fue necesario
   ajustar ninguna restricción ni trigger.

@@ -340,7 +340,10 @@ def test_convertir_pedido_respeta_precios_y_libera_reserva(empleado, admin, engi
     assert datos["pedido"]["estado"] == "convertido" and datos["venta"]["total"] == "14496.00"
     assert datos["venta"]["items"][0]["presentacion"]["cantidad"] == 8
     assert _stock(engine_directo, X["v"]) == 0
-    r = empleado.post(f"/api/v1/pedidos/{X['pedido']}/convertir", {"metodo_pago": "efectivo"})
+    r = empleado.post(
+        f"/api/v1/pedidos/{X['pedido']}/convertir",
+        {"metodo_pago": "efectivo", "total_esperado": "14496.00"},
+    )
     assert r.status_code == 409 and r.get_json()["error"]["code"] == "pedido_cerrado"
 
 
@@ -351,10 +354,14 @@ def test_pedido_vencido_cancelado_y_sin_stock(app_may, empleado, admin, monkeypa
     from app.services import pedidos as servicio
 
     monkeypatch.setattr(servicio, "_hoy_local", lambda session: date.today() + timedelta(days=2))
-    r = empleado.post(f"/api/v1/pedidos/{pedido}/convertir", {"metodo_pago": "efectivo"})
+    r = empleado.post(
+        f"/api/v1/pedidos/{pedido}/convertir",
+        {"metodo_pago": "efectivo", "total_esperado": "1000.00"},
+    )
     assert r.status_code == 409 and r.get_json()["error"]["code"] == "presupuesto_vencido"
     r = empleado.post(
-        f"/api/v1/pedidos/{pedido}/convertir", {"metodo_pago": "efectivo", "recalcular": True}
+        f"/api/v1/pedidos/{pedido}/convertir",
+        {"metodo_pago": "efectivo", "recalcular": True, "total_esperado": "1000.00"},
     )
     assert r.status_code == 409 and r.get_json()["error"]["code"] == "stock_insuficiente"  # stock 0
     assert empleado.post(f"/api/v1/pedidos/{pedido}/reservar", {}).status_code == 409

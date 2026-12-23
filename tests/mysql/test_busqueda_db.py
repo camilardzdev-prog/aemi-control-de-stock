@@ -1,4 +1,4 @@
-"""Etapa 2 contra MySQL 8 real: búsqueda rápida de variantes (una sola consulta) y listado
+"""Contra MySQL 8 real: búsqueda rápida de variantes (una sola consulta) y listado
 de productos apoyado en FULLTEXT, prefijo de SKU y código de barras exacto."""
 
 from __future__ import annotations

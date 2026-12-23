@@ -147,7 +147,7 @@ class _SMTPFalso:
         if _SMTPFalso.error:
             raise _SMTPFalso.error
 
-    def send_message(self, mensaje):
+    def send_message(self, mensaje, to_addrs=None):
         _SMTPFalso.enviados.append(mensaje)
 
 

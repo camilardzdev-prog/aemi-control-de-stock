@@ -1,4 +1,4 @@
-"""Etapa 8 contra MySQL 8 real: cada informe se verifica contra valores calculados a mano
+"""Contra MySQL 8 real: cada informe se verifica contra valores calculados a mano
 y contra consultas independientes sobre movimientos_stock y detalle_ventas.
 
 Escenario (se arma por la API, como lo haría el negocio):

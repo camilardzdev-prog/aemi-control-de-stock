@@ -1,4 +1,4 @@
-"""Bloque final contra MySQL 8 real: roles Caja/Depósito/Auditor (permisos, costos ocultos,
+"""Roles contra MySQL 8 real: Caja/Depósito/Auditor (permisos, costos ocultos,
 cierre de sesiones), datos del negocio y moneda auditados, filtros por semanas y por
 entidad, anulación de compras con devoluciones compensatorias y pantallas por rol."""
 

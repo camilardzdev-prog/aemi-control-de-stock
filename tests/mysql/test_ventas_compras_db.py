@@ -1,4 +1,4 @@
-"""Etapa 7 contra MySQL 8 real: ventas (totales del servidor, stock, numeración sin huecos,
+"""Contra MySQL 8 real: ventas (totales del servidor, stock, numeración sin huecos,
 anulación compensatoria), proveedores y compras con entradas de stock."""
 
 from __future__ import annotations

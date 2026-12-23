@@ -1,4 +1,4 @@
-"""Etapa 6 contra MySQL 8 real: movimientos manuales, conteo físico, permisos por tipo,
+"""Contra MySQL 8 real: movimientos manuales, conteo físico, permisos por tipo,
 trazabilidad, historial filtrable, concurrencia y conciliación."""
 
 from __future__ import annotations
