@@ -22,6 +22,7 @@ from app.api.v1.movimientos import historial_filtrado
 from app.api.v1.ventas import ventas_filtradas
 from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
 from app.extensions import db
+from app.marca import PREFIJO_ARCHIVOS
 from app.models import Importacion, Producto, Variante
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
@@ -72,7 +73,8 @@ def _archivo(contenido: bytes, nombre: str, formato: str) -> Response:
         else "text/csv; charset=utf-8"
     )
     respuesta = Response(contenido, mimetype=tipo)
-    respuesta.headers["Content-Disposition"] = f'attachment; filename="{nombre}.{formato}"'
+    descarga = f"{PREFIJO_ARCHIVOS}_{nombre}.{formato}"
+    respuesta.headers["Content-Disposition"] = f'attachment; filename="{descarga}"'
     return respuesta
 
 

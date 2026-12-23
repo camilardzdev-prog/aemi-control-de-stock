@@ -1,4 +1,4 @@
-# aemicode-stock — tareas programadas (Linux, cron).
+# Aemi Control de Stock — tareas programadas (Linux, cron).
 #
 # 1. Reemplazá /opt/aemicode-stock por la carpeta real del sistema.
 # 2. Instalalas para el usuario que ejecuta el sistema (NO root):

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Crea (o quita) las tareas programadas de aemicode-stock en el Programador de tareas.
+  Crea (o quita) las tareas programadas de Aemi Control de Stock en el Programador de tareas.
 
 .DESCRIPTION
   Tareas que crea, dentro de la carpeta "\aemicode-stock\" del Programador de tareas:
@@ -26,7 +26,7 @@
 .EXAMPLE
   .\registrar_tareas.ps1 -HoraResumen 06:30          # cambia un horario (vuelve a registrar)
 .EXAMPLE
-  .\registrar_tareas.ps1 -Quitar                     # elimina todas las tareas de aemicode-stock
+  .\registrar_tareas.ps1 -Quitar                     # elimina todas las tareas de Aemi Control de Stock
 #>
 [CmdletBinding()]
 param(
@@ -123,7 +123,7 @@ foreach ($t in $tareas) {
     }
     Register-ScheduledTask -TaskName $t.Nombre -TaskPath $RutaTareas -Action $accion `
         -Trigger (& $t.Disparador) -Principal $principal -Settings $ajustes -Force `
-        -Description "aemicode-stock: $($t.Comando) ($($t.Cuando))" | Out-Null
+        -Description "Aemi Control de Stock: $($t.Comando) ($($t.Cuando))" | Out-Null
     Write-Host "Registrada: $RutaTareas$($t.Nombre)  ($($t.Cuando))"
 }
 Write-Host ""

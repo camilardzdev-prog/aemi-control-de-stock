@@ -338,7 +338,7 @@ def test_exportaciones_protegidas_contra_formulas(admin, engine_directo):
 def test_cada_informe_se_exporta(admin, informe, formato):
     r = admin.get(f"/api/v1/exportaciones/{informe}?formato={formato}")
     assert r.status_code == 200, r.data[:300]
-    assert r.headers["Content-Disposition"].startswith(f'attachment; filename="{informe}_')
+    assert r.headers["Content-Disposition"].startswith(f'attachment; filename="aemi_{informe}_')
     assert r.headers["Cache-Control"] == "no-store"
     if formato == "xlsx":
         assert load_workbook(io.BytesIO(r.data)).sheetnames[-1] == "Información"

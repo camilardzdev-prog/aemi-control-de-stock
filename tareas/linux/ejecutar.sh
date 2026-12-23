@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ejecuta una tarea de mantenimiento de aemicode-stock y deja constancia en instance/logs.
+# Ejecuta una tarea de mantenimiento de Aemi Control de Stock y deja constancia en instance/logs.
 #
 #   tareas/linux/ejecutar.sh backup | avisar-stock | resumen-diario | liberar-reservas | depurar | verificar
 #

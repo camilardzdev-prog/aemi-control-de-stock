@@ -27,6 +27,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font
 
+from app import marca
 from app.errors import ValidacionError
 
 PREFIJOS_PELIGROSOS = ("=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠")
@@ -92,6 +93,7 @@ def a_xlsx(
     columnas: list[Columna], filas: list[dict], *, titulo_hoja: str, hojas_extra: dict | None = None
 ) -> bytes:
     libro = Workbook(write_only=True)
+    libro.properties.creator = marca.NOMBRE
     hoja = libro.create_sheet(titulo_hoja[:31])
     hoja.append([_celda(hoja, c.titulo, negrita=True) for c in columnas])
     for fila in filas:

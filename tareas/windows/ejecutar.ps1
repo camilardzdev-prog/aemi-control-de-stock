@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Ejecuta una tarea de mantenimiento de aemicode-stock y deja constancia en instance\logs.
+  Ejecuta una tarea de mantenimiento de Aemi Control de Stock y deja constancia en instance\logs.
 
 .DESCRIPTION
   Lo usan las tareas que crea registrar_tareas.ps1 (Programador de tareas de Windows).

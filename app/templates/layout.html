@@ -7,14 +7,14 @@
   <nav class="lateral" id="lateral" aria-label="Menú principal">
     <div class="marca">
       {% include "_logo.html" %}
-      <div><p class="marca-nombre">AEMICODE</p><p class="marca-sub">Stock Manager</p></div>
+      <div><p class="marca-nombre">{{ marca.NOMBRE_CORTO }}</p><p class="marca-sub">{{ marca.RUBRO }}</p></div>
     </div>
     <ul class="menu">
       {% for item in menu %}
       <li><a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ icono(item.icono) }}<span>{{ item.texto }}</span></a></li>
       {% endfor %}
     </ul>
-    <div class="lateral-pie">Tu negocio, siempre en control.</div>
+    <div class="lateral-pie">{{ marca.NOMBRE }}<br>Tu negocio, siempre en control.</div>
   </nav>
   <div class="velo" id="velo" hidden></div>
   <div class="principal">

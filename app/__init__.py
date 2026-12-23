@@ -1,4 +1,4 @@
-"""aemicode-stock — fábrica de la aplicación Flask."""
+"""Fábrica de la aplicación Flask."""
 
 from __future__ import annotations
 
@@ -55,9 +55,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     def _contexto_plantillas():
         from flask import g
 
+        from app import marca
         from app.security.permisos import ETIQUETAS_ROL, permisos_de
 
         return {
+            "marca": marca,
             "app_version": app.config["APP_VERSION"],
             "permisos_usuario": permisos_de(g.get("usuario_rol")),
             "etiqueta_rol": ETIQUETAS_ROL.get(g.get("usuario_rol") or "", ""),

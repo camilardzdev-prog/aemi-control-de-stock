@@ -10,7 +10,9 @@ import click
 from flask import Flask, current_app
 from flask.cli import AppGroup
 
-stock_cli = AppGroup("stock", help="Administración de aemicode-stock.")
+from app.marca import NOMBRE
+
+stock_cli = AppGroup("stock", help=f"Administración de {NOMBRE}.")
 
 
 @stock_cli.command("verificar-config")
@@ -139,7 +141,7 @@ def instalar(sin_migrar: bool) -> None:
     from app.services.transacciones import ejecutar_transaccion
 
     cfg = current_app.config
-    click.secho("== Instalación de AEMICODE Stock ==", bold=True)
+    click.secho(f"== Instalación de {NOMBRE} ==", bold=True)
 
     if not sin_migrar:
         click.echo("1/4 Aplicando el esquema de base de datos…")

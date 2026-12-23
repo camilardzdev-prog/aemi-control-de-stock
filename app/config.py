@@ -1,4 +1,4 @@
-"""Configuración de aemicode-stock.
+"""Configuración de la aplicación.
 
 Regla: la configuración se lee EXCLUSIVAMENTE del entorno. El archivo opcional
 ``instance/.env`` se carga al entorno sin pisar variables ya definidas en el sistema.

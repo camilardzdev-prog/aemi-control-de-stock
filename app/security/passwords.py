@@ -23,6 +23,7 @@ TRIVIALES = frozenset(
         "admin1234567",
         "qwertyuiopas",
         "aemicodestock",
+        "aemicontroldestock",
         "stockmanager",
     }
 )

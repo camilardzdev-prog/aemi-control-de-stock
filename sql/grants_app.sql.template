@@ -1,5 +1,5 @@
 -- =====================================================================
--- aemicode-stock · PASO 2 de 2 · Permisos por tabla del usuario stock_app
+-- Aemi Control de Stock · PASO 2 de 2 · Permisos por tabla del usuario stock_app
 -- =====================================================================
 -- Ejecutar como administrador de MySQL DESPUÉS de `flask stock migrar`
 -- (MySQL no permite otorgar permisos sobre tablas que todavía no existen).

@@ -1,4 +1,4 @@
-# aemicode-stock como servicio de systemd (Linux).
+# Aemi Control de Stock como servicio de systemd (Linux).
 #
 # 1. Reemplazá /opt/aemicode-stock y el usuario "aemicode" por los reales.
 #    El usuario debe ser una cuenta sin privilegios, dueña de la carpeta del sistema.
@@ -10,7 +10,7 @@
 #    127.0.0.1:8000). Para acceder desde otros equipos o desde Internet, poné delante un
 #    servidor web con HTTPS (ver docs/SERVICIO.md).
 [Unit]
-Description=aemicode-stock (sistema de stock)
+Description=Aemi Control de Stock
 After=network-online.target mysql.service mysqld.service
 Wants=network-online.target
 

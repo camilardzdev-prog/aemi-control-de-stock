@@ -9,4 +9,4 @@ Con stock bajo: {{ bajas }}
 {% endfor %}{% if omitidas %}
 Se detallan los {{ alertas | length }} más urgentes. Faltan {{ omitidas }}: la lista completa está en Informes.
 {% endif %}
-Aviso generado automáticamente por el sistema de stock.
+Aviso generado automáticamente por {{ marca.NOMBRE }}.

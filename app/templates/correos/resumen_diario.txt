@@ -27,4 +27,4 @@ No hubo ventas confirmadas ese día.
 {% endif %}
 Stock hoy: {{ stock.variantes_agotadas }} agotado(s) y {{ stock.variantes_stock_bajo }} con stock bajo.
 
-Resumen generado automáticamente por el sistema de stock. Es información interna del negocio: no lo reenvíes fuera de la empresa.
+Resumen generado automáticamente por {{ marca.NOMBRE }}. Es información interna del negocio: no lo reenvíes fuera de la empresa.

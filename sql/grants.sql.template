@@ -1,5 +1,5 @@
 -- =====================================================================
--- aemicode-stock · PASO 1 de 2 · Base de datos y usuarios de MySQL
+-- Aemi Control de Stock · PASO 1 de 2 · Base de datos y usuarios de MySQL
 -- =====================================================================
 -- Lo ejecuta UNA VEZ el administrador del servidor MySQL (root u otra cuenta
 -- con privilegios de administración), ANTES de `flask stock migrar`.

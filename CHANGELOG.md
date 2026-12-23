@@ -4,6 +4,17 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 
 ## [Sin publicar]
 
+### Nombre del producto
+- Pasa a llamarse **Aemi Control de Stock** en pantallas, correos, consola y documentos. Se
+  define en `app/marca.py`. La base, el comando `flask stock`, las tareas programadas y la
+  carpeta conservan su nombre: las instalaciones existentes no cambian.
+- Las planillas exportadas se descargan como `aemi_<informe>_<fecha>`.
+
+### Instalación
+- `flask stock migrar` e `instalar` comprueban antes de empezar que MySQL permita crear
+  triggers. Con el registro binario activo (así viene MySQL 8) fallaban a mitad de camino y
+  dejaban tablas creadas que impedían reintentar.
+
 ### Seguridad
 - **Redirección abierta** al iniciar sesión: `?siguiente=/%09/otro-sitio` llevaba a otro sitio,
   porque el navegador descarta la tabulación. Se valida en el servidor y en el navegador.

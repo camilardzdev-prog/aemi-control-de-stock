@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Iniciar sesión · AEMICODE Stock{% endblock %}
+{% block title %}Iniciar sesión{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ estatico('css/login.css') }}">{% endblock %}
 {% block body_class %}pagina-login{% endblock %}
 {% block body %}
@@ -8,8 +8,8 @@
     <div class="marca">
       {% include "_logo.html" %}
       <div>
-        <p class="marca-nombre">AEMICODE</p>
-        <p class="marca-sub">Stock Manager</p>
+        <p class="marca-nombre">{{ marca.NOMBRE_CORTO }}</p>
+        <p class="marca-sub">{{ marca.RUBRO }}</p>
       </div>
     </div>
 
@@ -38,7 +38,7 @@
       </button>
     </form>
   </section>
-  <p class="login-pie">Sistema privado · acceso solo para personal autorizado</p>
+  <p class="login-pie">{{ marca.NOMBRE }} · acceso solo para personal autorizado</p>
 </main>
 {% endblock %}
 {% block scripts %}<script type="module" src="{{ estatico('js/pages/login.js') }}"></script>{% endblock %}
