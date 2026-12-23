@@ -6,19 +6,30 @@ en la tabla ``configuracion`` (clave ``avisos``). Los correos nunca incluyen cos
 
 from __future__ import annotations
 
-from flask import render_template
-from sqlalchemy import select
+from flask import current_app, render_template
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import NoEncontradoError, ValidacionError
-from app.models import Configuracion, ProductoProveedor, Proveedor, Usuario
-from app.services import auditoria, correo, informes
+from app.models import (
+    Auditoria,
+    Configuracion,
+    ProductoProveedor,
+    Proveedor,
+    Usuario,
+    Variante,
+)
+from app.services import auditoria, correo, informes, stock
 from app.services.salida_correo import Lote
 from app.validacion import normalizar_email
 
 CLAVE = "avisos"
 POR_DEFECTO = {"activo": False, "destinatarios_stock": [], "responder_a": None}
+# Filas que se detallan en el aviso general. Los totales cuentan todas y el correo dice cuántas
+# quedaron afuera. Los pedidos a proveedores no tienen límite: van completos.
 MAX_ALERTAS = 500
+ACCION_STOCK = "aviso.stock"
+RESERVA_STOCK = "aviso.reserva_stock"
 
 
 def obtener_configuracion(session: Session) -> dict:
@@ -73,31 +84,44 @@ def nombre_negocio(session: Session) -> str:
     ) or "[nombre del negocio a completar]"
 
 
-def _alertas(session: Session, *, producto_ids: set[int] | None = None) -> list[dict]:
+def _alertas(
+    session: Session, *, proveedor_id: int | None = None, limite: int | None = None
+) -> list[dict]:
     consulta = informes.consulta_alertas()
-    filas = session.execute(consulta.limit(MAX_ALERTAS)).all()
-    alertas = []
-    for fila in filas:
-        variante = fila[0]
-        if producto_ids is not None and variante.producto_id not in producto_ids:
-            continue
-        alertas.append(informes.serializar_alerta(variante, fila[1], fila.categoria_nombre, []))
-    return alertas
+    if proveedor_id is not None:
+        consulta = consulta.where(
+            Variante.producto_id.in_(
+                select(ProductoProveedor.producto_id).where(
+                    ProductoProveedor.proveedor_id == proveedor_id
+                )
+            )
+        )
+    return [
+        informes.serializar_alerta(fila[0], fila[1], fila.categoria_nombre, [])
+        for fila in session.execute(consulta.limit(limite))
+    ]
+
+
+def _contar_alertas(session: Session, tipo: str) -> int:
+    consulta = informes.consulta_alertas(tipo=tipo).order_by(None)
+    return session.scalar(select(func.count()).select_from(consulta.subquery()))
 
 
 def armar_aviso_stock(session: Session) -> correo.Mensaje | None:
     """Resumen de agotados y stock bajo para los destinatarios configurados (o None si no hay)."""
     configuracion = obtener_configuracion(session)
-    alertas = _alertas(session)
+    alertas = _alertas(session, limite=MAX_ALERTAS)
     if not alertas:
         return None
     negocio = nombre_negocio(session)
-    agotadas = sum(1 for a in alertas if a["estado"] == "agotado")
+    agotadas = _contar_alertas(session, "agotado")
+    bajas = _contar_alertas(session, "bajo")
     contexto = {
         "negocio": negocio,
         "alertas": alertas,
         "agotadas": agotadas,
-        "bajas": len(alertas) - agotadas,
+        "bajas": bajas,
+        "omitidas": max(0, agotadas + bajas - len(alertas)),
     }
     return correo.Mensaje(
         destinatarios=configuracion["destinatarios_stock"],
@@ -117,14 +141,7 @@ def armar_pedido_reposicion(session: Session, proveedor_id: int) -> correo.Mensa
             "El proveedor no tiene email cargado.",
             details={"campos": {"email": ["Cargá el email del proveedor."]}},
         )
-    productos = set(
-        session.scalars(
-            select(ProductoProveedor.producto_id).where(
-                ProductoProveedor.proveedor_id == proveedor.id
-            )
-        )
-    )
-    alertas = [a for a in _alertas(session, producto_ids=productos) if a["reposicion_sugerida"]]
+    alertas = [a for a in _alertas(session, proveedor_id=proveedor.id) if a["reposicion_sugerida"]]
     if not alertas:
         raise ValidacionError(
             "No hay productos de este proveedor que necesiten reposición.", code="sin_reposicion"
@@ -153,8 +170,52 @@ def vista_previa(mensaje: correo.Mensaje | None) -> dict:
     }
 
 
+def aviso_programado(session: Session, *, forzar: bool = False) -> Lote | dict:
+    """Aviso de stock de la tarea programada: una vez por día, aunque corra dos veces.
+
+    El bloqueo de la configuración ordena las ejecuciones simultáneas; la reserva se confirma
+    antes de despachar. Un fallo confirmado permite reintentar ese día; uno incierto, no.
+    """
+    session.get(Configuracion, CLAVE, with_for_update=True, populate_existing=True)
+    if not obtener_configuracion(session)["activo"]:
+        return {"enviado": False, "motivo": "Avisos desactivados en la configuración."}
+    dia = int(informes.hoy_local(stock.zona_horaria_negocio(session)).strftime("%Y%m%d"))
+    if not forzar:
+        estados = [
+            (datos or {}).get("estado", "reservado")
+            for datos in session.scalars(
+                select(Auditoria.datos_despues).where(
+                    Auditoria.entidad == "correo",
+                    Auditoria.entidad_id == dia,
+                    Auditoria.accion.in_((ACCION_STOCK, RESERVA_STOCK)),
+                )
+            )
+        ]
+        # Un reenvío forzado que falló no borra que antes ya se envió ni aclara una duda previa.
+        if any(e not in ("reservado", "incierto", "fallido") for e in estados):
+            return {"enviado": False, "motivo": "El aviso de hoy ya se envió."}
+        if estados.count("reservado") > estados.count("fallido"):
+            return {
+                "enviado": False,
+                "motivo": "El aviso de hoy está en curso o quedó sin confirmar. Verificá si llegó "
+                "antes de reenviarlo con --forzar.",
+            }
+    mensaje = armar_aviso_stock(session)
+    if mensaje is None:
+        return {"enviado": False, "motivo": "No hay alertas de stock."}
+    lote = enviar_y_auditar(session, mensaje, tipo="stock", usuario_id=None, dia=dia)
+    if current_app.config["MAIL_MODO"] != "desactivado":
+        auditoria.registrar(session, RESERVA_STOCK, "correo", dia)
+    return lote
+
+
 def enviar_y_auditar(
-    session: Session, mensaje: correo.Mensaje, *, tipo: str, usuario_id: int | None
+    session: Session,
+    mensaje: correo.Mensaje,
+    *,
+    tipo: str,
+    usuario_id: int | None,
+    dia: int | None = None,
 ) -> Lote:
     def finalizar(session, resultados):
         [resultado] = resultados
@@ -162,20 +223,12 @@ def enviar_y_auditar(
             session,
             f"aviso.{tipo}",
             "correo",
-            despues={
-                "asunto": mensaje.asunto,
-                "destinatarios": resultado.destinatarios,
-                "modo": resultado.modo,
-                "enviado": resultado.enviado,
-            },
+            # Con el correo desactivado no cuenta como el aviso del día.
+            dia if resultado.estado != "desactivado" else None,
+            despues={"asunto": mensaje.asunto, **resultado.detalle()},
             usuario_id=usuario_id,
         )
-        return {
-            "modo": resultado.modo,
-            "enviado": resultado.enviado,
-            "destinatarios": resultado.destinatarios,
-            "archivo": resultado.archivo,
-        }
+        return {**resultado.detalle(), "archivo": resultado.archivo}
 
     return Lote([mensaje], finalizar)
 

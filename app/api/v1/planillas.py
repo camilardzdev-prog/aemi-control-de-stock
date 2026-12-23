@@ -14,6 +14,7 @@ from flask import Response, request
 from sqlalchemy import select
 
 from app import precision
+from app.api.parametros import entero_de, fecha_de
 from app.api.respuestas import ok, paginado, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1 import informes as api_informes
@@ -28,6 +29,7 @@ from app.services import auditoria, importacion, informes, planillas, stock
 from app.services.imagenes import ArchivoDemasiadoGrandeError
 from app.services.planillas import Columna
 from app.services.transacciones import ejecutar_transaccion
+from app.tiempo import ahora_utc
 
 MAX_FILAS_EXPORTACION = 100_000
 INFORMES = ("inventario", "movimientos", "ventas", "mas-vendidos", "valor-inventario", "productos")
@@ -77,7 +79,7 @@ def _archivo(contenido: bytes, nombre: str, formato: str) -> Response:
 # ------------------------------------------------------------------ armado de cada informe
 def _inventario(zona, ver_costos):
     consulta = informes.consulta_inventario(
-        categoria_id=api_informes._categoria(),
+        categoria_id=api_informes.categoria_pedida(),
         incluir_inactivos=request.args.get("incluir_inactivos") == "1",
     ).order_by(Producto.nombre, Variante.sku)
     filas = [
@@ -204,7 +206,7 @@ def _ventas(zona, ver_costos):
 
 
 def _mas_vendidos(zona, ver_costos):
-    desde, hasta = api_informes._periodo(zona)
+    desde, hasta = api_informes.periodo_pedido(zona)
     por = request.args.get("por", "unidades")
     if por not in ("unidades", "importe"):
         raise ValidacionError(details={"campos": {"por": "Valores: unidades, importe"}})
@@ -213,8 +215,8 @@ def _mas_vendidos(zona, ver_costos):
         desde=desde,
         hasta=hasta,
         zona=zona,
-        categoria_id=api_informes._categoria(),
-        limite=api_informes._entero("limite", 100, 1, 1000),
+        categoria_id=api_informes.categoria_pedida(),
+        limite=entero_de("limite", 100, minimo=1, maximo=1000),
         por=por,
         ver_costos=ver_costos,
     )
@@ -235,7 +237,7 @@ def _valor_inventario(zona, ver_costos):
     if not ver_costos:
         raise PermisoDenegadoError("El valor del inventario a costo requiere ver costos.")
     datos = informes.valor_inventario(
-        db.session, zona=zona, categoria_id=api_informes._categoria(), al=api_informes._fecha("al")
+        db.session, zona=zona, categoria_id=api_informes.categoria_pedida(), al=fecha_de("al")
     )
     filas = datos["categorias"] + [{"categoria": "TOTAL", **datos["totales"]}]
     columnas = [
@@ -314,7 +316,7 @@ def exportar(informe: str):
     if formato == "csv":
         contenido = planillas.a_csv(columnas, filas, separador=separador)
     else:
-        generado = _hora_local(datetime.now(UTC).replace(tzinfo=None), zona)
+        generado = _hora_local(ahora_utc(), zona)
         filtros = [[k, v] for k, v in request.args.items() if k not in ("formato", "separador")]
         contenido = planillas.a_xlsx(
             columnas,

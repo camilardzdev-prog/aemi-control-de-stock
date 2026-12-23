@@ -205,6 +205,9 @@ def resumen_ventas(
                 func.sum(DetalleVenta.cantidad).label("unidades"),
                 costo_items.label("costo"),
             )
+            # El período también acá: si no, MySQL agrupa los ítems de TODA la historia.
+            .join(Venta, Venta.id == DetalleVenta.venta_id)
+            .where(Venta.fecha >= inicio, Venta.fecha < fin)
             .group_by(DetalleVenta.venta_id)
             .subquery()
         )

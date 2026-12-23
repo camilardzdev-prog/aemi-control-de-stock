@@ -11,16 +11,16 @@ from marshmallow import fields, validate
 from sqlalchemy import select
 
 from app.api.decoradores import idempotente
-from app.api.fechas import rango_por_semanas
+from app.api.parametros import FECHA_MINIMA, fecha_de, rango_por_semanas
 from app.api.respuestas import ok, paginado, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import ValidacionError
 from app.extensions import db, limiter
 from app.models import Auditoria, Usuario
-from app.schemas import EsquemaBase, cargar
+from app.schemas import Dinero, EsquemaBase, cargar
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import avisos, correo, negocio, resumen_diario, retencion, stock
+from app.services import avisos, correo, negocio, politicas, resumen_diario, retencion, stock
 from app.services.catalogo import patron_like
 from app.services.transacciones import ejecutar_transaccion
 
@@ -208,7 +208,9 @@ class ResumenDiarioEsquema(EsquemaBase):
 
 
 class EnviarResumenEsquema(EsquemaBase):
-    fecha = fields.Date(load_default=None)
+    fecha = fields.Date(
+        load_default=None, validate=validate.Range(min=FECHA_MINIMA, error="Fecha fuera de rango.")
+    )
     forzar = fields.Boolean(load_default=False, truthy={True}, falsy={False})
 
 
@@ -242,12 +244,7 @@ def resumen_diario_guardar(payload, session):
 @bp.get("/resumen-diario/vista-previa")
 @requiere_permiso("configuracion.administrar")
 def resumen_diario_vista_previa():
-    valor = request.args.get("fecha")
-    try:
-        fecha = date.fromisoformat(valor) if valor else None
-    except ValueError:
-        raise ValidacionError(details={"campos": {"fecha": ["Formato AAAA-MM-DD."]}}) from None
-    return ok(resumen_diario.vista_previa(db.session, _fecha_resumen(fecha)))
+    return ok(resumen_diario.vista_previa(db.session, _fecha_resumen(fecha_de("fecha"))))
 
 
 @bp.post("/resumen-diario/enviar")
@@ -295,6 +292,28 @@ def negocio_guardar(payload, session):
 def moneda_guardar(payload, session):
     datos = cargar(MonedaEsquema(), payload)
     return 200, negocio.actualizar_moneda(session, datos, actor_id=usuario_actual_id())
+
+
+# ------------------------------------------------------------------ políticas comerciales
+class PoliticasEsquema(EsquemaBase):
+    descuento_maximo_porcentaje = Dinero(
+        required=True, allow_none=True, validate=validate.Range(max=100, error="Entre 0 y 100.")
+    )
+    liberar_reservas_vencidas = fields.Boolean(required=True, truthy={True}, falsy={False})
+
+
+@bp.get("/configuracion/politicas")
+@requiere_permiso("configuracion.administrar")
+def politicas_ver():
+    return ok(politicas.obtener(db.session))
+
+
+@bp.put("/configuracion/politicas")
+@requiere_permiso("configuracion.administrar")
+@idempotente("politicas.configurar")
+def politicas_guardar(payload, session):
+    datos = cargar(PoliticasEsquema(), payload)
+    return 200, politicas.guardar(session, datos, actor_id=usuario_actual_id())
 
 
 # ------------------------------------------------------------------ retención

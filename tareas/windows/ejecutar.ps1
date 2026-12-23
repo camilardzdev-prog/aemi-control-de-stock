@@ -8,7 +8,7 @@
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tareas\windows\ejecutar.ps1 -Comando verificar
 
-  - backup, avisar-stock, resumen-diario, depurar, verificar:
+  - backup, avisar-stock, resumen-diario, liberar-reservas, depurar, verificar:
       corren "flask stock <comando>" y agregan la salida a instance\logs\tareas.log
   - servidor:
       inicia la aplicación (python wsgi.py, Waitress) y agrega la salida a
@@ -20,7 +20,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("backup", "avisar-stock", "resumen-diario", "depurar", "verificar", "servidor")]
+    [ValidateSet("backup", "avisar-stock", "resumen-diario", "liberar-reservas", "depurar", "verificar", "servidor")]
     [string]$Comando
 )
 

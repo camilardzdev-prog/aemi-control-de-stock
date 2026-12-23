@@ -10,5 +10,6 @@
 # min hora día mes día-semana  comando
 30   2    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh backup
 30   3    *   *   0           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh depurar
+15   0    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh liberar-reservas
 0    7    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh resumen-diario
 0    8    *   *   *           /bin/bash /opt/aemicode-stock/tareas/linux/ejecutar.sh avisar-stock

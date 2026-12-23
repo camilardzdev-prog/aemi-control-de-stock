@@ -65,12 +65,13 @@ class Dinero(fields.Field):
             importe = Decimal(value)
         if not importe.is_finite():
             raise ValidationError("Importe inválido.")
-        if importe != importe.quantize(self.CENTAVOS):
-            raise ValidationError("Máximo 2 decimales.")
+        # El rango va antes que los decimales: quantize falla con más de 28 dígitos.
         if importe < 0:
             raise ValidationError("No puede ser negativo.")
         if importe > self.MAXIMO:
             raise ValidationError("Importe demasiado grande.")
+        if importe != importe.quantize(self.CENTAVOS):
+            raise ValidationError("Máximo 2 decimales.")
         return precision.dinero(importe)
 
     def _serialize(self, value, attr, obj, **kwargs):

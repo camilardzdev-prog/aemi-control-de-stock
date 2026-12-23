@@ -1,7 +1,7 @@
 """Controles de entrega: qué archivos se empaquetan y que no contengan datos sensibles.
 
 Uso:  python scripts/release_check.py
-Sale con código 1 si encuentra problemas. Lo usa build_release.py (Etapa 12) y los tests.
+Sale con código 1 si encuentra problemas. Lo usa build_release.py y los tests.
 """
 
 from __future__ import annotations

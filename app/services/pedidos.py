@@ -7,6 +7,13 @@ Estados: ``abierto`` -> (``reservado`` <-> ``abierto``) -> ``convertido`` | ``ca
 - Precios cotizados por el servidor (services/precios) y guardados en el pedido. Al
   convertir se respetan si el presupuesto sigue vigente (``valido_hasta``); si venció hay
   que pedir ``recalcular`` y se cotiza con los precios actuales.
+- Convertir exige ``total_esperado``: el importe que vio y aceptó quien confirma. Si ya no
+  es el vigente, 409 ``total_cambio`` y el pedido queda como estaba.
+- Recalcular usa la lista del pedido solo si sigue activa; si se desactivó, la del cliente
+  (también activa) o el precio base. Sin recalcular, la venta conserva la lista cotizada.
+- Desactivar un producto, variante o presentación impide pedidos y reservas nuevas, pero un
+  pedido YA reservado se puede entregar: esas unidades estaban comprometidas (y una variante
+  desactivada admite salidas, ver services/stock).
 - Convertir crea una venta normal (services/ventas.crear_venta), validando stock en ese
   momento; si falta stock, nada cambia y se informa el detalle (409).
 - Cancelar o convertir es definitivo (trigger ``trg_pedidos_bu``). Nunca se borra.
@@ -15,9 +22,9 @@ Orden de bloqueos: pedido -> variantes -> cliente -> secuencia.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
@@ -32,16 +39,13 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, clientes, numeracion, precios, reservas, stock, ventas
-
-
-def _ahora() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
+from app.tiempo import ahora_utc
 
 
 def _hoy_local(session: Session) -> date:
-    from app.services.informes import hoy_local
+    from app.services import informes
 
-    return hoy_local(stock.zona_horaria_negocio(session))
+    return informes.hoy_local(stock.zona_horaria_negocio(session))
 
 
 def bloquear(session: Session, pedido_id: int) -> Pedido:
@@ -85,6 +89,11 @@ def crear(
         session, lista_id=datos.get("lista_id"), cliente=cliente, puede_elegir=puede_elegir_lista
     )
     subtotal = precios.cotizar(session, lineas, lista=lista)
+    precios.exigir_total(
+        datos.get("total_esperado"),
+        subtotal,
+        "Los precios cambiaron: el pedido no se guardó. Revisá el importe y confirmá de nuevo.",
+    )
     reservar = bool(datos.get("reservar"))
     if reservar:
         reservas.validar_disponible(
@@ -96,7 +105,7 @@ def crear(
         cliente_id=cliente.id if cliente else None,
         lista_id=lista.id if lista else None,
         usuario_id=usuario_id,
-        fecha=_ahora(),
+        fecha=ahora_utc(),
         valido_hasta=valido_hasta,
         estado="reservado" if reservar else "abierto",
         subtotal=subtotal,
@@ -159,7 +168,9 @@ def _items_de(detalles: list[DetallePedido]) -> list[dict]:
     ]
 
 
-def _cambiar_estado(session: Session, pedido: Pedido, nuevo: str, accion: str, usuario_id: int):
+def cambiar_estado(
+    session: Session, pedido: Pedido, nuevo: str, accion: str, usuario_id: int | None
+):
     antes = pedido.estado
     pedido.estado = nuevo
     session.flush()
@@ -180,7 +191,7 @@ def reservar(session: Session, pedido_id: int, *, usuario_id: int) -> Pedido:
     reservas.validar_disponible(
         session, lineas, mensaje="Stock insuficiente para reservar este pedido."
     )
-    _cambiar_estado(session, pedido, "reservado", "reservar", usuario_id)
+    cambiar_estado(session, pedido, "reservado", "reservar", usuario_id)
     return pedido
 
 
@@ -188,7 +199,7 @@ def liberar(session: Session, pedido_id: int, *, usuario_id: int) -> Pedido:
     pedido = bloquear(session, pedido_id)
     _abierto_o_error(pedido)
     if pedido.estado == "reservado":
-        _cambiar_estado(session, pedido, "abierto", "liberar", usuario_id)
+        cambiar_estado(session, pedido, "abierto", "liberar", usuario_id)
     return pedido
 
 
@@ -198,7 +209,7 @@ def cancelar(session: Session, pedido_id: int, motivo: str, *, usuario_id: int) 
     antes = pedido.estado
     pedido.estado = "cancelado"
     pedido.cancelado_por = usuario_id
-    pedido.cancelado_en = _ahora()
+    pedido.cancelado_en = ahora_utc()
     pedido.motivo_cancelacion = motivo
     session.flush()
     auditoria.registrar(
@@ -206,6 +217,47 @@ def cancelar(session: Session, pedido_id: int, motivo: str, *, usuario_id: int) 
         despues={"estado": "cancelado", "motivo": motivo}, usuario_id=usuario_id,
     )  # fmt: skip
     return pedido
+
+
+def _lista_para_convertir(
+    session: Session, pedido: Pedido, *, recalcular: bool
+) -> ListaPrecios | None:
+    lista = session.get(ListaPrecios, pedido.lista_id) if pedido.lista_id else None
+    if not recalcular or (lista is not None and lista.activo):
+        return lista
+    cliente = session.get(Cliente, pedido.cliente_id) if pedido.cliente_id else None
+    return precios.resolver_lista(session, lista_id=None, cliente=cliente, puede_elegir=False)
+
+
+def cotizar_actual(session: Session, pedido: Pedido) -> dict:
+    """Importe del pedido con los precios de HOY (lo que cobraría ``recalcular``). No guarda."""
+    _abierto_o_error(pedido)
+    detalles = _detalles(session, pedido.id)
+    variantes = {
+        v.id: v
+        for v in session.scalars(
+            select(Variante).where(Variante.id.in_({d.variante_id for d in detalles}))
+        )
+    }
+    lineas = precios.lineas_desde_items(
+        session,
+        _items_de(detalles),
+        variantes,
+        permitir_inactivos=pedido.estado == "reservado",
+    )
+    lista = _lista_para_convertir(session, pedido, recalcular=True)
+    subtotal = precios.cotizar(session, lineas, lista=lista)
+    return {
+        "lista": {"id": lista.id, "nombre": lista.nombre} if lista else None,
+        "items": reservas.detalle_con_disponible(session, lineas, excluir_pedido_id=pedido.id),
+        "subtotal": subtotal,
+        "subtotal_presupuesto": pedido.subtotal,
+        "vencido": _vencido(session, pedido),
+    }
+
+
+def _vencido(session: Session, pedido: Pedido) -> bool:
+    return bool(pedido.valido_hasta and pedido.valido_hasta < _hoy_local(session))
 
 
 def convertir(
@@ -217,34 +269,36 @@ def convertir(
     clave: str,
     hash_payload: str,
     puede_credito: bool,
+    sin_tope_descuento: bool = False,
 ):
     pedido = bloquear(session, pedido_id)
     _abierto_o_error(pedido)
     recalcular = bool(datos.get("recalcular"))
-    if pedido.valido_hasta and pedido.valido_hasta < _hoy_local(session) and not recalcular:
+    if not recalcular and _vencido(session, pedido):
         raise ConflictoError(
             "El presupuesto venció: confirmá con los precios actuales (recalcular).",
             code="presupuesto_vencido",
             details={"valido_hasta": pedido.valido_hasta},
         )
     detalles = _detalles(session, pedido.id)
-    lista = session.get(ListaPrecios, pedido.lista_id) if pedido.lista_id else None
     venta = ventas.crear_venta(
         session,
         {
             "items": _items_de(detalles),
             "metodo_pago": datos["metodo_pago"],
             "descuento": datos.get("descuento"),
-            "total_esperado": datos.get("total_esperado"),
+            "total_esperado": datos["total_esperado"],
             "cliente_id": pedido.cliente_id,
         },
         usuario_id=usuario_id,
         clave=clave,
         hash_payload=hash_payload,
         puede_credito=puede_credito,
-        lista=lista,
+        lista=_lista_para_convertir(session, pedido, recalcular=recalcular),
         precios_fijos=None if recalcular else {d.variante_id: d.precio_unitario for d in detalles},
         excluir_pedido_id=pedido.id,
+        permitir_inactivos=pedido.estado == "reservado",
+        sin_tope_descuento=sin_tope_descuento,
     )
     antes = pedido.estado
     pedido.estado = "convertido"
@@ -252,13 +306,43 @@ def convertir(
     session.flush()
     auditoria.registrar(
         session, "pedido.convertir", "pedido", pedido.id, antes={"estado": antes},
-        despues={"estado": "convertido", "venta_id": venta.id, "recalculado": recalcular},
+        despues={
+            "estado": "convertido",
+            "venta_id": venta.id,
+            "recalculado": recalcular,
+            "subtotal_presupuesto": pedido.subtotal,
+            "lista_presupuesto_id": pedido.lista_id,
+            "total": venta.total,
+            "lista_id": venta.lista_id,
+        },
         usuario_id=usuario_id,
     )  # fmt: skip
     return pedido, venta
 
 
 # ------------------------------------------------------------------ consulta
+def serializar_lista(session: Session, pagina: list[Pedido]) -> list[dict]:
+    """Una página de pedidos: clientes, listas y usuarios se traen juntos, no de a uno."""
+    # ``session.get`` los encuentra ya cargados mientras esta lista los mantenga vivos.
+    _cargados = [
+        session.scalars(select(modelo).where(modelo.id.in_(ids - {None}))).all()
+        for modelo, ids in (
+            (Cliente, {p.cliente_id for p in pagina}),
+            (ListaPrecios, {p.lista_id for p in pagina}),
+            (Usuario, {p.usuario_id for p in pagina}),
+        )
+        if ids - {None}
+    ]
+    hoy = _hoy_local(session)
+    return [
+        {
+            **serializar(session, p, con_items=False),
+            "vencido": bool(p.valido_hasta and p.valido_hasta < hoy),
+        }
+        for p in pagina
+    ]
+
+
 def serializar(session: Session, pedido: Pedido, *, con_items: bool = True) -> dict:
     cliente = session.get(Cliente, pedido.cliente_id) if pedido.cliente_id else None
     lista = session.get(ListaPrecios, pedido.lista_id) if pedido.lista_id else None
@@ -290,6 +374,11 @@ def serializar(session: Session, pedido: Pedido, *, con_items: bool = True) -> d
                 Variante.stock_actual,
                 Producto.nombre,
                 Presentacion.nombre,
+                and_(
+                    Variante.activo,
+                    Producto.activo,
+                    func.coalesce(Presentacion.activo, True),
+                ),
             )
             .join(Variante, Variante.id == DetallePedido.variante_id)
             .join(Producto, Producto.id == Variante.producto_id)
@@ -316,7 +405,9 @@ def serializar(session: Session, pedido: Pedido, *, con_items: bool = True) -> d
                 "precio_unitario": d.precio_unitario,
                 "subtotal": d.subtotal,
                 "stock_actual": stock_actual,
+                "activo": bool(activo),
             }
-            for d, sku, stock_actual, producto, presentacion in filas
+            for d, sku, stock_actual, producto, presentacion, activo in filas
         ]
+        datos["vencido"] = _vencido(session, pedido)
     return datos

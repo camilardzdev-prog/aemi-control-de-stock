@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -26,6 +25,7 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, numeracion, precios, stock
+from app.tiempo import ahora_utc
 from app.validacion import normalizar_cuit, normalizar_email
 
 CERO = Decimal("0.00")
@@ -221,7 +221,7 @@ def crear_compra(
         numero=numeracion.siguiente_numero(session, "compra"),
         proveedor_id=proveedor.id,
         usuario_id=usuario_id,
-        fecha=datetime.now(UTC).replace(tzinfo=None),
+        fecha=ahora_utc(),
         nro_comprobante=comprobante,
         total=total,
         notas=datos.get("notas") or None,
@@ -351,7 +351,7 @@ def anular_compra(session: Session, compra_id: int, motivo: str, *, usuario_id: 
         )
     compra.estado = "anulada"
     compra.anulada_por = usuario_id
-    compra.anulada_en = datetime.now(UTC).replace(tzinfo=None)
+    compra.anulada_en = ahora_utc()
     compra.motivo_anulacion = motivo
     session.flush()
     auditoria.registrar(

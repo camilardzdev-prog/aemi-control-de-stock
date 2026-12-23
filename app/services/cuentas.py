@@ -8,27 +8,24 @@
 - Anular un cobro no borra nada: sus imputaciones dejan de contar y la deuda reaparece.
 - Una venta con cobros imputados no se puede anular (services/ventas.anular_venta).
 - Nada de esto mueve stock ni expone costos.
-Orden de bloqueos: cliente -> ventas -> secuencia.
+Orden de bloqueos: (variantes ->) cliente -> ventas y cobros -> secuencia. Todo lo que cambia
+una deuda (venta a cuenta, cobro y sus anulaciones) bloquea primero al cliente.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app import precision
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import Cliente, Cobro, Imputacion, Usuario, Venta
 from app.services import auditoria, clientes, numeracion
+from app.tiempo import ahora_utc
 
 CERO = Decimal("0.00")
-
-
-def _ahora() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def imputado_por_venta(session: Session, venta_ids) -> dict[int, Decimal]:
@@ -72,17 +69,35 @@ def saldo_cliente(session: Session, cliente_id: int) -> Decimal:
 
 
 def ventas_pendientes(session: Session, cliente_id: int, *, bloquear: bool = False) -> list[dict]:
-    consulta = (
-        select(Venta)
+    """Ventas con deuda. Con ``bloquear`` (cliente ya bloqueado) solo se bloquean esas.
+
+    MySQL descarta las ya cobradas: un cliente con años de historia no obliga a traer ni a
+    bloquear todas sus ventas en cada cobro.
+    """
+    cobrado = func.coalesce(
+        func.sum(case((Cobro.estado == "confirmado", Imputacion.importe), else_=0)), 0
+    )
+    con_deuda = session.scalars(
+        select(Venta.id)
+        .outerjoin(Imputacion, Imputacion.venta_id == Venta.id)
+        .outerjoin(Cobro, Cobro.id == Imputacion.cobro_id)
         .where(
             Venta.cliente_id == cliente_id,
             Venta.metodo_pago == "cuenta_corriente",
             Venta.estado == "confirmada",
         )
+        .group_by(Venta.id, Venta.total)
+        .having(Venta.total > cobrado)
+    ).all()
+    if not con_deuda:
+        return []
+    consulta = (
+        select(Venta)
+        .where(Venta.id.in_(con_deuda), Venta.estado == "confirmada")
         .order_by(Venta.fecha, Venta.id)
     )
     if bloquear:
-        consulta = consulta.with_for_update()
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
     ventas = session.scalars(consulta).all()
     imputado = imputado_por_venta(session, [v.id for v in ventas])
     pendientes = []
@@ -168,7 +183,7 @@ def registrar_cobro(
         numero=numeracion.siguiente_numero(session, "cobro"),
         cliente_id=cliente.id,
         usuario_id=usuario_id,
-        fecha=_ahora(),
+        fecha=ahora_utc(),
         importe=importe,
         metodo_pago=datos["metodo_pago"],
         referencia=datos.get("referencia") or None,
@@ -199,6 +214,9 @@ def registrar_cobro(
 
 
 def anular_cobro(session: Session, cobro_id: int, motivo: str, *, usuario_id: int) -> Cobro:
+    cliente_id = session.scalar(select(Cobro.cliente_id).where(Cobro.id == cobro_id))
+    if cliente_id is not None:
+        clientes.bloquear(session, cliente_id)
     cobro = session.execute(
         select(Cobro)
         .where(Cobro.id == cobro_id)
@@ -211,7 +229,7 @@ def anular_cobro(session: Session, cobro_id: int, motivo: str, *, usuario_id: in
         raise ConflictoError("El cobro ya está anulado.", code="cobro_ya_anulado")
     cobro.estado = "anulado"
     cobro.anulado_por = usuario_id
-    cobro.anulado_en = _ahora()
+    cobro.anulado_en = ahora_utc()
     cobro.motivo_anulacion = motivo
     session.flush()
     auditoria.registrar(
@@ -223,13 +241,30 @@ def anular_cobro(session: Session, cobro_id: int, motivo: str, *, usuario_id: in
 
 
 def serializar_cobro(session: Session, cobro: Cobro) -> dict:
-    imputaciones = session.execute(
-        select(Imputacion.venta_id, Imputacion.importe, Venta.numero)
+    return serializar_cobros(session, [cobro])[0]
+
+
+def serializar_cobros(session: Session, cobros: list[Cobro]) -> list[dict]:
+    """Una página de cobros con dos consultas en total, no dos por cobro."""
+    imputaciones: dict[int, list] = {c.id: [] for c in cobros}
+    if not cobros:
+        return []
+    for fila in session.execute(
+        select(Imputacion.cobro_id, Imputacion.venta_id, Imputacion.importe, Venta.numero)
         .join(Venta, Venta.id == Imputacion.venta_id)
-        .where(Imputacion.cobro_id == cobro.id)
+        .where(Imputacion.cobro_id.in_(imputaciones))
         .order_by(Imputacion.id)
-    ).all()
-    usuario = session.get(Usuario, cobro.usuario_id)
+    ):
+        imputaciones[fila.cobro_id].append(fila)
+    usuarios = dict(
+        session.execute(
+            select(Usuario.id, Usuario.nombre).where(Usuario.id.in_({c.usuario_id for c in cobros}))
+        ).all()
+    )
+    return [_serializar_cobro(c, imputaciones[c.id], usuarios[c.usuario_id]) for c in cobros]
+
+
+def _serializar_cobro(cobro: Cobro, imputaciones: list, usuario: str) -> dict:
     imputado = precision.sumar(i.importe for i in imputaciones)
     return {
         "id": cobro.id,
@@ -242,7 +277,7 @@ def serializar_cobro(session: Session, cobro: Cobro) -> dict:
         "referencia": cobro.referencia,
         "notas": cobro.notas,
         "estado": cobro.estado,
-        "usuario": {"id": usuario.id, "nombre": usuario.nombre},
+        "usuario": {"id": cobro.usuario_id, "nombre": usuario},
         "imputaciones": [
             {
                 "venta_id": i.venta_id,

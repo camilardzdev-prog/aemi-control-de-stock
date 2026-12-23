@@ -98,8 +98,13 @@ páginas, y HSTS en producción bajo HTTPS.
 - **Cuenta corriente** (`services/cuentas.py`): debe = ventas confirmadas a cuenta
   corriente; haber = cobros confirmados, imputados a ventas (las más antiguas primero por
   defecto). Cobros e imputaciones son inmutables; un cobro solo se anula.
-- **Bloqueos**: pedido → variantes → cliente → secuencia (ventas y conversiones); cliente →
-  ventas → secuencia (cobros). Orden fijo para evitar deadlocks (con reintento ante 1213).
+- **Bloqueos**: pedido → variantes → cliente → ventas/cobros → secuencia. Ventas, conversiones,
+  cobros y sus anulaciones respetan ese orden (cada una salta lo que no usa); así no se forman
+  ciclos entre ellas. Queda el reintento ante 1213 para lo imprevisto.
+- **Políticas comerciales** (`services/politicas.py`): tope de descuento y liberación de
+  reservas vencidas, en `configuracion`. Sin configurar, no cambian nada.
+- **Ajustes por debajo de lo reservado**: se permiten (reflejan lo que hay físicamente); la
+  respuesta trae `reservas_comprometidas` y la pantalla lo advierte.
 - **Análisis** (`services/analisis.py`): reutiliza `services/informes`. Gráficos SVG/HTML
   propios en `static/js/core/graficos.js`, sin librerías externas: compatibles con la CSP,
   con tabla de datos accesible y sin animaciones si el sistema pide reducir el movimiento.

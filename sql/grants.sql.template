@@ -50,7 +50,8 @@ CREATE USER IF NOT EXISTS 'stock_app'@'__APP_HOST__'
   IDENTIFIED BY '__APP_PASSWORD__';
 
 -- ---------------------------------------------------------------------
--- Solo si `flask stock migrar` falla con el error 1419
+-- Necesario con el registro binario activo (así viene MySQL 8). Sin esto,
+-- `flask stock migrar` avisa y no empieza: error 1419
 -- ("You do not have the SUPER privilege and binary logging is enabled"):
 -- MySQL exige permitir que cuentas sin SUPER creen triggers cuando el
 -- binlog está activo. Descomentar y ejecutar como administrador:

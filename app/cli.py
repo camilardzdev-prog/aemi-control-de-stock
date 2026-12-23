@@ -53,13 +53,40 @@ def _alembic_config():
     return cfg
 
 
+def _aplicar_migraciones() -> None:
+    from alembic import command
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine, pool
+
+    from app.config import ConfigError, build_db_url
+    from app.services.esquema import triggers_bloqueados_por_binlog
+
+    cfg = _alembic_config()
+    try:
+        url = cfg.attributes.get("url") or build_db_url("migrator")
+    except ConfigError as exc:
+        _fallar(f"No se puede migrar: {exc}")
+    # MySQL no deshace un CREATE TABLE: si los triggers fallaran a mitad de camino, la base
+    # quedaría incompleta y no se podría reintentar. Por eso se comprueba antes de empezar.
+    with create_engine(url, poolclass=pool.NullPool).connect() as conexion:
+        aplicada = MigrationContext.configure(conexion).get_current_revision()
+        pendiente = aplicada != ScriptDirectory.from_config(cfg).get_current_head()
+        if pendiente and triggers_bloqueados_por_binlog(conexion):
+            _fallar(
+                "MySQL no permite que el usuario de migraciones cree triggers (error 1419).\n"
+                "Como administrador de MySQL ejecutá:\n"
+                "  SET PERSIST log_bin_trust_function_creators = 1;\n"
+                "y repetí el comando. No se modificó la base."
+            )
+    command.upgrade(cfg, "head")
+
+
 @stock_cli.command("migrar")
 def migrar() -> None:
     """Aplica las migraciones pendientes con el usuario DB_MIGRATOR_USER."""
-    from alembic import command
-
     click.echo("Aplicando migraciones con el usuario de migraciones…")
-    command.upgrade(_alembic_config(), "head")
+    _aplicar_migraciones()
     click.secho("Esquema actualizado.", fg="green")
 
 
@@ -116,9 +143,7 @@ def instalar(sin_migrar: bool) -> None:
 
     if not sin_migrar:
         click.echo("1/4 Aplicando el esquema de base de datos…")
-        from alembic import command
-
-        command.upgrade(_alembic_config(), "head")
+        _aplicar_migraciones()
 
     click.echo("2/4 Verificando conexión y permisos del usuario de la aplicación…")
     if not base_de_datos_disponible():
@@ -185,13 +210,16 @@ def instalar(sin_migrar: bool) -> None:
 
 @stock_cli.command("verificar")
 def verificar() -> None:
-    """Chequeo integral: conexión, esquema, instalación, conciliación de stock y privilegios."""
+    """Chequeo integral: conexión, esquema, tablas, triggers, instalación, conciliación de
+    stock, último respaldo y privilegios. Termina con error si algo falla o no se pudo comprobar.
+    """
     from app.services.verificacion import ejecutar_chequeos
 
     chequeos = ejecutar_chequeos()
     for c in chequeos:
         click.secho(
-            f"[{'OK' if c.ok else 'FALLA'}] {c.nombre}: {c.detalle}", fg="green" if c.ok else "red"
+            f"[{c.estado}] {c.nombre}: {c.detalle}",
+            fg="green" if c.ok else "red" if c.verificado else "yellow",
         )
     if not all(c.ok for c in chequeos):
         raise SystemExit(1)
@@ -203,29 +231,35 @@ def _fallar(mensaje: str) -> None:
 
 
 @stock_cli.command("avisar-stock")
-def avisar_stock() -> None:
+@click.option("--forzar", is_flag=True, help="Lo envía aunque el aviso de hoy ya haya salido.")
+def avisar_stock(forzar: bool) -> None:
     """Envía el aviso de stock bajo/agotado (para programar con el Programador de tareas o cron).
 
-    Solo envía si los avisos están activados en la configuración y hay alertas.
+    Solo envía si los avisos están activados en la configuración y hay alertas, y una vez por
+    día: correrla de nuevo, o dos veces a la vez, no lo repite.
     """
+    from app.errors import AppError
     from app.services import avisos
     from app.services.salida_correo import ejecutar_consola
 
-    def _tx(session):
-        if not avisos.obtener_configuracion(session)["activo"]:
-            return {"enviado": False, "motivo": "Avisos desactivados en la configuración."}
-        mensaje = avisos.armar_aviso_stock(session)
-        if mensaje is None:
-            return {"enviado": False, "motivo": "No hay alertas de stock."}
-        return avisos.enviar_y_auditar(session, mensaje, tipo="stock", usuario_id=None)
-
-    from app.errors import AppError
-
     try:
-        resultado = ejecutar_consola(_tx)
+        resultado = ejecutar_consola(lambda s: avisos.aviso_programado(s, forzar=forzar))
     except AppError as exc:
         _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
-    click.echo(", ".join(f"{k}: {v}" for k, v in resultado.items() if v is not None))
+    if resultado.get("motivo"):
+        click.echo(resultado["motivo"])
+        return
+    click.echo(
+        f"Aviso de stock: {resultado['estado']}, {resultado['destinatarios']} destinatario(s), "
+        f"modo {resultado['modo']}"
+    )
+    _informar_rechazados(resultado)
+
+
+def _informar_rechazados(envio: dict) -> None:
+    if envio.get("rechazados"):
+        direcciones = ", ".join(r["email"] for r in envio["rechazados"])
+        click.secho(f"El servidor rechazó: {direcciones}", fg="yellow")
 
 
 @stock_cli.command("probar-correo")
@@ -295,7 +329,30 @@ def resumen_diario_cmd(fecha, forzar: bool) -> None:
         click.echo(
             f"{envio['audiencia']}: {envio['destinatarios']} destinatario(s), modo {envio['modo']}"
             f"{', enviado' if envio['enviado'] else ''}"
+            f"{', NO enviado (' + envio['error'] + ')' if envio.get('error') else ''}"
         )
+        _informar_rechazados(envio)
+    if any(envio.get("error") for envio in resultado.get("envios", [])):
+        raise SystemExit(1)
+
+
+@stock_cli.command("liberar-reservas")
+def liberar_reservas() -> None:
+    """Libera el stock de los pedidos reservados cuyo presupuesto ya venció.
+
+    Solo actúa si está activado en Configuración (Políticas comerciales). Los pedidos quedan
+    abiertos, no se cancelan, y cada cambio va a la auditoría.
+    """
+    from app.services import politicas
+    from app.services.transacciones import ejecutar_transaccion
+
+    resultado = ejecutar_transaccion(politicas.liberar_reservas_vencidas)
+    if not resultado["activo"]:
+        click.echo("Liberar reservas vencidas está desactivado en la configuración.")
+    elif not resultado["liberados"]:
+        click.echo("No hay reservas vencidas.")
+    else:
+        click.echo(f"Reservas liberadas: {', '.join(resultado['liberados'])}")
 
 
 @stock_cli.command("depurar")
@@ -331,9 +388,30 @@ def backup(destino: str | None) -> None:
     """
     from app.services import respaldo
 
-    archivo = respaldo.crear(destino)
+    try:
+        archivo = respaldo.crear(destino)
+    except respaldo.RespaldoError as exc:
+        _fallar(f"No se guardó ningún respaldo. {exc}")
     click.secho(f"Respaldo verificado: {archivo}", fg="green")
     click.echo("Guardá una copia fuera de este equipo (disco externo o nube privada).")
+
+
+@stock_cli.command("verificar-respaldo")
+@click.argument("archivo", type=click.Path(exists=True, dir_okay=False))
+def verificar_respaldo(archivo: str) -> None:
+    """Comprueba que un respaldo esté completo (por ejemplo, la copia del disco externo).
+
+    Controla tablas, triggers, versión del esquema y que no esté truncado. No lo restaura.
+    """
+    from pathlib import Path
+
+    from app.services import respaldo
+
+    try:
+        version = respaldo.validar(Path(archivo))
+    except respaldo.RespaldoError as exc:
+        _fallar(f"Respaldo NO utilizable. {exc}")
+    click.secho(f"Respaldo completo (esquema {version}).", fg="green")
 
 
 def register_cli(app: Flask) -> None:

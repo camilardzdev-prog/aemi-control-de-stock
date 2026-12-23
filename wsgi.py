@@ -1,7 +1,9 @@
 """Punto de entrada WSGI.
 
-Producción en Windows:   python wsgi.py        (Waitress)
-Producción en Linux:     gunicorn -w 3 -b 127.0.0.1:8000 wsgi:app   (detrás de Nginx + TLS)
+    python wsgi.py
+
+Sirve con Waitress en un solo proceso (el límite de intentos se guarda en memoria). Fuera de
+la red local va detrás de un proxy con HTTPS: ver docs/SERVICIO.md.
 """
 
 import os

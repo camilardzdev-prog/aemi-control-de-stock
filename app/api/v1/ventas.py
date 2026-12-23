@@ -8,7 +8,7 @@ from flask import request
 from sqlalchemy import select
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
-from app.api.fechas import rango_por_semanas
+from app.api.parametros import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, ValidacionError
@@ -51,6 +51,7 @@ def ventas_crear(payload, session):
         hash_payload=idempotencia.hash_payload(payload),
         puede_elegir_lista=puede("precios.editar"),
         puede_credito=puede("ventas.credito"),
+        sin_tope_descuento=puede("precios.editar"),
     )
     return 201, ventas.serializar(session, venta, ver_costos=puede("productos.ver_costos"))
 

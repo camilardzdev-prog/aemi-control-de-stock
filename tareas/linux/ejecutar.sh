@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ejecuta una tarea de mantenimiento de aemicode-stock y deja constancia en instance/logs.
 #
-#   tareas/linux/ejecutar.sh backup | avisar-stock | resumen-diario | depurar | verificar
+#   tareas/linux/ejecutar.sh backup | avisar-stock | resumen-diario | liberar-reservas | depurar | verificar
 #
 # Lo usan las líneas de tareas/linux/crontab.ejemplo. La configuración (y las contraseñas)
 # se leen de instance/.env: este script no recibe ni muestra secretos.
@@ -10,8 +10,8 @@ set -euo pipefail
 
 comando="${1:-}"
 case "$comando" in
-  backup|avisar-stock|resumen-diario|depurar|verificar) ;;
-  *) echo "Uso: $0 backup|avisar-stock|resumen-diario|depurar|verificar" >&2; exit 2 ;;
+  backup|avisar-stock|resumen-diario|liberar-reservas|depurar|verificar) ;;
+  *) echo "Uso: $0 backup|avisar-stock|resumen-diario|liberar-reservas|depurar|verificar" >&2; exit 2 ;;
 esac
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

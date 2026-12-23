@@ -17,7 +17,16 @@
 - Usa el usuario de respaldos (`DB_BACKUP_USER`), que solo puede leer.
 - Guarda el archivo en `instance/backups/aemicode_stock_AAAAMMDD_HHMMSS.sql`
   (o en otra carpeta con `--destino`).
-- Verifica el resultado antes de informar éxito (todas las tablas y "Dump completed").
+- Verifica el resultado antes de informar éxito: todas las tablas y todos los triggers, una
+  sola vez cada uno, la versión del esquema y el cierre "Dump completed". Si algo falta no
+  guarda nada y dice qué. mysqldump **no avisa** cuando omite los triggers porque a la cuenta
+  le falta el privilegio `TRIGGER`; sin ellos, la base restaurada no movería el stock.
+- `flask stock verificar` repite ese control sobre el último respaldo de `instance/backups`.
+- Para revisar otra copia (por ejemplo, la del disco externo):
+  `flask stock verificar-respaldo RUTA\ARCHIVO.sql`.
+- Que el archivo esté completo no prueba que se pueda recuperar: ensayá una restauración en
+  una base aparte cada tanto. `tests/mysql/test_restauracion_db.py` lo hace en una base
+  temporal y comprueba saldos, restricciones, triggers y un movimiento posterior.
 - La contraseña nunca aparece en la línea de comandos ni en los registros.
 
 **Guardá una copia fuera del equipo** (disco externo o almacenamiento privado del negocio).
@@ -28,6 +37,19 @@ Un respaldo en la misma computadora no sirve si esa computadora se pierde o se d
 El respaldo diario (y el resto de las tareas) se programa con los scripts de `tareas/`:
 `tareas\windows\registrar_tareas.ps1` en Windows o `tareas/linux/crontab.ejemplo` en Linux.
 Ver `SERVICIO.md`. Cada ejecución queda registrada en `instance/logs/tareas.log`.
+
+### Servidores con GTID
+
+Los respaldos se hacen con `--set-gtid-purged=OFF` y sirven igual con `gtid_mode` activo o no.
+Con el valor por defecto de mysqldump, un servidor con GTID exigiría a la cuenta de respaldos
+un privilegio global (`RELOAD` o `FLUSH_TABLES`) que no tiene ni necesita, y el archivo no se
+podría restaurar en el mismo servidor (error 3546). `tests/mysql/test_gtid_db.py` lo comprueba
+en un MySQL temporal.
+
+- Al restaurar, las sentencias se registran como transacciones nuevas y, si el servidor tiene
+  réplicas, llegan también a ellas.
+- Este respaldo **no** sirve para crear una réplica: no guarda la posición GTID.
+- Si hacés un volcado a mano en un servidor con GTID, agregá la misma opción.
 
 ## Restaurar (operación destructiva)
 
@@ -84,8 +106,9 @@ Por eso los usuarios de MySQL se crean **antes** de cargar el respaldo.
 6. **Otorgá los permisos de la aplicación** con `sql/grants_app.sql.template` (mismo
    `__APP_HOST__` con el que se conecta la aplicación). Repetirlo no causa problemas.
 7. **Verificá:**
-   - `flask stock estado-migracion` y `flask stock verificar`: todo OK, incluida la
-     conciliación de stock;
+   - `flask stock estado-migracion` y `flask stock verificar`: todo OK, incluidos `tablas`,
+     `triggers` y la conciliación de stock. `[SIN VERIFICAR] triggers` significa que no se
+     pudieron mirar (falta `DB_BACKUP_USER` o no conecta): no lo tomes como correcto;
    - que el DEFINER exista: 
      ```sql
      SELECT DISTINCT t.DEFINER, (SELECT COUNT(*) FROM mysql.user u

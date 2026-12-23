@@ -6,5 +6,7 @@ Con stock bajo: {{ bajas }}
 {% for a in alertas -%}
 - {{ a.producto }}{% if a.atributos %} ({% for k, v in a.atributos.items() %}{{ k }}: {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %} — SKU {{ a.sku }}
   Estado: {{ "AGOTADO" if a.estado == "agotado" else "stock bajo" }} · Stock: {{ a.stock_actual }} · Mínimo: {{ a.stock_minimo }}{% if a.reposicion_sugerida %} · Reponer: {{ a.reposicion_sugerida }}{% endif %}
-{% endfor %}
+{% endfor %}{% if omitidas %}
+Se detallan los {{ alertas | length }} más urgentes. Faltan {{ omitidas }}: la lista completa está en Informes.
+{% endif %}
 Aviso generado automáticamente por el sistema de stock.

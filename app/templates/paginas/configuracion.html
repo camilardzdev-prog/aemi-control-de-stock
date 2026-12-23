@@ -64,6 +64,15 @@
   <pre class="tarjeta" id="previa" hidden></pre>
 </section>
 
+<section class="tarjeta" aria-labelledby="t-politicas">
+  <div class="tarjeta-titulo"><h2 id="t-politicas">Políticas comerciales</h2></div>
+  <form id="form-politicas" novalidate>
+    <div class="campo"><label for="po-descuento">Descuento máximo en ventas (%)</label><input id="po-descuento" name="descuento_maximo_porcentaje" inputmode="decimal" maxlength="6" aria-describedby="po-descuento-ayuda"><p class="ayuda" id="po-descuento-ayuda">Vacío = sin tope. No se aplica a quien puede editar precios (administrador).</p><p class="campo-error" data-error="descuento_maximo_porcentaje" hidden></p></div>
+    <label class="ayuda"><input type="checkbox" name="liberar_reservas_vencidas" id="po-reservas"> Liberar el stock reservado cuando vence el presupuesto (con <code>flask stock liberar-reservas</code> programado). El pedido queda abierto.</label>
+    <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar políticas</span></button></div>
+  </form>
+</section>
+
 <section class="tarjeta" aria-labelledby="t-retencion">
   <div class="tarjeta-titulo"><h2 id="t-retencion">Retención de datos auxiliares</h2></div>
   <p class="ayuda">Movimientos, ventas, compras y auditoría <strong>nunca</strong> se borran. Esto solo afecta datos auxiliares.</p>

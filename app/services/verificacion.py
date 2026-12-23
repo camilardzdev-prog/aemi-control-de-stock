@@ -1,20 +1,23 @@
 """Chequeo integral de una instalación (`flask stock verificar`).
 
 Pensado para que el negocio pueda auditar su propia instalación sin asistencia:
-conexión, versión del esquema, instalación, conciliación del stock y privilegios.
+conexión, versión del esquema, tablas y triggers, instalación, conciliación del stock,
+último respaldo y privilegios.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
+from datetime import datetime
 
 from flask import current_app
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
-from app.services import conciliacion
+from app.services import conciliacion, esquema, respaldo
 
 TABLAS_INMUTABLES = (
     "movimientos_stock",
@@ -32,6 +35,12 @@ class Chequeo:
     nombre: str
     ok: bool
     detalle: str
+    # False: no se pudo comprobar. No es un OK (y el comando termina con error).
+    verificado: bool = True
+
+    @property
+    def estado(self) -> str:
+        return "SIN VERIFICAR" if not self.verificado else "OK" if self.ok else "FALLA"
 
 
 def version_esperada() -> str | None:
@@ -135,6 +144,81 @@ def permisos_faltantes_app(conexion) -> list[str]:
     return privilegios_faltantes(grants, base, permisos_esperados())
 
 
+def _chequear_tablas(conexion) -> Chequeo:
+    faltan = esquema.tablas_faltantes(conexion)
+    return Chequeo(
+        "tablas",
+        not faltan,
+        f"las {len(esquema.TABLAS)} del esquema" if not faltan else "faltan " + ", ".join(faltan),
+    )
+
+
+def _chequear_triggers(conexion) -> Chequeo:
+    """La cuenta de la aplicación no puede ver triggers (mínimo privilegio, y está bien).
+
+    MySQL no avisa: devuelve cero filas. Se consulta entonces con la cuenta de respaldos, que
+    ya tiene TRIGGER para mysqldump. Si no se puede, se informa que quedó sin verificar.
+    """
+    encontrados = esquema.triggers_visibles(conexion)
+    if not encontrados:
+        usuario = os.environ.get("DB_BACKUP_USER", "").strip()
+        if not usuario:
+            return Chequeo(
+                "triggers",
+                False,
+                "falta DB_BACKUP_USER en instance/.env (la cuenta de la app no puede verlos)",
+                verificado=False,
+            )
+        url = db.engine.url.set(
+            username=usuario, password=os.environ.get("DB_BACKUP_PASSWORD") or None
+        )
+        motor = create_engine(url, connect_args={"connect_timeout": 5})
+        try:
+            with motor.connect() as respaldos:
+                encontrados = esquema.triggers_visibles(respaldos)
+        except SQLAlchemyError as exc:
+            return Chequeo(
+                "triggers",
+                False,
+                f"no se pudo conectar con DB_BACKUP_USER ({exc.__class__.__name__})",
+                verificado=False,
+            )
+        finally:
+            motor.dispose()
+        if not encontrados:
+            return Chequeo(
+                "triggers",
+                False,
+                "no hay ninguno, o DB_BACKUP_USER no tiene el privilegio TRIGGER "
+                "(sql/grants.sql.template). Sin triggers el stock no se actualiza",
+            )
+    problemas = esquema.diferencias_de_triggers(encontrados)
+    return Chequeo(
+        "triggers",
+        not problemas,
+        f"los {len(esquema.TRIGGERS)} que protegen el stock y el historial"
+        if not problemas
+        else "; ".join(problemas),
+    )
+
+
+def _chequear_respaldo() -> Chequeo:
+    archivo = respaldo.ultimo()
+    if archivo is None:
+        return Chequeo(
+            "ultimo_respaldo",
+            True,
+            "OK, con advertencia: no hay respaldos en instance/backups (`flask stock backup`).",
+        )
+    try:
+        version = respaldo.validar(archivo)
+    except (respaldo.RespaldoError, OSError) as exc:
+        return Chequeo("ultimo_respaldo", False, f"{archivo.name}: {exc}")
+    dias = (datetime.now() - datetime.fromtimestamp(archivo.stat().st_mtime)).days
+    detalle = f"{archivo.name}: completo, esquema {version}, de hace {dias} día(s)"
+    return Chequeo("ultimo_respaldo", True, detalle)
+
+
 def ejecutar_chequeos() -> list[Chequeo]:
     chequeos: list[Chequeo] = []
     cfg = current_app.config
@@ -175,6 +259,12 @@ def ejecutar_chequeos() -> list[Chequeo]:
         if aplicada != esperada:
             return chequeos
 
+        tablas = _chequear_tablas(conexion)
+        chequeos.append(tablas)
+        chequeos.append(_chequear_triggers(conexion))
+        if not tablas.ok:
+            return chequeos
+
         instalado = conexion.execute(
             text("SELECT COUNT(*) FROM configuracion WHERE clave = 'instalacion'")
         ).scalar()
@@ -202,6 +292,8 @@ def ejecutar_chequeos() -> list[Chequeo]:
                 else f"{descuadres} diferencia(s) detectada(s)",
             )
         )
+
+        chequeos.append(_chequear_respaldo())
 
         grants = [fila[0] for fila in conexion.execute(text("SHOW GRANTS"))]
         excesos = privilegios_excesivos(grants)

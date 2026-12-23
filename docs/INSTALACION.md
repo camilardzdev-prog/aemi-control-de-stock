@@ -34,6 +34,11 @@ En Linux: `python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r
    mysql -u root -p < grants_completado.sql
    ```
 3. **Borrar** la copia completada (contiene contraseñas).
+4. En la misma sesión de administrador, permitir que el usuario de migraciones cree los
+   triggers. Hace falta porque MySQL 8 trae activo el registro binario:
+   ```sql
+   SET PERSIST log_bin_trust_function_creators = 1;
+   ```
 
 Se crean tres usuarios con permisos mínimos:
 
@@ -51,10 +56,17 @@ copy .env.example instance\.env
 ```
 
 Completar `instance/.env`: `SECRET_KEY` (generar con el comando indicado en el archivo),
-datos de conexión y las contraseñas de los tres usuarios. Verificar:
+datos de conexión y las contraseñas de los tres usuarios.
+
+`SESSION_COOKIE_SECURE=1` hace que la sesión solo viaje por HTTPS. En el mismo equipo
+(`http://127.0.0.1:8000`) funciona igual, pero desde otra computadora por `http://` **no se
+puede iniciar sesión**. Lo recomendable es usar HTTPS (ver `SERVICIO.md`); si la red local es
+de confianza y no hay certificado, `0` lo permite, con las contraseñas viajando sin cifrar.
+
+Verificar (`stock_app` todavía no tiene permisos; recién se conecta después del paso 6):
 
 ```powershell
-.\.venv\Scripts\flask.exe stock verificar-config --probar-db
+.\.venv\Scripts\flask.exe stock verificar-config
 ```
 
 ## 5. Crear el esquema
@@ -66,8 +78,8 @@ datos de conexión y las contraseñas de los tres usuarios. Verificar:
 
 Para revisar el SQL sin ejecutarlo: `flask stock sql-migracion --salida esquema.sql`.
 
-Si `migrar` falla con el error **1419** (binlog activo), ver el comentario final de
-`sql/grants.sql.template`.
+Si avisa que MySQL no permite crear triggers (error **1419**), falta el punto 4 del paso 3.
+Lo comprueba antes de empezar, así que alcanza con ejecutarlo y repetir `migrar`.
 
 ## 6. Permisos de la aplicación (paso 2 de 2)
 
@@ -104,8 +116,12 @@ Si el sistema ya está instalado, el comando se niega y no modifica ningún dato
 
 Revisa conexión, versión del esquema, instalación, que el stock de cada variante coincida
 con la suma de sus movimientos y que el usuario de la aplicación no tenga privilegios de
-más (`privilegios_app`) ni le falten (`permisos_app`). Termina con código 0 si todo está bien. Conviene ejecutarlo después de instalar, de
-actualizar y periódicamente.
+más (`privilegios_app`) ni le falten (`permisos_app`). También controla el último respaldo;
+hasta hacer el primero (`flask stock backup`) muestra una advertencia. Termina con código 0 si
+todo está bien. Conviene ejecutarlo después de instalar, de actualizar y periódicamente.
+
+Para abrir el sistema: `.\.venv\Scripts\python.exe wsgi.py` y entrar a
+`http://127.0.0.1:8000`. El arranque automático se explica en `SERVICIO.md`.
 
 ## 9. Correo (opcional)
 

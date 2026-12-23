@@ -55,6 +55,7 @@ def auth_sesion():
 
 
 @bp.post("/auth/cambiar-password")
+@limiter.limit("10 per 15 minutes", key_func=lambda: f"password:{current_user.get_id()}")
 def auth_cambiar_password():
     datos = cargar(CambiarPasswordEsquema(), request.get_json(silent=True))
     usuario = usuarios.cambiar_password_propia(current_user.id, datos["actual"], datos["nueva"])

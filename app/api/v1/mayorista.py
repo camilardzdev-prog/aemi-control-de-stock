@@ -12,7 +12,7 @@ from flask import request
 from sqlalchemy import func, select
 
 from app.api.decoradores import idempotente
-from app.api.fechas import rango_por_semanas
+from app.api.parametros import entero_de, rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1.ventas import clave_uuid
@@ -39,15 +39,6 @@ from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
 from app.services import clientes, cuentas, idempotencia, pedidos, precios, reservas, stock, ventas
 from app.services.transacciones import ejecutar_transaccion
-
-
-def _entero(nombre: str) -> int | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return None
-    if not valor.isdigit():
-        raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}})
-    return int(valor)
 
 
 # ------------------------------------------------------------------ clientes
@@ -259,17 +250,10 @@ def ventas_cotizar():
         puede_elegir=puede("precios.editar"),
     )
     subtotal = precios.cotizar(sesion, lineas, lista=lista)
-    reservado = reservas.reservado_por_variante(sesion, variantes)
     return ok(
         {
             "lista": {"id": lista.id, "nombre": lista.nombre} if lista else None,
-            "items": [
-                {
-                    **ln.a_dict(),
-                    "disponible": ln.variante.stock_actual - reservado.get(ln.variante.id, 0),
-                }
-                for ln in lineas
-            ],
+            "items": reservas.detalle_con_disponible(sesion, lineas),
             "subtotal": subtotal,
         }
     )
@@ -287,7 +271,7 @@ def pedidos_listar():
                 details={"campos": {"estado": f"Valores: {', '.join(ESTADOS_PEDIDO)}"}}
             )
         consulta = consulta.where(Pedido.estado == estado)
-    cliente_id = _entero("cliente_id")
+    cliente_id = entero_de("cliente_id")
     if cliente_id:
         consulta = consulta.where(Pedido.cliente_id == cliente_id)
     zona = stock.zona_horaria_negocio(db.session)
@@ -301,7 +285,8 @@ def pedidos_listar():
         db.session,
         consulta,
         parametros_paginacion(),
-        lambda p: pedidos.serializar(db.session, p, con_items=False),
+        lambda pagina: pedidos.serializar_lista(db.session, pagina),
+        por_lote=True,
     )
 
 
@@ -312,6 +297,16 @@ def pedidos_detalle(pedido_id: int):
     if pedido is None:
         raise NoEncontradoError("El pedido no existe.")
     return ok(pedidos.serializar(db.session, pedido))
+
+
+@bp.get("/pedidos/<int:pedido_id>/cotizacion")
+@requiere_permiso("pedidos.registrar")
+def pedidos_cotizacion(pedido_id: int):
+    """Importe con los precios actuales, para mostrarlo ANTES de convertir con recalcular."""
+    pedido = db.session.get(Pedido, pedido_id)
+    if pedido is None:
+        raise NoEncontradoError("El pedido no existe.")
+    return ok(pedidos.cotizar_actual(db.session, pedido))
 
 
 @bp.post("/pedidos")
@@ -372,6 +367,7 @@ def pedidos_convertir(payload, session, pedido_id: int):
         clave=clave,
         hash_payload=idempotencia.hash_payload(payload),
         puede_credito=puede("ventas.credito"),
+        sin_tope_descuento=puede("precios.editar"),
     )
     return 200, {
         "pedido": pedidos.serializar(session, pedido, con_items=False),
@@ -384,7 +380,7 @@ def pedidos_convertir(payload, session, pedido_id: int):
 @requiere_permiso("cuentas.ver")
 def cobros_listar():
     consulta = select(Cobro)
-    cliente_id = _entero("cliente_id")
+    cliente_id = entero_de("cliente_id")
     if cliente_id:
         consulta = consulta.where(Cobro.cliente_id == cliente_id)
     estado = request.args.get("estado")
@@ -403,7 +399,8 @@ def cobros_listar():
         db.session,
         consulta,
         parametros_paginacion(),
-        lambda c: cuentas.serializar_cobro(db.session, c),
+        lambda pagina: cuentas.serializar_cobros(db.session, pagina),
+        por_lote=True,
     )
 
 

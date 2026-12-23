@@ -1,6 +1,6 @@
 """Contexto del usuario autenticado en el request actual.
 
-En la Etapa 4 la autenticación (Flask-Login) completa ``g.usuario_id`` en cada request.
+La autenticación (Flask-Login) completa ``g.usuario_id`` en cada request.
 Los servicios usan estas funciones en lugar de depender de Flask-Login directamente.
 """
 

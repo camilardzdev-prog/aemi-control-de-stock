@@ -6,8 +6,13 @@ p. ej. un UUID creado al abrir el formulario) y la reenvía en cada reintento.
 - Misma clave + mismo payload + mismo usuario/endpoint -> se devuelve la respuesta
   original SIN volver a ejecutar la operación.
 - Misma clave con otro payload (o de otro usuario/endpoint) -> 409.
-- Dos pedidos simultáneos con la misma clave: el segundo espera al primero (bloqueo de
-  la clave primaria en InnoDB), su transacción se revierte y devuelve la respuesta guardada.
+- Dos pedidos simultáneos con la misma clave: el segundo espera al primero en el primer
+  bloqueo que compartan (variantes, pedido, cliente o la clave misma) y después falla: por
+  la clave repetida o por una regla de negocio que el primero acaba de cambiar (sin stock,
+  pedido cerrado, venta ya anulada). Por eso, ante CUALQUIER error, se relee la clave en una
+  transacción nueva: si el primero confirmó, se devuelve su respuesta y no el error.
+- Si MySQL corta la conexión al confirmar, se consulta la clave para saber si quedó
+  registrada; si no hay certeza se informa 503 y el reintento con la misma clave es seguro.
 
 La operación de base y su clave se confirman juntas. Para correo, se confirma
 primero la reserva y luego se despacha fuera de los reintentos de MySQL.
@@ -17,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -25,12 +31,18 @@ from decimal import Decimal
 from typing import Any
 
 from flask import current_app
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.errors import ConflictoError, ValidacionError
+from app.errors import AppError, ConflictoError, ServicioNoDisponibleError, ValidacionError
 from app.models import Idempotencia
 from app.services.salida_correo import Lote
-from app.services.transacciones import ejecutar_transaccion
+from app.services.transacciones import REINTENTABLES, codigo_mysql, ejecutar_transaccion
+
+log = logging.getLogger(__name__)
+
+# MySQL cerró o perdió la conexión: no se sabe si la transacción llegó a confirmarse.
+CONEXION_PERDIDA = frozenset({2003, 2006, 2013, 2055})
 
 _PATRON_CLAVE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{7,79}$")
 
@@ -76,21 +88,68 @@ def _a_json(cuerpo: Any) -> Any:
 def _resolver_existente(
     existente: Idempotencia, *, usuario_id: int, endpoint: str, hash_: str
 ) -> ResultadoIdempotente:
-    if (
-        existente.usuario_id != usuario_id
-        or existente.endpoint != endpoint
-        or existente.hash_payload != hash_
-    ):
+    misma_operacion = existente.usuario_id == usuario_id and existente.endpoint == endpoint
+    reserva_correo = existente.estado_http == 202 and bool(
+        (existente.respuesta or {}).get("reserva_correo")
+    )
+    if not misma_operacion or existente.hash_payload != hash_:
+        # Al mismo usuario se le informa qué quedó registrado: si perdió la respuesta y
+        # editó los datos antes de reintentar, así puede recuperarlo sin duplicarlo.
         raise ConflictoError(
             "La clave de idempotencia ya se usó con otros datos. Generá una clave nueva.",
             code="clave_idempotencia_reutilizada",
+            details=(
+                {"registrada": existente.respuesta}
+                if misma_operacion and not reserva_correo
+                else None
+            ),
         )
-    if existente.estado_http == 202 and (existente.respuesta or {}).get("reserva_correo"):
+    if reserva_correo:
         raise ConflictoError(
             "Envío en curso o sin confirmación. Verificá la entrega antes de reenviar.",
             code="correo_pendiente",
         )
     return ResultadoIdempotente(existente.estado_http, existente.respuesta, repetida=True)
+
+
+def _recuperar(
+    exc: AppError | DBAPIError,
+    clave: str,
+    resolver: Callable[[Idempotencia], ResultadoIdempotente],
+) -> ResultadoIdempotente:
+    """La operación falló: si otra solicitud ya la registró con esta clave, su respuesta.
+
+    Si no, se lanza el error original (o 503 si la base no permitió completar o confirmar).
+    """
+
+    def _buscar(session: Session) -> ResultadoIdempotente | None:
+        existente = session.get(Idempotencia, clave, populate_existing=True)
+        return None if existente is None else resolver(existente)
+
+    try:
+        guardada = ejecutar_transaccion(_buscar)
+    except DBAPIError:
+        log.exception("No se pudo consultar la clave de idempotencia tras un error")
+        guardada = None
+    if guardada is not None:
+        return guardada
+    if isinstance(exc, DBAPIError):
+        codigo = codigo_mysql(exc)
+        if exc.connection_invalidated or codigo in CONEXION_PERDIDA:
+            log.error("Conexión con MySQL interrumpida (código %s)", codigo, exc_info=exc)
+            raise ServicioNoDisponibleError(
+                "Se interrumpió la conexión con la base de datos y no se pudo confirmar la "
+                "operación. Reintentá sin cambiar los datos: si ya se registró, no se repite.",
+                code="conexion_interrumpida",
+            ) from exc
+        if codigo in REINTENTABLES:
+            log.error("Bloqueo de MySQL sin resolver tras los reintentos (código %s)", codigo)
+            raise ServicioNoDisponibleError(
+                "Otra operación está usando los mismos datos. No se registró nada: esperá "
+                "unos segundos y reintentá.",
+                code="datos_ocupados",
+            ) from exc
+    raise exc
 
 
 def ejecutar_idempotente(
@@ -104,12 +163,13 @@ def ejecutar_idempotente(
     clave = validar_clave(clave)
     hash_ = hash_payload(payload)
 
+    def resolver(existente: Idempotencia) -> ResultadoIdempotente:
+        return _resolver_existente(existente, usuario_id=usuario_id, endpoint=endpoint, hash_=hash_)
+
     def _tx(session: Session) -> ResultadoIdempotente | Lote:
         existente = session.get(Idempotencia, clave, populate_existing=True)
         if existente is not None:
-            return _resolver_existente(
-                existente, usuario_id=usuario_id, endpoint=endpoint, hash_=hash_
-            )
+            return resolver(existente)
         estado_http, cuerpo = operacion(session)
         lote = cuerpo if isinstance(cuerpo, Lote) else None
         cuerpo = {"reserva_correo": True} if lote else _a_json(cuerpo)
@@ -128,11 +188,8 @@ def ejecutar_idempotente(
 
     try:
         resultado = ejecutar_transaccion(_tx)
-    except ConflictoError as exc:
-        restriccion = (exc.details or {}).get("restriccion") if exc.code == "duplicado" else None
-        if restriccion != "idempotencia.PRIMARY":
-            raise
-        resultado = ejecutar_transaccion(_tx)
+    except (AppError, DBAPIError) as exc:
+        return _recuperar(exc, clave, resolver)
 
     if not isinstance(resultado, Lote):
         return resultado
@@ -140,14 +197,21 @@ def ejecutar_idempotente(
     # Solo el ganador llega aquí, ya fuera del commit y de sus reintentos.
     entregas = resultado.despachar()
 
-    def cerrar(session: Session) -> ResultadoIdempotente:
+    # Nadie recibió nada: se informa el error en lugar de una respuesta.
+    error = resultado.error(entregas)
+
+    def cerrar(session: Session) -> ResultadoIdempotente | None:
         reserva = session.get(Idempotencia, clave, with_for_update=True, populate_existing=True)
         if not reserva or reserva.estado_http != 202 or reserva.hash_payload != hash_:
             raise ConflictoError("No se pudo confirmar el envío. Verificá la entrega.")
         cuerpo = _a_json(resultado.finalizar(session, entregas))
+        if error is not None and getattr(error, "incierto", False):
+            return None  # la reserva queda: esta clave no vuelve a enviar
         # La cuenta de aplicación tiene INSERT y DELETE, no UPDATE en idempotencia.
         session.delete(reserva)
         session.flush()
+        if error is not None:
+            return None  # fallo confirmado: la misma clave puede reintentar
         session.add(
             Idempotencia(
                 clave=clave,
@@ -160,4 +224,7 @@ def ejecutar_idempotente(
         )
         return ResultadoIdempotente(200, cuerpo, repetida=False)
 
-    return ejecutar_transaccion(cerrar)
+    cierre = ejecutar_transaccion(cerrar)
+    if error is not None:
+        raise error
+    return cierre

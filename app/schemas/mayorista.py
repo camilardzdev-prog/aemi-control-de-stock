@@ -101,6 +101,8 @@ class CotizacionEsquema(EsquemaBase):
 
 
 class PedidoNuevoEsquema(CotizacionEsquema):
+    # Como en ventas: el subtotal que vio quien confirma; si cambió, 409 total_cambio.
+    total_esperado = Dinero(load_default=None)
     valido_hasta = fields.Date(allow_none=True, load_default=None)
     reservar = fields.Boolean(load_default=False, **_bool)
     notas = _texto(500)
@@ -109,7 +111,11 @@ class PedidoNuevoEsquema(CotizacionEsquema):
 class ConvertirPedidoEsquema(EsquemaBase):
     metodo_pago = fields.String(required=True, validate=validate.OneOf(METODOS_PAGO))
     descuento = Dinero(load_default=None)
-    total_esperado = Dinero(load_default=None)
+    # Obligatorio (con o sin ``recalcular``): nadie registra un importe que no aceptó.
+    total_esperado = Dinero(
+        required=True,
+        error_messages={"required": "Falta el total que se le mostró a quien confirma."},
+    )
     recalcular = fields.Boolean(load_default=False, **_bool)
 
 

@@ -18,7 +18,6 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from app.errors import ValidacionError
 
 CENTAVO = Decimal("0.01")
-DECIMA = Decimal("0.1")
 CERO = Decimal("0.00")
 IMPORTE_MAXIMO = Decimal("999999999999.99")  # DECIMAL(14,2)
 PRECISION_INTERMEDIA = 40

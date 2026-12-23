@@ -3,6 +3,8 @@ que aplica permisos. El menú muestra a cada rol solo lo que puede usar."""
 
 from __future__ import annotations
 
+import re
+
 from flask import Response, g, redirect, render_template, request, url_for
 from flask_login import current_user
 
@@ -43,9 +45,15 @@ def _permitido(permisos: tuple[str, ...]) -> bool:
     return not permisos or any(puede(p) for p in permisos)
 
 
+_RUTA_INTERNA = re.compile(r"/(?!/)[^\\\x00-\x20\x7f]*")
+
+
 def _destino_seguro(valor: str | None) -> str:
-    """Solo rutas internas ("/algo"); evita redirecciones abiertas a otros sitios."""
-    if valor and valor.startswith("/") and not valor.startswith("//") and "\\" not in valor:
+    """Solo rutas internas ("/algo"); evita redirecciones abiertas a otros sitios.
+
+    Los navegadores descartan tabulaciones y saltos de línea: "/<tab>/sitio" es "//sitio".
+    """
+    if valor and _RUTA_INTERNA.fullmatch(valor):
         return valor
     return url_for("pages.inicio")
 

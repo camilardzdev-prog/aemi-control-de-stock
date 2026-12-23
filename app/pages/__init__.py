@@ -1,4 +1,4 @@
-"""Páginas HTML (armazones que consumen la API). Requieren sesión desde la Etapa 4."""
+"""Páginas HTML (armazones que consumen la API). Requieren sesión."""
 
 from flask import Blueprint
 

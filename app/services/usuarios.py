@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from functools import lru_cache
 
 from flask import current_app
@@ -31,6 +31,7 @@ from app.security import passwords
 from app.security.permisos import permisos_de
 from app.services import auditoria
 from app.services.transacciones import ejecutar_transaccion
+from app.tiempo import ahora_utc
 from app.validacion import normalizar_email
 
 
@@ -43,10 +44,6 @@ class DemasiadosIntentosError(AppError):
     status = 429
     code = "demasiados_intentos"
     message = "Demasiados intentos fallidos. Esperá unos minutos y volvé a intentar."
-
-
-def _ahora() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)  # la base guarda UTC sin zona
 
 
 @lru_cache(maxsize=1)
@@ -102,17 +99,18 @@ def autenticar(email: str, password: str) -> Usuario:
         )
         raise CredencialesInvalidasError()
 
-    if usuario.bloqueado_hasta and usuario.bloqueado_hasta > _ahora():
+    if usuario.bloqueado_hasta and usuario.bloqueado_hasta > ahora_utc():
         raise DemasiadosIntentosError()
 
-    if not usuario.activo or not passwords.verificar(usuario.password_hash, password):
+    # Se verifica siempre: saltearlo en una cuenta desactivada la delataría por el tiempo.
+    if not passwords.verificar(usuario.password_hash, password) or not usuario.activo:
 
         def _registrar_fallo(session: Session) -> None:
             u = _bloquear_para_actualizar(session, usuario.id)
             u.intentos_fallidos += 1
             bloqueada = u.intentos_fallidos >= cfg["LOGIN_MAX_INTENTOS"]
             if bloqueada:
-                u.bloqueado_hasta = _ahora() + timedelta(minutes=cfg["LOGIN_BLOQUEO_MINUTOS"])
+                u.bloqueado_hasta = ahora_utc() + timedelta(minutes=cfg["LOGIN_BLOQUEO_MINUTOS"])
                 u.intentos_fallidos = 0
             auditoria.registrar(
                 session,
@@ -129,7 +127,7 @@ def autenticar(email: str, password: str) -> Usuario:
         u = _bloquear_para_actualizar(session, usuario.id)
         u.intentos_fallidos = 0
         u.bloqueado_hasta = None
-        u.ultimo_login = _ahora()
+        u.ultimo_login = ahora_utc()
         if passwords.necesita_rehash(u.password_hash):
             u.password_hash = passwords.hashear(password)
         auditoria.registrar(session, "sesion.iniciar", "usuario", u.id, usuario_id=u.id)

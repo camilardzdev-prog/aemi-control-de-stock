@@ -8,7 +8,7 @@ se hace en el servidor; ocultar un botón en pantalla no es lo que protege los d
 |---|---|
 | **Administrador** | Dueño o responsable: todo, incluidos costos, usuarios y configuración |
 | **Empleado** | Atención general: vende, consulta y registra entradas de mercadería |
-| **Caja** | Solo vende y consulta ventas |
+| **Caja** | Vende y consulta ventas; ve clientes y saldos, y registra cobros de cuenta corriente |
 | **Depósito** | Mercadería: compras, ajustes, conteos y movimientos (sin costos históricos ni márgenes) |
 | **Auditor** | Solo lectura para control: ventas, movimientos, informes y auditoría, **nunca** costos ni márgenes |
 
@@ -43,7 +43,7 @@ y en la auditoría aparecen como "[oculto: requiere permiso para ver costos]".
 | `auditoria.ver` | Consultar el registro de auditoría | ✅ | ❌ | ❌ | ❌ | ✅ |
 | `clientes.ver` | Ver clientes y su historial de ventas y pedidos | ✅ | ✅ | ✅ | ❌ | ✅ |
 | `clientes.editar` | Crear y editar clientes (condición comercial y límite de crédito) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `precios.editar` | Crear listas de precios y escalas por cantidad; aplicar una lista a mano | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `precios.editar` | Crear listas de precios y escalas por cantidad; aplicar una lista a mano; descontar sin tope | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `pedidos.ver` | Consultar pedidos y presupuestos | ✅ | ✅ | ❌ | ✅ | ✅ |
 | `pedidos.registrar` | Crear, reservar, convertir en venta y cancelar pedidos | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `ventas.credito` | Vender a cuenta corriente | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -57,6 +57,14 @@ pedidos para preparar la mercadería; **Auditor** consulta clientes, pedidos y c
 a cuenta corriente, editar listas de precios y anular cobros queda solo para el
 administrador. Convertir un pedido en venta exige además `ventas.registrar`. Ninguna de
 estas pantallas muestra costos ni márgenes.
+
+## Descuentos
+
+Quien puede registrar ventas puede aplicar un descuento. **De fábrica no hay tope**: cualquier
+vendedor puede descontar hasta el 100 %. Para limitarlo, un administrador fija el máximo en
+Configuración → Políticas comerciales. El tope se controla en el servidor, tanto en ventas
+como al convertir pedidos, y no alcanza a quien tiene `precios.editar`. Cada descuento queda en
+la venta y en la auditoría, y cada cambio del tope también se audita.
 
 ## Sesiones
 

@@ -2,7 +2,10 @@
 
 - Credenciales: se escriben en un archivo de opciones temporal con permisos del usuario
   actual y se borran siempre; nunca van en la línea de comandos ni en el log.
-- El volcado incluye triggers y se verifica: tablas presentes y "Dump completed".
+- El volcado se verifica antes de publicarlo: todas las tablas y triggers del esquema una
+  sola vez, versión de migración y cierre "Dump completed". mysqldump termina sin error
+  aunque omita los triggers (cuenta sin privilegio TRIGGER): sin ellos la base restaurada
+  no movería el stock ni protegería el historial.
 - La restauración se hace a mano (ver docs/BACKUPS.md): es una operación destructiva que
   debe decidir y ejecutar una persona con la cuenta de administración de MySQL.
 """
@@ -20,10 +23,16 @@ from pathlib import Path
 from flask import current_app
 
 from app.config import ConfigError
-from app.models import Base
+from app.services import esquema
 
-TABLAS_ESPERADAS = frozenset(Base.metadata.tables) | {"alembic_version"}
+TABLAS_ESPERADAS = esquema.TABLAS
 _CREAR_TABLA = re.compile(rb"^CREATE TABLE `([^`]+)`")
+# mysqldump: /*!50003 CREATE*/ /*!50017 DEFINER=...*/ /*!50003 TRIGGER `nombre` BEFORE ...
+_CREAR_TRIGGER = re.compile(
+    rb"^(?:/\*!50003 )?CREATE(?:\*/)? .{0,300}?TRIGGER `([^`]+)` (BEFORE|AFTER) "
+    rb"(INSERT|UPDATE|DELETE) ON `([^`]+)`"
+)
+_VERSION = re.compile(rb"^INSERT INTO `alembic_version` .*?VALUES \('([^']+)'\)")
 RUTAS_MYSQLDUMP = (
     r"C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe",
     r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe",
@@ -61,13 +70,13 @@ def _citar(valor: str) -> str:
 
 
 def crear(destino: str | None = None) -> Path:
-    carpeta = Path(destino) if destino else Path(current_app.instance_path) / "backups"
+    carpeta = Path(destino) if destino else carpeta_predeterminada()
     carpeta.mkdir(parents=True, exist_ok=True)
     base = _requerido("DB_NAME")
     with tempfile.TemporaryDirectory(dir=carpeta, prefix=".respaldo-") as temporal:
         archivo = Path(temporal) / "volcado.part"
         _volcar(base, archivo)
-        _validar(archivo)
+        validar(archivo)
         nombre = f"{base}_{datetime.now():%Y%m%d_%H%M%S_%f}_{Path(temporal).name[-8:]}.sql"
         return archivo.replace(carpeta / nombre)
 
@@ -92,6 +101,10 @@ def _volcar(base: str, archivo: Path) -> None:
                 "--triggers",
                 "--no-tablespaces",
                 "--hex-blob",
+                # Con GTID activo, el valor por defecto (AUTO) exige RELOAD o FLUSH_TABLES a la
+                # cuenta de respaldos y agrega SET GTID_PURGED, que impide restaurar en el mismo
+                # servidor (error 3546). El respaldo es para recuperar datos, no para replicar.
+                "--set-gtid-purged=OFF",
                 "--default-character-set=utf8mb4",
                 f"--result-file={archivo}",
                 base,
@@ -111,8 +124,26 @@ def _volcar(base: str, archivo: Path) -> None:
         )
 
 
-def _validar(archivo: Path) -> None:
-    tablas = set()
+def carpeta_predeterminada() -> Path:
+    return Path(current_app.instance_path) / "backups"
+
+
+def ultimo() -> Path | None:
+    """Respaldo más reciente de la carpeta predeterminada (o None)."""
+    archivos = carpeta_predeterminada().glob("*.sql")
+    return max(archivos, key=lambda a: a.stat().st_mtime, default=None)
+
+
+def validar(archivo: Path) -> str:
+    """Comprueba que el volcado esté completo. Devuelve la versión de esquema que contiene.
+
+    Lanza ``RespaldoError`` si está truncado, le faltan tablas, triggers o la versión de
+    migración, o tiene algo repetido. No prueba que los datos sean recuperables: para eso
+    hay que restaurarlo en una base aparte (docs/BACKUPS.md).
+    """
+    tablas: set[str] = set()
+    triggers: dict[str, tuple[str, str, str]] = {}
+    version = None
     final = b""
     inicio = True
     with archivo.open("rb") as flujo:
@@ -123,11 +154,30 @@ def _validar(archivo: Path) -> None:
                 if nombre in tablas:
                     raise RespaldoError(f"Tabla repetida en el respaldo: {nombre}.")
                 tablas.add(nombre)
+            elif inicio and (match := _CREAR_TRIGGER.match(bloque)):
+                nombre, momento, evento, tabla = (
+                    g.decode("utf-8", errors="replace") for g in match.groups()
+                )
+                if nombre in triggers:
+                    raise RespaldoError(f"Trigger repetido en el respaldo: {nombre}.")
+                triggers[nombre] = (tabla, momento, evento)
+            elif inicio and (match := _VERSION.match(bloque)):
+                version = match[1].decode("utf-8", errors="replace")
             if bloque.strip():
                 final = bloque.strip() if inicio else b""
             inicio = bloque.endswith(b"\n")
+    if not final.startswith(b"-- Dump completed on "):
+        raise RespaldoError("Falta el cierre de mysqldump: está incompleto. No uses este respaldo.")
     faltan = sorted(TABLAS_ESPERADAS - tablas)
     if faltan:
         raise RespaldoError("Faltan tablas en el respaldo: " + ", ".join(faltan))
-    if not final.startswith(b"-- Dump completed on "):
-        raise RespaldoError("Falta el cierre de mysqldump. No uses este respaldo.")
+    problemas = esquema.diferencias_de_triggers(triggers)
+    if problemas:
+        raise RespaldoError(
+            f"Los triggers del respaldo no están completos ({'; '.join(problemas)}). Revisá que "
+            "la cuenta de respaldos tenga el privilegio TRIGGER (sql/grants.sql.template) y que "
+            "`flask stock verificar` no informe triggers faltantes en la base."
+        )
+    if version is None:
+        raise RespaldoError("El respaldo no indica la versión del esquema (alembic_version).")
+    return version

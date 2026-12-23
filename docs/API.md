@@ -1,7 +1,7 @@
 # API REST — convenciones
 
-Base: `/api/v1`. Todas las respuestas son JSON (UTF-8). La API es privada: desde la
-Etapa 4 todas las rutas, salvo `GET /api/v1/health`, requieren sesión iniciada.
+Base: `/api/v1`. Todas las respuestas son JSON (UTF-8). La API es privada: todas
+las rutas, salvo `GET /api/v1/health`, requieren sesión iniciada.
 
 ## Respuestas
 
@@ -82,13 +82,13 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `DELETE /api/v1/productos/{id}/imagen` | `productos.editar` | Quita la imagen |
 | `GET /api/v1/archivos/productos/{archivo}` | `productos.ver` | Imagen (solo con sesión) |
 
-| `POST /api/v1/movimientos` | según el tipo¹ | Lote `{tipo, motivo, items: [{variante_id, cantidad}]}` (idempotente, todo o nada) |
-| `POST /api/v1/movimientos/conteo` | `stock.ajustar` | `{variante_id, cantidad_contada, motivo}` → ajuste por la diferencia |
+| `POST /api/v1/movimientos` | según el tipo¹ | Lote `{tipo, motivo, items: [{variante_id, cantidad}]}` (idempotente, todo o nada). `reservas_comprometidas`: variantes que quedaron con menos stock que lo reservado |
+| `POST /api/v1/movimientos/conteo` | `stock.ajustar` | `{variante_id, cantidad_contada, motivo}` → ajuste por la diferencia (también informa `reservas_comprometidas`) |
 | `GET /api/v1/movimientos` | `movimientos.ver` | Historial: `tipo` (lista separada por comas), `producto_id`, `variante_id`, `usuario_id`, `q`, `desde`, `hasta` (AAAA-MM-DD, hora del negocio), `orden` (`fecha`, `id`, `cantidad`) |
 | `GET /api/v1/movimientos/{id}` | `movimientos.ver` | Detalle |
 | `GET /api/v1/stock/conciliacion` | `movimientos.ver` | `ok` y diferencias entre stock y movimientos |
 
-| `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID) |
+| `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID). 422 `descuento_excedido` si supera el tope configurado |
 | `GET /api/v1/ventas` | `ventas.ver` | Listado: `estado`, `metodo_pago`, `usuario_id`, `numero`, `q` (cliente), `semanas` (últimas N semanas) o `desde`/`hasta`, `orden` |
 | `GET /api/v1/ventas/{id}` | `ventas.ver` | Detalle (costos y margen solo con `productos.ver_costos`) |
 | `POST /api/v1/ventas/{id}/anular` | `ventas.anular` | `{motivo}` → movimientos compensatorios |
@@ -153,11 +153,12 @@ entero de la presentación). El cliente nunca envía precios.
 | `POST /api/v1/variantes/{id}/presentaciones` | `productos.editar` | `{nombre, factor (2..100000), codigo_barras?}` |
 | `PATCH /api/v1/presentaciones/{id}` | `productos.editar` | `nombre`, `codigo_barras`, `activo` (el factor no cambia: se crea otra) |
 | `POST /api/v1/ventas/cotizar` | `ventas.registrar` o `pedidos.registrar` | `{items, cliente_id?, lista_id?}` -> precio por línea (`origen_precio`: base, lista), subtotal y disponible (stock − reservas). No guarda nada |
-| `GET /api/v1/pedidos` | `pedidos.ver` | `estado`, `cliente_id`, `semanas` o `desde`/`hasta` |
-| `GET /api/v1/pedidos/{id}` | `pedidos.ver` | Detalle con ítems y stock actual |
-| `POST /api/v1/pedidos` | `pedidos.registrar` | `{items, cliente_id?, lista_id?, valido_hasta?, reservar?, notas?}` (Idempotency-Key UUID) |
+| `GET /api/v1/pedidos` | `pedidos.ver` | `estado`, `cliente_id`, `semanas` o `desde`/`hasta`. Cada fila indica `vencido` |
+| `GET /api/v1/pedidos/{id}` | `pedidos.ver` | Detalle con ítems (`activo`), stock actual y `vencido` |
+| `GET /api/v1/pedidos/{id}/cotizacion` | `pedidos.registrar` | Importe con los precios de hoy (lo que cobraría `recalcular`), junto al presupuestado. No guarda nada |
+| `POST /api/v1/pedidos` | `pedidos.registrar` | `{items, cliente_id?, lista_id?, valido_hasta?, reservar?, notas?, total_esperado?}` (Idempotency-Key UUID). 409 `total_cambio` si el importe ya no es ese |
 | `POST /api/v1/pedidos/{id}/reservar` · `/liberar` | `pedidos.registrar` | Reserva o libera el stock (409 si no alcanza) |
-| `POST /api/v1/pedidos/{id}/convertir` | `pedidos.registrar` + `ventas.registrar` | `{metodo_pago, descuento?, total_esperado?, recalcular?}` -> venta. 409 `presupuesto_vencido` si venció y no se pide `recalcular`; 409 `stock_insuficiente` |
+| `POST /api/v1/pedidos/{id}/convertir` | `pedidos.registrar` + `ventas.registrar` | `{metodo_pago, total_esperado, descuento?, recalcular?}` -> venta. `total_esperado` es obligatorio: el importe final que aceptó quien confirma; si no coincide, 409 `total_cambio` y el pedido no se toca. 409 `presupuesto_vencido` si venció y no se pide `recalcular`; 409 `stock_insuficiente` |
 | `POST /api/v1/pedidos/{id}/cancelar` | `pedidos.registrar` | `{motivo}` |
 | `GET /api/v1/cobros` | `cuentas.ver` | `cliente_id`, `estado`, `semanas` o `desde`/`hasta` |
 | `POST /api/v1/cobros` | `cobros.registrar` | `{cliente_id, importe, metodo_pago, referencia?, notas?, imputaciones?}`; sin imputaciones se aplica a las ventas más antiguas (Idempotency-Key UUID) |
@@ -188,7 +189,8 @@ Todo en la zona horaria del negocio y solo con ventas confirmadas.
 | `GET /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` y `audiencias` (`con_costos` / `sin_costos` según el rol actual) |
 | `PUT /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` (solo emails de usuarios activos) |
 | `GET /api/v1/resumen-diario/vista-previa` | `configuracion.administrar` | `fecha` opcional (AAAA-MM-DD, por defecto ayer): un mensaje por audiencia |
-| `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, un mismo día no se reenvía |
+| `GET` · `PUT /api/v1/configuracion/politicas` | `configuracion.administrar` | `descuento_maximo_porcentaje` (0 a 100 o `null` = sin tope) y `liberar_reservas_vencidas` |
+| `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, llega solo a quienes falta (ver «Reintentos de correo») |
 
 | `GET /api/v1/configuracion/negocio` | `configuracion.administrar` | `negocio` (`nombre`, `cuit`) y `moneda` (`codigo`, `simbolo`, separadores) |
 | `PUT /api/v1/configuracion/negocio` | `configuracion.administrar` | `{nombre, cuit?}` (CUIT validado). Auditado con antes/después |
@@ -232,6 +234,27 @@ La protección de la clave dura hasta la depuración configurada de idempotencia
 
 La cola se procesa dentro de la petición. La reserva es persistente y el mensaje se
 mantiene en memoria. Si se interrumpe el proceso no se reenvía automáticamente.
-Un resumen diario reservado sin confirmación requiere verificar cada audiencia antes
-de usar --forzar, que vuelve a enviar a todas. La consola de avisos de stock y pruebas
-considera cada invocación independiente.
+
+El resultado depende de lo que se sepa de la entrega (campo `estado` de cada envío):
+
+| `estado` | Qué pasó | Reintento |
+|---|---|---|
+| `enviado` | El servidor aceptó el mensaje para todos | No hace falta |
+| `parcial` | Rechazó algunas direcciones: `rechazados` trae `email` y `codigo` SMTP | Resumen diario: el siguiente envío va solo a los rechazados |
+| `fallido` | Rechazado o cortado **antes** de transmitir el mensaje: no lo recibió nadie | Seguro, incluso con la misma Idempotency-Key |
+| `incierto` | Se cortó al transmitir o antes de la respuesta final: puede haber llegado | Nunca automático. 503 `entrega_incierta` y luego 409 `correo_pendiente` |
+| `archivado` / `desactivado` | `MAIL_MODO` no envía | — |
+
+Si ningún mensaje salió, la respuesta es el error; si salió alguno, es 200 con el detalle de
+cada uno en `envios`. Un error al cerrar la conexión (QUIT) después de la aceptación no
+cuenta como fallo.
+
+El resumen diario guarda el resultado por persona apenas termina cada correo. Volver a
+enviarlo alcanza a quienes falta con fallo confirmado; no a quienes lo recibieron ni a los
+inciertos (`omitidos_sin_confirmar`). Si no queda nadie, responde `enviado: false` con
+`motivo` y `puede_forzar: true`; `forzar` (o `--forzar`) reenvía a todos.
+
+`flask stock avisar-stock` envía el aviso una vez por día, aunque se ejecute dos veces a la
+vez; `--forzar` lo repite. El botón de Configuración y `flask stock probar-correo` son
+pedidos explícitos: cada uno es un envío nuevo. El aviso detalla hasta 500 productos, dice
+cuántos faltan y cuenta el total; los pedidos a proveedores van completos.

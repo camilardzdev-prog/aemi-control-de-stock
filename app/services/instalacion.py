@@ -7,7 +7,6 @@ Se niega a ejecutarse si el sistema ya fue instalado (no sobrescribe nada).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Engine
@@ -18,6 +17,7 @@ from app.errors import ConflictoError, ValidacionError
 from app.models import Configuracion, Usuario
 from app.security import passwords
 from app.services import auditoria
+from app.tiempo import ahora_utc
 from app.validacion import moneda_valida, normalizar_cuit, normalizar_email, zona_horaria_valida
 
 CLAVES_CONFIGURACION = ("negocio", "moneda", "regional", "instalacion")
@@ -136,7 +136,7 @@ def instalar(session: Session, datos: DatosInstalacion, *, version: str) -> Usua
             code="ya_instalado",
         )
     datos = validar(datos)
-    ahora = datetime.now(UTC).replace(tzinfo=None)
+    ahora = ahora_utc()
 
     admin = Usuario(
         nombre=datos.admin_nombre,

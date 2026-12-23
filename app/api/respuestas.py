@@ -92,7 +92,9 @@ def paginado(
     serializar: Callable[[Any], Any],
     *,
     escalares: bool = True,
+    por_lote: bool = False,
 ):
+    """Página de ``consulta``. Con ``por_lote``, ``serializar`` recibe la página entera."""
     total = session.scalar(select(func.count()).select_from(consulta.order_by(None).subquery()))
     pagina = consulta.limit(paginacion.por_pagina).offset(paginacion.offset)
     filas = session.scalars(pagina).all() if escalares else session.execute(pagina).all()
@@ -102,4 +104,5 @@ def paginado(
         "total": total,
         "paginas": math.ceil(total / paginacion.por_pagina) if total else 0,
     }
-    return jsonify({"data": [serializar(f) for f in filas], "meta": meta}), 200
+    datos = serializar(list(filas)) if por_lote else [serializar(f) for f in filas]
+    return jsonify({"data": datos, "meta": meta}), 200

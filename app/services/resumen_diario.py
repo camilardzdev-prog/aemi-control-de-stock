@@ -6,13 +6,17 @@
   versión con costo y margen; el resto, la versión sin costos. Son dos correos distintos,
   así una dirección sin permiso nunca recibe los costos, ni siquiera en copia oculta.
 - Un usuario desactivado deja de recibirlo aunque siga en la lista.
-- Cada día se envía una sola vez (queda registrado en la auditoría); ``forzar`` reenvía.
+- Cada persona recibe el resumen de un día una sola vez. La auditoría guarda, por correo, a
+  quiénes les llegó, a quiénes no y de quiénes no hay certeza (por id de usuario). Volver a
+  enviar alcanza solo a quienes falta y el fallo está confirmado; ``forzar`` reenvía a todos.
 - La configuración (activo, destinatarios) vive en la tabla ``configuracion``, clave
   ``resumen_diario``: no requiere cambios de esquema.
 """
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from flask import current_app, render_template
@@ -30,6 +34,7 @@ from app.validacion import normalizar_email
 CLAVE = "resumen_diario"
 POR_DEFECTO = {"activo": False, "destinatarios": []}
 ACCION = "aviso.resumen_diario"
+RESERVA = "aviso.reserva_resumen"
 PERMISO_COSTOS = "productos.ver_costos"
 MAX_PRODUCTOS = 5
 
@@ -136,13 +141,16 @@ def datos_del_dia(session: Session, fecha: date, *, ver_costos: bool) -> dict:
     }
 
 
-def armar(session: Session, fecha: date) -> list[tuple[str, correo.Mensaje]]:
+def armar(
+    session: Session, fecha: date, *, excluir: frozenset[str] = frozenset()
+) -> list[tuple[str, correo.Mensaje]]:
     """Un mensaje por audiencia que tenga destinatarios: [(audiencia, mensaje), ...]."""
     negocio = avisos.nombre_negocio(session)
     responder_a = avisos.obtener_configuracion(session)["responder_a"]
     moneda = _formato_moneda(session)
     mensajes = []
-    for audiencia, emails in destinatarios_por_audiencia(session).items():
+    for audiencia, configurados in destinatarios_por_audiencia(session).items():
+        emails = [e for e in configurados if e not in excluir]
         if not emails:
             continue
         contexto = {
@@ -167,19 +175,46 @@ def armar(session: Session, fecha: date) -> list[tuple[str, correo.Mensaje]]:
     return mensajes
 
 
-def ya_enviado(session: Session, fecha: date) -> bool:
-    return (
-        session.scalar(
-            select(func.count())
-            .select_from(Auditoria)
-            .where(
-                Auditoria.entidad == CLAVE,
-                Auditoria.entidad_id == int(fecha.strftime("%Y%m%d")),
-                Auditoria.accion == ACCION,
-            )
+@dataclass(frozen=True)
+class EstadoDia:
+    """Qué pasó con el resumen de un día, por usuario, según la auditoría."""
+
+    recibido: frozenset[int]
+    incierto: frozenset[int]
+    # Registros anteriores a guardar el resultado por persona: valen para todos.
+    anterior: str | None = None  # "enviado" | "incierto"
+
+
+def estado_del_dia(session: Session, fecha: date) -> EstadoDia:
+    recibido: set[int] = set()
+    # Reservas sin resolver de cada persona: un reenvío que falló no aclara el anterior.
+    dudas: Counter[int] = Counter()
+    anterior = None
+    registros = session.execute(
+        select(Auditoria.accion, Auditoria.datos_despues)
+        .where(
+            Auditoria.entidad == CLAVE,
+            Auditoria.entidad_id == _dia(fecha),
+            Auditoria.accion.in_((ACCION, RESERVA)),
         )
-        > 0
+        .order_by(Auditoria.id)
     )
+    for accion, datos in registros:
+        datos = datos or {}
+        if "usuarios" not in datos:
+            anterior = "enviado" if accion == ACCION else anterior or "incierto"
+        elif accion == RESERVA:
+            dudas.update(datos["usuarios"])
+        elif datos["estado"] != "incierto":
+            dudas.subtract(datos["usuarios"])
+            recibido |= set(datos["recibieron"])
+    # Un reenvío forzado que quedó en duda no cambia que ya lo había recibido.
+    incierto = frozenset(uid for uid, n in dudas.items() if n > 0) - recibido
+    return EstadoDia(frozenset(recibido), incierto, anterior)
+
+
+def _dia(fecha: date) -> int:
+    return int(fecha.strftime("%Y%m%d"))
 
 
 def vista_previa(session: Session, fecha: date) -> dict:
@@ -198,56 +233,91 @@ def vista_previa(session: Session, fecha: date) -> dict:
     }
 
 
+def _no_enviado(motivo: str, *, puede_forzar: bool = False) -> dict:
+    return {"enviado": False, "motivo": motivo, "puede_forzar": puede_forzar}
+
+
 def enviar(
     session: Session, fecha: date, *, forzar: bool = False, usuario_id: int | None = None
 ) -> Lote | dict:
     """Serializar las reservas de un mismo día, incluso entre API y tarea programada."""
-    dia = int(fecha.strftime("%Y%m%d"))
     session.get(Configuracion, CLAVE, with_for_update=True, populate_existing=True)
-    if not forzar and ya_enviado(session, fecha):
-        return {"enviado": False, "motivo": f"El resumen del {fecha:%d/%m/%Y} ya se envió."}
-    if not forzar and session.scalar(
-        select(Auditoria.id)
-        .where(
-            Auditoria.entidad == CLAVE,
-            Auditoria.entidad_id == dia,
-            Auditoria.accion == "aviso.reserva_resumen",
+    grupos = destinatarios_por_audiencia(session)
+    emails = [e for grupo in grupos.values() for e in grupo]
+    ids = {email: u.id for email, u in _usuarios_por_email(session, emails).items()}
+    if not ids:
+        return _no_enviado("No hay destinatarios activos configurados.")
+    ya_se_envio = f"El resumen del {fecha:%d/%m/%Y} ya se envió."
+    sin_confirmar = "Envío pendiente o incierto. Verificá si llegó antes de forzar."
+    excluir: frozenset[str] = frozenset()
+    estado = estado_del_dia(session, fecha)
+    if not forzar:
+        if estado.anterior:
+            return _no_enviado(
+                ya_se_envio if estado.anterior == "enviado" else sin_confirmar, puede_forzar=True
+            )
+        excluir = frozenset(
+            e for e, uid in ids.items() if uid in estado.recibido or uid in estado.incierto
         )
-        .limit(1)
-    ):
-        return {"enviado": False, "motivo": "Envío pendiente o incierto. Verificá antes de forzar."}
-    mensajes = armar(session, fecha)
-    if not mensajes:
-        return {"enviado": False, "motivo": "No hay destinatarios activos configurados."}
-    if current_app.config["MAIL_MODO"] != "desactivado":
-        auditoria.registrar(session, "aviso.reserva_resumen", CLAVE, dia, usuario_id=usuario_id)
+        if len(excluir) == len(ids):
+            hay_dudas = any(uid in estado.incierto for uid in ids.values())
+            return _no_enviado(sin_confirmar if hay_dudas else ya_se_envio, puede_forzar=True)
+    sin_certeza = sorted(e for e in excluir if ids[e] in estado.incierto)
+    mensajes = armar(session, fecha, excluir=excluir)
+    registra = current_app.config["MAIL_MODO"] != "desactivado"
 
-    def finalizar(session, entregas):
-        resultados = [
-            {
-                "audiencia": audiencia,
-                "modo": r.modo,
-                "enviado": r.enviado,
-                "destinatarios": r.destinatarios,
-            }
-            for (audiencia, _), r in zip(mensajes, entregas, strict=True)
-        ]
-        modo = resultados[0]["modo"]
-        if modo != "desactivado":  # con el correo desactivado no cuenta como enviado
+    def usuarios(indice: int) -> list[int]:
+        return sorted(ids[e] for e in mensajes[indice][1].destinatarios)
+
+    if registra:
+        for indice, (audiencia, _) in enumerate(mensajes):
             auditoria.registrar(
                 session,
-                ACCION,
+                RESERVA,
                 CLAVE,
-                int(fecha.strftime("%Y%m%d")),
-                despues={"fecha": fecha.isoformat(), "envios": resultados, "forzado": forzar},
+                _dia(fecha),
+                despues={"audiencia": audiencia, "usuarios": usuarios(indice)},
                 usuario_id=usuario_id,
             )
+
+    def registrar(session: Session, indice: int, resultado: correo.ResultadoEnvio) -> None:
+        if not registra:  # con el correo desactivado no cuenta como enviado
+            return
+        rechazados = {email for email, _ in resultado.rechazados}
+        recibieron = (
+            []
+            if resultado.error
+            else sorted(ids[e] for e in mensajes[indice][1].destinatarios if e not in rechazados)
+        )
+        auditoria.registrar(
+            session,
+            ACCION,
+            CLAVE,
+            _dia(fecha),
+            despues={
+                "fecha": fecha.isoformat(),
+                "audiencia": mensajes[indice][0],
+                "forzado": forzar,
+                "usuarios": usuarios(indice),
+                "recibieron": recibieron,
+                **resultado.detalle(),
+            },
+            usuario_id=usuario_id,
+        )
+
+    def finalizar(session: Session, entregas: list[correo.ResultadoEnvio]) -> dict:
+        envios = [
+            {"audiencia": audiencia, **r.detalle()}
+            for (audiencia, _), r in zip(mensajes, entregas, strict=True)
+        ]
+        modo = entregas[0].modo
         return {
-            "enviado": any(r["enviado"] for r in resultados),
+            "enviado": any(e["enviado"] for e in envios),
             "modo": modo,
             "fecha": fecha,
-            "envios": resultados,
-            "motivo": "MAIL_MODO=desactivado: no se envió nada." if modo == "desactivado" else None,
+            "envios": envios,
+            "omitidos_sin_confirmar": sin_certeza,
+            "motivo": None if registra else "MAIL_MODO=desactivado: no se envió nada.",
         }
 
-    return Lote([m for _, m in mensajes], finalizar)
+    return Lote([m for _, m in mensajes], finalizar, registrar)

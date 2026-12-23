@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from flask import request
 from sqlalchemy import or_
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
-from app.api.fechas import rango_por_semanas
+from app.api.parametros import entero_de, rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
@@ -19,7 +19,7 @@ from app.schemas import cargar
 from app.schemas.movimientos import ConteoEsquema, MovimientoNuevoEsquema
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import conciliacion, stock
+from app.services import conciliacion, reservas, stock
 from app.services.catalogo import patron_like
 
 
@@ -56,6 +56,9 @@ def movimientos_registrar(payload, session):
             }
             for m in movimientos
         ],
+        "reservas_comprometidas": reservas.comprometidas(
+            session, [m.variante_id for m in movimientos]
+        ),
     }
 
 
@@ -78,27 +81,8 @@ def movimientos_conteo(payload, session):
         "cantidad_contada": contado,
         "diferencia": contado - anterior,
         "movimiento_id": movimiento.id if movimiento else None,
+        "reservas_comprometidas": reservas.comprometidas(session, [datos["variante_id"]]),
     }
-
-
-def _fecha(nombre: str) -> date | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return None
-    try:
-        return date.fromisoformat(valor)
-    except ValueError:
-        raise ValidacionError(details={"campos": {nombre: "Formato AAAA-MM-DD."}}) from None
-
-
-def _entero(nombre: str) -> int | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return None
-    try:
-        return int(valor)
-    except ValueError:
-        raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}}) from None
 
 
 def historial_filtrado():
@@ -119,7 +103,7 @@ def historial_filtrado():
         ("producto_id", Variante.producto_id),
         ("usuario_id", MovimientoStock.usuario_id),
     ):
-        valor = _entero(parametro)
+        valor = entero_de(parametro)
         if valor is not None:
             consulta = consulta.where(columna == valor)
 

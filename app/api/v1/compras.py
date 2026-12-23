@@ -6,7 +6,7 @@ from flask import request
 from sqlalchemy import func, or_, select
 
 from app.api.decoradores import idempotente
-from app.api.fechas import rango_por_semanas
+from app.api.parametros import rango_por_semanas
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1.ventas import clave_uuid
@@ -23,7 +23,7 @@ from app.schemas.operaciones import (
 )
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import compras, idempotencia, stock
+from app.services import compras, idempotencia, reservas, stock
 from app.services.catalogo import patron_like
 
 
@@ -206,4 +206,8 @@ def compras_anular(payload, session, compra_id: int):
     compra = compras.anular_compra(
         session, compra_id, datos["motivo"], usuario_id=usuario_actual_id()
     )
-    return 200, compras.serializar_compra(session, compra)
+    datos = compras.serializar_compra(session, compra)
+    datos["reservas_comprometidas"] = reservas.comprometidas(
+        session, [i["variante_id"] for i in datos["items"]]
+    )
+    return 200, datos

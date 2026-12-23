@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -27,13 +26,10 @@ from app.models import (
     Variante,
     Venta,
 )
-from app.services import auditoria, clientes, numeracion, precios, reservas, stock
+from app.services import auditoria, clientes, numeracion, politicas, precios, reservas, stock
+from app.tiempo import ahora_utc
 
 CERO = Decimal("0.00")
-
-
-def _ahora() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def crear_venta(
@@ -48,16 +44,23 @@ def crear_venta(
     lista: ListaPrecios | None = None,
     precios_fijos: dict[int, Decimal] | None = None,
     excluir_pedido_id: int | None = None,
+    permitir_inactivos: bool = False,
+    sin_tope_descuento: bool = False,
 ) -> Venta:
     """Registra una venta (también la usa la conversión de pedidos).
 
     Orden de bloqueos fijo: variantes -> cliente -> secuencia (ver services/numeracion).
-    ``lista``/``precios_fijos``/``excluir_pedido_id`` los usa solo la conversión de un
-    pedido: precios cotizados y su propia reserva no cuentan contra el disponible.
+    ``lista``/``precios_fijos``/``excluir_pedido_id``/``permitir_inactivos`` los usa solo la
+    conversión de un pedido: precios cotizados, su propia reserva no cuenta contra el
+    disponible y lo ya reservado se puede entregar aunque después se haya desactivado.
+    Con ``precios_fijos`` la venta guarda ``lista`` tal cual (aunque sea None): es la lista
+    con la que se cotizó, no la que el cliente tenga hoy.
     """
     items = datos["items"]
     variantes = stock.bloquear_variantes(session, [i["variante_id"] for i in items])
-    lineas = precios.lineas_desde_items(session, items, variantes)
+    lineas = precios.lineas_desde_items(
+        session, items, variantes, permitir_inactivos=permitir_inactivos
+    )
 
     cliente = None
     if datos.get("cliente_id") is not None:
@@ -66,7 +69,7 @@ def crear_venta(
             raise ValidacionError(
                 details={"campos": {"cliente_id": ["El cliente está desactivado."]}}
             )
-    if lista is None:
+    if lista is None and precios_fijos is None:
         lista = precios.resolver_lista(
             session,
             lista_id=datos.get("lista_id"),
@@ -84,14 +87,14 @@ def crear_venta(
     descuento = datos.get("descuento") or CERO
     if descuento > subtotal:
         raise ValidacionError(details={"campos": {"descuento": ["No puede superar el subtotal."]}})
+    if descuento and not sin_tope_descuento:
+        politicas.validar_descuento(session, descuento, subtotal)
     total = subtotal - descuento
-    esperado = datos.get("total_esperado")
-    if esperado is not None and esperado != total:
-        raise ConflictoError(
-            "El total cambió (se actualizaron precios). Revisá la venta y confirmá de nuevo.",
-            code="total_cambio",
-            details={"total_esperado": esperado, "total_actual": total},
-        )
+    precios.exigir_total(
+        datos.get("total_esperado"),
+        total,
+        "El total cambió (se actualizaron precios). Revisá la venta y confirmá de nuevo.",
+    )
 
     if datos["metodo_pago"] == "cuenta_corriente":
         _validar_cuenta_corriente(session, cliente, total, puede_credito=puede_credito)
@@ -99,7 +102,7 @@ def crear_venta(
     venta = Venta(
         numero=numeracion.siguiente_numero(session, "venta"),
         usuario_id=usuario_id,
-        fecha=_ahora(),
+        fecha=ahora_utc(),
         cliente_nombre=datos.get("cliente_nombre") or (cliente.nombre if cliente else None),
         cliente_id=cliente.id if cliente else None,
         lista_id=lista.id if lista else None,
@@ -190,6 +193,25 @@ def _validar_cuenta_corriente(session: Session, cliente, total: Decimal, *, pued
 
 
 def anular_venta(session: Session, venta_id: int, motivo: str, *, usuario_id: int) -> Venta:
+    """Bloquea en el mismo orden que ventas y cobros: variantes -> cliente -> venta.
+
+    Con la venta primero, una venta, un cobro y una anulación simultáneos del mismo cliente
+    formaban un ciclo (deadlock). Los ítems y el cliente de una venta no cambian: se pueden
+    leer antes de bloquear; el estado se lee ya con todo bloqueado.
+    """
+    detalles = session.scalars(
+        select(DetalleVenta)
+        .where(DetalleVenta.venta_id == venta_id)
+        .order_by(DetalleVenta.variante_id)
+    ).all()
+    stock.bloquear_variantes(session, [d.variante_id for d in detalles])
+    cliente_id = session.scalar(
+        select(Venta.cliente_id).where(
+            Venta.id == venta_id, Venta.metodo_pago == "cuenta_corriente"
+        )
+    )
+    if cliente_id is not None:
+        clientes.bloquear(session, cliente_id)
     venta = session.execute(
         select(Venta)
         .where(Venta.id == venta_id)
@@ -209,12 +231,6 @@ def anular_venta(session: Session, venta_id: int, motivo: str, *, usuario_id: in
                 code="venta_con_cobros",
             )
 
-    detalles = session.scalars(
-        select(DetalleVenta)
-        .where(DetalleVenta.venta_id == venta.id)
-        .order_by(DetalleVenta.variante_id)
-    ).all()
-    stock.bloquear_variantes(session, [d.variante_id for d in detalles])
     for detalle in detalles:
         stock.registrar_movimiento(
             session,
@@ -229,7 +245,7 @@ def anular_venta(session: Session, venta_id: int, motivo: str, *, usuario_id: in
         )
     venta.estado = "anulada"
     venta.anulada_por = usuario_id
-    venta.anulada_en = _ahora()
+    venta.anulada_en = ahora_utc()
     venta.motivo_anulacion = motivo
     session.flush()
     auditoria.registrar(

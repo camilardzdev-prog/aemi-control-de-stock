@@ -12,7 +12,7 @@ por triggers. Para archivarlos se exportan (Excel/CSV); no se borran.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from flask import current_app
@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.errors import ValidacionError
 from app.models import Configuracion, Idempotencia
 from app.services import auditoria
+from app.tiempo import ahora_utc
 
 CLAVE = "retencion"
 POR_DEFECTO = {"idempotencia_dias": 30, "correos_archivo_dias": 30, "logs_dias": 90}
@@ -83,7 +84,7 @@ def _archivos_viejos(carpeta: Path, patron: str, dias: int) -> list[Path]:
 
 def depurar(session: Session, *, simular: bool = False) -> dict:
     config = obtener(session)
-    corte = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=config["idempotencia_dias"])
+    corte = ahora_utc() - timedelta(days=config["idempotencia_dias"])
     claves = session.scalar(
         select(func.count()).select_from(Idempotencia).where(Idempotencia.creado_en < corte)
     )

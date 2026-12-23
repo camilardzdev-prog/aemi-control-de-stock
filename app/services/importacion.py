@@ -5,6 +5,9 @@ Reglas:
   código de barras o nombre de producto que ya existe se informa como error de la fila.
 - Filas con el mismo ``nombre`` forman un producto; si son varias (o traen atributos),
   son sus variantes y cada una necesita atributos distintos.
+- "Mismo" nombre, SKU, código o categoría es lo que MySQL considera igual (no distingue
+  mayúsculas ni acentos: Bazar y Bazár). Se le pregunta a la base (``ClavesDeLaBase``), así
+  la vista previa informa lo mismo que después permite la confirmación.
 - Un producto se importa completo o no se importa (si una de sus filas tiene errores).
 - Por defecto, si hay cualquier error no se importa nada; con ``omitir_filas_con_error``
   se importan solo los productos sin errores.
@@ -15,22 +18,24 @@ Reglas:
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 
 from marshmallow import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
-from app.models import Categoria, Importacion, Producto, Variante
+from app.models import Categoria, Importacion, Presentacion, Producto, Variante
 from app.schemas import Dinero
 from app.schemas.catalogo import MAX_STOCK, PATRON_CODIGO_BARRAS, PATRON_SKU
 from app.services import auditoria, catalogo
 from app.services.planillas import TablaLeida
+from app.tiempo import ahora_utc
 
 # (columna, obligatoria, descripción para la plantilla)
 COLUMNAS = [
@@ -103,6 +108,9 @@ class FilaImportada:
     datos: dict
     errores: list[ErrorFila] = field(default_factory=list)
 
+    def error(self, columna: str | None, mensaje: str) -> None:
+        self.errores.append(ErrorFila(self.numero, columna, mensaje))
+
 
 @dataclass
 class Grupo:
@@ -111,6 +119,7 @@ class Grupo:
     filas: list[FilaImportada]
     descripcion: str | None = None
     categoria: str | None = None
+    clave_categoria: str | None = None
     tiene_variantes: bool = False
 
     @property
@@ -121,7 +130,8 @@ class Grupo:
 @dataclass
 class Resultado:
     grupos: list[Grupo]
-    categorias_a_crear: list[str]
+    categorias_a_crear: dict[str, str]  # clave -> nombre
+    categorias: dict[str, int]  # clave -> id de las que ya existen
     filas_total: int
 
     @property
@@ -141,6 +151,7 @@ class Resultado:
     def resumen(self, *, muestra: int = 20) -> dict:
         validos = self.grupos_validos
         errores = self.errores
+        usadas = {g.clave_categoria for g in validos}
         return {
             "filas_total": self.filas_total,
             "filas_validas": self.filas_validas,
@@ -150,11 +161,9 @@ class Resultado:
             "unidades_iniciales": sum(
                 f.datos.get("stock_inicial", 0) for g in validos for f in g.filas
             ),
-            "categorias_a_crear": [
-                c
-                for c in self.categorias_a_crear
-                if any((g.categoria or "").casefold() == c.casefold() for g in validos)
-            ],
+            "categorias_a_crear": sorted(
+                nombre for clave, nombre in self.categorias_a_crear.items() if clave in usadas
+            ),
             "errores": [e.a_dict() for e in errores[:MAX_ERRORES_GUARDADOS]],
             "errores_omitidos": max(0, len(errores) - MAX_ERRORES_GUARDADOS),
             "muestra": [
@@ -258,7 +267,7 @@ def parsear_atributos(texto: str | None) -> dict | None:
 def _leer_fila(numero: int, valores: list[Any], indices: dict[str, int]) -> FilaImportada:
     crudo = {col: valores[i] for col, i in indices.items()}
     fila = FilaImportada(numero, {})
-    error = lambda col, msj: fila.errores.append(ErrorFila(numero, col, msj))  # noqa: E731
+    error = fila.error
 
     nombre = _texto(crudo.get("nombre"))
     if not nombre:
@@ -314,179 +323,207 @@ def _leer_fila(numero: int, valores: list[Any], indices: dict[str, int]) -> Fila
     return fila
 
 
-# ------------------------------------------------------------------ validación completa
-def validar(session: Session, tabla: TablaLeida, *, crear_categorias: bool) -> Resultado:
-    indices = mapear_encabezados(tabla.encabezados)
-    filas = [_leer_fila(numero, valores, indices) for numero, valores in tabla.filas]
+# ------------------------------------------------------------------ comparación
+class ClavesDeLaBase:
+    """Clave de comparación de un texto: dos textos la comparten si para MySQL son iguales.
 
-    # Duplicados dentro del archivo
+    Reproducir la collation en Python (acentos, ñ, ß, ligaduras) sería otra fuente de
+    diferencias con los índices únicos: la agrupación la hace el servidor, en una consulta.
+    """
+
+    def __init__(self, session: Session, textos: Iterable[str | None]):
+        unicos = sorted({t for t in textos if t})
+        self._claves: dict[str, str] = {}
+        if not unicos:
+            return
+        filas = session.execute(
+            text(
+                "SELECT t.i, MIN(t.i) OVER (PARTITION BY t.v COLLATE utf8mb4_0900_ai_ci) "
+                "FROM JSON_TABLE(:textos, '$[*]' COLUMNS (i FOR ORDINALITY, "
+                "v VARCHAR(255) CHARACTER SET utf8mb4 PATH '$' ERROR ON ERROR)) AS t"
+            ),
+            {"textos": json.dumps(unicos)},
+        )
+        self._claves = {unicos[i - 1]: unicos[primero - 1] for i, primero in filas}
+
+    def __call__(self, texto: str | None) -> str | None:
+        return self._claves[texto] if texto else None
+
+
+# ------------------------------------------------------------------ validación completa
+LARGOS = {"sku": 64, "codigo_barras": 64, "nombre": 160, "categoria": 80}
+
+
+@dataclass
+class DatosDeLaBase:
+    """Lo que ya existe y coincide con el archivo, expresado en claves de comparación."""
+
+    claves: ClavesDeLaBase
+    skus: set[str]
+    codigos: set[str]
+    codigos_de_bultos: set[str]
+    nombres: set[str]
+    categorias: dict[str, Categoria]
+
+    def clave(self, campo: str, valor: str | None) -> str | None:
+        # Un valor más largo que la columna ya tiene su error: se compara tal cual.
+        return valor if valor is None or len(valor) > LARGOS[campo] else self.claves(valor)
+
+    def clave_de(self, fila: FilaImportada, campo: str) -> str | None:
+        return self.clave(campo, fila.datos.get(campo))
+
+
+def _consultar_base(session: Session, filas: list[FilaImportada]) -> DatosDeLaBase:
+    buscados = {
+        campo: {v for f in filas if (v := f.datos.get(campo)) and len(v) <= largo}
+        for campo, largo in LARGOS.items()
+    }
+
+    def existentes(columna, valores: set[str]) -> set[str]:
+        return set(session.scalars(select(columna).where(columna.in_(valores))))
+
+    skus = existentes(Variante.sku, buscados["sku"])
+    codigos = existentes(Variante.codigo_barras, buscados["codigo_barras"])
+    codigos_de_bultos = existentes(Presentacion.codigo_barras, buscados["codigo_barras"])
+    nombres = existentes(Producto.nombre, buscados["nombre"])
+    categorias = session.scalars(
+        select(Categoria).where(Categoria.nombre.in_(buscados["categoria"]))
+    ).all()
+    guardados = skus | codigos | codigos_de_bultos | nombres | {c.nombre for c in categorias}
+    claves = ClavesDeLaBase(session, guardados.union(*buscados.values()))
+    return DatosDeLaBase(
+        claves=claves,
+        skus={claves(v) for v in skus},
+        codigos={claves(v) for v in codigos},
+        codigos_de_bultos={claves(v) for v in codigos_de_bultos},
+        nombres={claves(v) for v in nombres},
+        categorias={claves(c.nombre): c for c in categorias},
+    )
+
+
+def _marcar_repetidos_en_el_archivo(filas: list[FilaImportada], base: DatosDeLaBase) -> None:
     for campo, etiqueta in (("sku", "SKU"), ("codigo_barras", "código de barras")):
         vistos: dict[str, int] = {}
         for fila in filas:
-            valor = (fila.datos.get(campo) or "").casefold()
-            if not valor:
+            clave = base.clave_de(fila, campo)
+            if not clave:
                 continue
-            if valor in vistos:
-                fila.errores.append(
-                    ErrorFila(
-                        fila.numero,
-                        campo,
-                        f"{etiqueta} repetido en el archivo (ya está en la fila {vistos[valor]}).",
-                    )
+            if clave in vistos:
+                fila.error(
+                    campo,
+                    f"{etiqueta} repetido en el archivo (ya está en la fila {vistos[clave]}).",
                 )
-            else:
-                vistos[valor] = fila.numero
+            vistos.setdefault(clave, fila.numero)
 
-    # Agrupar por producto
+
+def _agrupar_por_producto(filas: list[FilaImportada], base: DatosDeLaBase) -> list[Grupo]:
     grupos: dict[str, Grupo] = {}
     for fila in filas:
         nombre = fila.datos.get("nombre")
-        if not nombre:
-            grupos.setdefault(
-                f"__sin_nombre_{fila.numero}", Grupo(f"__{fila.numero}", "", [])
-            ).filas.append(fila)
-            continue
-        grupo = grupos.setdefault(nombre.casefold(), Grupo(nombre.casefold(), nombre, []))
-        grupo.filas.append(fila)
+        # Sin nombre no se sabe a qué producto pertenece: cada fila queda en su propio grupo.
+        clave = base.clave("nombre", nombre) if nombre else f"__sin_nombre_{fila.numero}"
+        grupos.setdefault(clave, Grupo(clave, nombre or "", [])).filas.append(fila)
     for grupo in grupos.values():
-        if not grupo.nombre:
-            continue
         primera = grupo.filas[0]
         grupo.descripcion = primera.datos.get("descripcion")
         grupo.categoria = primera.datos.get("categoria")
+        grupo.clave_categoria = base.clave("categoria", grupo.categoria)
         grupo.tiene_variantes = len(grupo.filas) > 1 or any(
             f.datos.get("atributos") for f in grupo.filas
         )
-        combinaciones: dict[tuple, int] = {}
-        for fila in grupo.filas:
-            for campo, valor_grupo in (
-                ("descripcion", grupo.descripcion),
-                ("categoria", grupo.categoria),
-            ):
-                valor = fila.datos.get(campo)
-                if valor and valor_grupo and valor.casefold() != valor_grupo.casefold():
-                    fila.errores.append(
-                        ErrorFila(
-                            fila.numero,
-                            campo,
-                            f"Distinto de la fila {primera.numero} del mismo producto.",
-                        )
-                    )
-            if grupo.tiene_variantes:
-                atributos = fila.datos.get("atributos")
-                if not atributos:
-                    fila.errores.append(
-                        ErrorFila(
-                            fila.numero,
-                            "atributos",
-                            "Las variantes de un producto necesitan atributos.",
-                        )
-                    )
-                else:
-                    clave = tuple(sorted((k, v.casefold()) for k, v in atributos.items()))
-                    if clave in combinaciones:
-                        fila.errores.append(
-                            ErrorFila(
-                                fila.numero,
-                                "atributos",
-                                f"Misma combinación que la fila {combinaciones[clave]}.",
-                            )
-                        )
-                    combinaciones.setdefault(clave, fila.numero)
+    return list(grupos.values())
 
-    # Contra la base (las comparaciones no distinguen mayúsculas por la collation)
-    skus = [f.datos["sku"] for f in filas if f.datos.get("sku")]
-    codigos = [f.datos["codigo_barras"] for f in filas if f.datos.get("codigo_barras")]
-    nombres = [g.nombre for g in grupos.values() if g.nombre]
-    existentes_sku = (
-        {s.casefold() for s in session.scalars(select(Variante.sku).where(Variante.sku.in_(skus)))}
-        if skus
-        else set()
-    )
-    existentes_codigo = (
-        {
-            c.casefold()
-            for c in session.scalars(
-                select(Variante.codigo_barras).where(Variante.codigo_barras.in_(codigos))
-            )
-        }
-        if codigos
-        else set()
-    )
-    existentes_nombre = (
-        {
-            n.casefold()
-            for n in session.scalars(select(Producto.nombre).where(Producto.nombre.in_(nombres)))
-        }
-        if nombres
-        else set()
-    )
-    categorias = {
-        c.nombre.casefold(): c
-        for c in session.scalars(
-            select(Categoria).where(
-                Categoria.nombre.in_({g.categoria for g in grupos.values() if g.categoria})
-            )
+
+def _validar_coherencia(grupo: Grupo, base: DatosDeLaBase) -> None:
+    """Las filas de un producto comparten descripción y categoría."""
+    primera = grupo.filas[0].numero
+    for fila in grupo.filas:
+        descripcion = fila.datos.get("descripcion")
+        if (
+            descripcion
+            and grupo.descripcion
+            and descripcion.casefold() != grupo.descripcion.casefold()
+        ):
+            fila.error("descripcion", f"Distinto de la fila {primera} del mismo producto.")
+        if (
+            fila.datos.get("categoria")
+            and grupo.categoria
+            and base.clave_de(fila, "categoria") != grupo.clave_categoria
+        ):
+            fila.error("categoria", f"Distinto de la fila {primera} del mismo producto.")
+
+
+def _validar_variantes(grupo: Grupo) -> None:
+    """Cada variante de un producto necesita una combinación de atributos propia."""
+    if not grupo.tiene_variantes:
+        return
+    combinaciones: dict[tuple, int] = {}
+    for fila in grupo.filas:
+        atributos = fila.datos.get("atributos")
+        if not atributos:
+            fila.error("atributos", "Las variantes de un producto necesitan atributos.")
+            continue
+        combinacion = tuple(sorted((k, v.casefold()) for k, v in atributos.items()))
+        if combinacion in combinaciones:
+            fila.error("atributos", f"Misma combinación que la fila {combinaciones[combinacion]}.")
+        combinaciones.setdefault(combinacion, fila.numero)
+
+
+def _validar_contra_la_base(grupo: Grupo, base: DatosDeLaBase) -> None:
+    for fila in grupo.filas:
+        if base.clave_de(fila, "sku") in base.skus:
+            fila.error("sku", MSJ_SKU_EXISTENTE)
+        codigo = base.clave_de(fila, "codigo_barras")
+        if codigo in base.codigos:
+            fila.error("codigo_barras", "Ya existe en el sistema.")
+        elif codigo in base.codigos_de_bultos:
+            fila.error("codigo_barras", "Ya lo usa una presentación (bulto).")
+        if grupo.clave in base.nombres:
+            fila.error("nombre", MSJ_NOMBRE_EXISTENTE)
+
+
+def _validar_categoria(grupo: Grupo, base: DatosDeLaBase, *, crear_categorias: bool) -> None:
+    if not grupo.nombre or not grupo.categoria:
+        return
+    categoria = base.categorias.get(grupo.clave_categoria)
+    if categoria is not None and not categoria.activo:
+        grupo.filas[0].error("categoria", "La categoría está desactivada.")
+    elif categoria is None and not crear_categorias:
+        grupo.filas[0].error(
+            "categoria", "La categoría no existe (podés elegir crearla al importar)."
         )
-    }
-    a_crear: dict[str, str] = {}
-    for grupo in grupos.values():
-        for fila in grupo.filas:
-            if fila.datos.get("sku") and fila.datos["sku"].casefold() in existentes_sku:
-                fila.errores.append(
-                    ErrorFila(
-                        fila.numero,
-                        "sku",
-                        MSJ_SKU_EXISTENTE,
-                    )
-                )
-            if (
-                fila.datos.get("codigo_barras")
-                and fila.datos["codigo_barras"].casefold() in existentes_codigo
-            ):
-                fila.errores.append(
-                    ErrorFila(fila.numero, "codigo_barras", "Ya existe en el sistema.")
-                )
-        if grupo.nombre and grupo.nombre.casefold() in existentes_nombre:
-            for fila in grupo.filas:
-                fila.errores.append(
-                    ErrorFila(
-                        fila.numero,
-                        "nombre",
-                        MSJ_NOMBRE_EXISTENTE,
-                    )
-                )
-        if grupo.categoria:
-            categoria = categorias.get(grupo.categoria.casefold())
-            if categoria is not None and not categoria.activo:
-                grupo.filas[0].errores.append(
-                    ErrorFila(grupo.filas[0].numero, "categoria", "La categoría está desactivada.")
-                )
-            elif categoria is None and not crear_categorias:
-                grupo.filas[0].errores.append(
-                    ErrorFila(
-                        grupo.filas[0].numero,
-                        "categoria",
-                        "La categoría no existe (podés elegir crearla al importar).",
-                    )
-                )
-            elif categoria is None:
-                a_crear.setdefault(grupo.categoria.casefold(), grupo.categoria)
 
-    # Un producto se importa completo: avisar en las filas sanas de un producto con errores
-    for grupo in grupos.values():
-        if not grupo.valido and len(grupo.filas) > 1:
-            con_error = [f.numero for f in grupo.filas if f.errores]
-            for fila in grupo.filas:
-                if not fila.errores:
-                    fila.errores.append(
-                        ErrorFila(
-                            fila.numero,
-                            None,
-                            MSJ_GRUPO_CON_ERRORES.format(fila=con_error[0]),
-                        )
-                    )
-    return Resultado(list(grupos.values()), sorted(a_crear.values()), len(filas))
+
+def _marcar_grupo_incompleto(grupo: Grupo) -> None:
+    """Un producto se importa completo: avisa en las filas sanas si otra tiene errores."""
+    con_error = [f.numero for f in grupo.filas if f.errores]
+    if not con_error:
+        return
+    for fila in grupo.filas:
+        if not fila.errores:
+            fila.error(None, MSJ_GRUPO_CON_ERRORES.format(fila=con_error[0]))
+
+
+def validar(session: Session, tabla: TablaLeida, *, crear_categorias: bool) -> Resultado:
+    indices = mapear_encabezados(tabla.encabezados)
+    filas = [_leer_fila(numero, valores, indices) for numero, valores in tabla.filas]
+    base = _consultar_base(session, filas)
+
+    _marcar_repetidos_en_el_archivo(filas, base)
+    grupos = _agrupar_por_producto(filas, base)
+    categorias_a_crear: dict[str, str] = {}
+    for grupo in grupos:
+        if grupo.nombre:
+            _validar_coherencia(grupo, base)
+            _validar_variantes(grupo)
+        _validar_contra_la_base(grupo, base)
+        _validar_categoria(grupo, base, crear_categorias=crear_categorias)
+        _marcar_grupo_incompleto(grupo)
+        if grupo.nombre and grupo.categoria and grupo.clave_categoria not in base.categorias:
+            categorias_a_crear.setdefault(grupo.clave_categoria, grupo.categoria)
+    return Resultado(
+        grupos, categorias_a_crear, {k: c.id for k, c in base.categorias.items()}, len(filas)
+    )
 
 
 # ------------------------------------------------------------------ registro y confirmación
@@ -578,17 +615,11 @@ def confirmar(
     if not resultado.grupos_validos:
         raise ValidacionError("No hay productos válidos para importar.", code="nada_para_importar")
 
-    categorias: dict[str, int] = {
-        c.nombre.casefold(): c.id
-        for c in session.scalars(
-            select(Categoria).where(
-                Categoria.nombre.in_({g.categoria for g in resultado.grupos_validos if g.categoria})
-            )
-        )
-    }
-    for nombre in resumen["categorias_a_crear"]:
-        categoria = catalogo.crear_categoria(session, {"nombre": nombre}, actor_id=usuario_id)
-        categorias[nombre.casefold()] = categoria.id
+    categorias = dict(resultado.categorias)
+    for clave, nombre in resultado.categorias_a_crear.items():
+        if nombre in resumen["categorias_a_crear"]:
+            categoria = catalogo.crear_categoria(session, {"nombre": nombre}, actor_id=usuario_id)
+            categorias[clave] = categoria.id
 
     creados = 0
     for grupo in resultado.grupos_validos:
@@ -597,7 +628,7 @@ def confirmar(
             {
                 "nombre": grupo.nombre,
                 "descripcion": grupo.descripcion,
-                "categoria_id": categorias.get((grupo.categoria or "").casefold()),
+                "categoria_id": categorias.get(grupo.clave_categoria),
                 "tiene_variantes": grupo.tiene_variantes,
                 "variantes": [
                     {
@@ -618,7 +649,7 @@ def confirmar(
         creados += 1
 
     importacion.estado = "confirmada"
-    importacion.confirmada_en = datetime.now(UTC).replace(tzinfo=None)
+    importacion.confirmada_en = ahora_utc()
     importacion.filas_ok = resultado.filas_validas
     importacion.filas_error = resultado.filas_total - resultado.filas_validas
     importacion.errores = {

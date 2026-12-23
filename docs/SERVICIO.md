@@ -14,12 +14,17 @@ Requisito previo: la instalación completa de `docs/INSTALACION.md`, con
 |---|---|---|---|
 | Respaldo | Todos los días, 02:30 | `flask stock backup` | Respaldo verificado de la base en `instance/backups` |
 | Depuración | Domingos, 03:30 | `flask stock depurar` | Aplica la retención de datos auxiliares (nunca borra ventas, movimientos ni auditoría) |
+| Reservas vencidas | Todos los días, 00:15 | `flask stock liberar-reservas` | Libera el stock de pedidos reservados con el presupuesto vencido (solo si está activado). El pedido queda abierto |
 | Resumen diario | Todos los días, 07:00 | `flask stock resumen-diario` | Ventas del día anterior a los usuarios elegidos (solo si está activado) |
 | Aviso de stock | Todos los días, 08:00 | `flask stock avisar-stock` | Productos agotados o con stock bajo (solo si está activado y hay alertas) |
 
 El resultado de cada ejecución queda en `instance/logs/tareas.log` (fecha, salida y código:
 0 = correcto). Un resumen o aviso ya enviado ese día no se repite aunque la tarea corra
 dos veces.
+
+Las reservas vencidas se liberan solo si se activa en Configuración → Políticas comerciales.
+En una instalación anterior a esta tarea hay que volver a ejecutar `registrar_tareas.ps1`
+(Windows) o agregar su línea al cron (Linux).
 
 ## Windows
 
@@ -35,7 +40,7 @@ Todo se hace con el **Programador de tareas** de Windows; no hace falta instalar
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\tareas\windows\registrar_tareas.ps1 -IncluirServidor
    ```
-   Los horarios se cambian con `-HoraRespaldo`, `-HoraDepuracion`, `-HoraResumen` y
+   Los horarios se cambian con `-HoraRespaldo`, `-HoraDepuracion`, `-HoraReservas`, `-HoraResumen` y
    `-HoraAvisoStock` (formato `HH:MM`); volver a correr el script actualiza las tareas.
 4. Probá una tarea en el momento y revisá el log:
    ```powershell

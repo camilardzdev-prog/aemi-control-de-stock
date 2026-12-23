@@ -11,6 +11,7 @@ from datetime import date, timedelta
 
 from flask import jsonify, request
 
+from app.api.parametros import entero_de, fecha_de
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import PermisoDenegadoError, ValidacionError
@@ -24,34 +25,9 @@ AGRUPACIONES = ("dia", "mes", "metodo_pago", "usuario")
 
 
 # ------------------------------------------------------------------ parámetros
-def _fecha(nombre: str) -> date | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return None
-    try:
-        return date.fromisoformat(valor)
-    except ValueError:
-        raise ValidacionError(details={"campos": {nombre: "Formato AAAA-MM-DD."}}) from None
-
-
-def _entero(
-    nombre: str, defecto: int | None = None, minimo: int = 1, maximo: int = 10**9
-) -> int | None:
-    valor = request.args.get(nombre)
-    if not valor:
-        return defecto
-    try:
-        numero = int(valor)
-    except ValueError:
-        raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}}) from None
-    if not minimo <= numero <= maximo:
-        raise ValidacionError(details={"campos": {nombre: f"Entre {minimo} y {maximo}."}})
-    return numero
-
-
-def _periodo(zona, *, dias_defecto: int = 30) -> tuple[date, date]:
-    hasta = _fecha("hasta") or informes.hoy_local(zona)
-    desde = _fecha("desde") or hasta - timedelta(days=dias_defecto - 1)
+def periodo_pedido(zona, *, dias_defecto: int = 30) -> tuple[date, date]:
+    hasta = fecha_de("hasta") or informes.hoy_local(zona)
+    desde = fecha_de("desde") or hasta - timedelta(days=dias_defecto - 1)
     if desde > hasta:
         raise ValidacionError(details={"campos": {"desde": "Debe ser anterior o igual a 'hasta'."}})
     if (hasta - desde).days >= MAX_DIAS_PERIODO:
@@ -61,8 +37,8 @@ def _periodo(zona, *, dias_defecto: int = 30) -> tuple[date, date]:
     return desde, hasta
 
 
-def _categoria() -> int | None:
-    categoria_id = _entero("categoria_id")
+def categoria_pedida() -> int | None:
+    categoria_id = entero_de("categoria_id", minimo=1, maximo=10**9)
     if categoria_id is not None and db.session.get(Categoria, categoria_id) is None:
         raise ValidacionError(details={"campos": {"categoria_id": "La categoría no existe."}})
     return categoria_id
@@ -78,7 +54,7 @@ def ok_con(cuerpo: dict, estado: int = 200):
 @requiere_permiso("productos.ver")
 def dashboard():
     zona = stock.zona_horaria_negocio(db.session)
-    dias = _entero("dias", 30, 1, 366)
+    dias = entero_de("dias", 30, minimo=1, maximo=366)
     hasta = informes.hoy_local(zona)
     desde = hasta - timedelta(days=dias - 1)
     ver_costos = puede("productos.ver_costos")
@@ -150,7 +126,7 @@ def alertas_listar():
     tipo = request.args.get("tipo", "todas")
     if tipo not in ("todas", "agotado", "bajo"):
         raise ValidacionError(details={"campos": {"tipo": "Valores: todas, agotado, bajo"}})
-    consulta = informes.consulta_alertas(tipo=tipo, categoria_id=_categoria())
+    consulta = informes.consulta_alertas(tipo=tipo, categoria_id=categoria_pedida())
     paginacion = parametros_paginacion()
     filas = db.session.execute(
         consulta.limit(paginacion.por_pagina).offset(paginacion.offset)
@@ -175,7 +151,7 @@ def informe_inventario():
     ver_costos = puede("productos.ver_costos")
     incluir_inactivos = request.args.get("incluir_inactivos") == "1"
     consulta = informes.consulta_inventario(
-        categoria_id=_categoria(), incluir_inactivos=incluir_inactivos
+        categoria_id=categoria_pedida(), incluir_inactivos=incluir_inactivos
     )
     totales = informes.totales_inventario(db.session, consulta, ver_costos=ver_costos)
     orden = {"producto": Producto.nombre, "sku": Variante.sku, "stock": Variante.stock_actual}
@@ -196,8 +172,8 @@ def informe_inventario():
 @requiere_permiso("informes.ver")
 def informe_movimientos():
     zona = stock.zona_horaria_negocio(db.session)
-    desde, hasta = _periodo(zona)
-    categoria_id = _categoria()
+    desde, hasta = periodo_pedido(zona)
+    categoria_id = categoria_pedida()
     resumen = informes.resumen_movimientos(
         db.session, desde=desde, hasta=hasta, zona=zona, categoria_id=categoria_id
     )
@@ -222,7 +198,7 @@ def informe_movimientos():
 @requiere_permiso("informes.ver")
 def informe_ventas():
     zona = stock.zona_horaria_negocio(db.session)
-    desde, hasta = _periodo(zona)
+    desde, hasta = periodo_pedido(zona)
     agrupar = request.args.get("agrupar", "dia")
     if agrupar not in AGRUPACIONES:
         raise ValidacionError(
@@ -234,7 +210,7 @@ def informe_ventas():
             desde=desde,
             hasta=hasta,
             zona=zona,
-            categoria_id=_categoria(),
+            categoria_id=categoria_pedida(),
             agrupar=agrupar,
             ver_costos=puede("productos.ver_costos"),
         )
@@ -245,7 +221,7 @@ def informe_ventas():
 @requiere_permiso("informes.ver")
 def informe_mas_vendidos():
     zona = stock.zona_horaria_negocio(db.session)
-    desde, hasta = _periodo(zona)
+    desde, hasta = periodo_pedido(zona)
     por = request.args.get("por", "unidades")
     if por not in ("unidades", "importe"):
         raise ValidacionError(details={"campos": {"por": "Valores: unidades, importe"}})
@@ -258,8 +234,8 @@ def informe_mas_vendidos():
                 desde=desde,
                 hasta=hasta,
                 zona=zona,
-                categoria_id=_categoria(),
-                limite=_entero("limite", 10, 1, 100),
+                categoria_id=categoria_pedida(),
+                limite=entero_de("limite", 10, minimo=1, maximo=100),
                 por=por,
                 ver_costos=puede("productos.ver_costos"),
             ),
@@ -273,10 +249,12 @@ def informe_valor_inventario():
     if not puede("productos.ver_costos"):
         raise PermisoDenegadoError("El valor del inventario a costo requiere ver costos.")
     zona = stock.zona_horaria_negocio(db.session)
-    al = _fecha("al")
+    al = fecha_de("al")
     if al and al > informes.hoy_local(zona):
         raise ValidacionError(details={"campos": {"al": "No puede ser una fecha futura."}})
-    return ok(informes.valor_inventario(db.session, zona=zona, categoria_id=_categoria(), al=al))
+    return ok(
+        informes.valor_inventario(db.session, zona=zona, categoria_id=categoria_pedida(), al=al)
+    )
 
 
 # ------------------------------------------------------------------ análisis (panel BI)
@@ -290,7 +268,7 @@ def analisis_ventas():
     if agrupar not in analisis.AGRUPACIONES:
         raise ValidacionError(details={"campos": {"agrupar": "Valores: dia, semana, mes"}})
     zona = stock.zona_horaria_negocio(db.session)
-    desde, hasta = _periodo(zona)
+    desde, hasta = periodo_pedido(zona)
     if agrupar == "dia" and (hasta - desde).days > 186:
         raise ValidacionError(
             details={"campos": {"agrupar": "Para más de 6 meses, agrupá por semana o mes."}}
@@ -308,7 +286,7 @@ def analisis_participacion():
     from app.services import analisis
 
     zona = stock.zona_horaria_negocio(db.session)
-    desde, hasta = _periodo(zona)
+    desde, hasta = periodo_pedido(zona)
     return ok(
         analisis.participacion(db.session, desde, hasta, ver_costos=puede("productos.ver_costos"))
     )
@@ -322,8 +300,8 @@ def analisis_baja_rotacion():
     return ok(
         analisis.baja_rotacion(
             db.session,
-            dias=_entero("dias", 60, 7, 730),
-            limite=_entero("limite", 20, 1, 100),
+            dias=entero_de("dias", 60, minimo=7, maximo=730),
+            limite=entero_de("limite", 20, minimo=1, maximo=100),
             ver_costos=puede("productos.ver_costos"),
         )
     )

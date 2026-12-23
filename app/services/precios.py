@@ -22,7 +22,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import precision
-from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
+from app.errors import (
+    ConflictoError,
+    NoEncontradoError,
+    PermisoDenegadoError,
+    ValidacionError,
+)
 from app.models import ListaPrecios, PrecioLista, Presentacion, Producto, Variante
 from app.models.mayorista import FACTOR_MAXIMO
 from app.schemas.catalogo import MAX_STOCK
@@ -76,11 +81,14 @@ def lineas_desde_items(
     variantes: dict[int, Variante],
     *,
     exigir_producto_activo: bool = True,
+    permitir_inactivos: bool = False,
 ) -> list[Linea]:
     """Valida variantes y presentaciones, y convierte todo a unidades base.
 
     Para vender, la variante y su producto deben estar activos; para comprar alcanza con
     la variante (``exigir_producto_activo=False``), como antes de la migración 0003.
+    ``permitir_inactivos`` lo usa solo la entrega de un pedido ya reservado: desactivar un
+    producto impide compromisos nuevos, no cumplir los que ya se tomaron.
     """
     ids_presentacion = {i["presentacion_id"] for i in items if i.get("presentacion_id")}
     presentaciones = (
@@ -106,8 +114,9 @@ def lineas_desde_items(
         if variante is None:
             errores[indice] = {"variante_id": ["La variante no existe."]}
             continue
-        if not variante.activo or (
-            exigir_producto_activo and not productos[variante.producto_id].activo
+        if not permitir_inactivos and (
+            not variante.activo
+            or (exigir_producto_activo and not productos[variante.producto_id].activo)
         ):
             errores[indice] = {"variante_id": ["El producto o la variante están desactivados."]}
             continue
@@ -120,7 +129,7 @@ def lineas_desde_items(
                     "presentacion_id": ["La presentación no corresponde a esta variante."]
                 }
                 continue
-            if not presentacion.activo:
+            if not presentacion.activo and not permitir_inactivos:
                 errores[indice] = {"presentacion_id": ["La presentación está desactivada."]}
                 continue
             cantidad_presentacion = item["cantidad_presentacion"]
@@ -132,7 +141,15 @@ def lineas_desde_items(
             continue
         lineas.append(Linea(indice, variante, presentacion, cantidad_presentacion, cantidad))
     if errores:
-        raise ValidacionError(details={"campos": {"items": errores}})
+        # Además del detalle por ítem, el mensaje nombra cada producto (se lee en pantalla).
+        motivos = []
+        for indice, campos in errores.items():
+            variante = variantes.get(items[indice]["variante_id"])
+            nombre = variante.sku if variante else f"ítem {indice + 1}"
+            motivos.append(f"{nombre}: {next(iter(campos.values()))[0]}")
+        raise ValidacionError(
+            "Revisá los productos. " + " ".join(motivos), details={"campos": {"items": errores}}
+        )
     return lineas
 
 
@@ -213,6 +230,16 @@ def cotizar(
             )
         linea.subtotal = precision.importe_linea(linea.precio_unitario, linea.cantidad)
     return precision.verificar_rango(precision.sumar(ln.subtotal for ln in lineas), campo="items")
+
+
+def exigir_total(esperado: Decimal | None, actual: Decimal, mensaje: str) -> None:
+    """409 ``total_cambio`` si el importe que vio y aceptó el usuario ya no es el vigente."""
+    if esperado is not None and esperado != actual:
+        raise ConflictoError(
+            mensaje,
+            code="total_cambio",
+            details={"total_esperado": esperado, "total_actual": actual},
+        )
 
 
 # ------------------------------------------------------------------ ABM de listas

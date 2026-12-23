@@ -7,14 +7,15 @@
 
     respaldo        todos los días a las 02:30   flask stock backup
     depuracion      domingos a las 03:30         flask stock depurar
+    reservas        todos los días a las 00:15   flask stock liberar-reservas
     resumen-diario  todos los días a las 07:00   flask stock resumen-diario (el de ayer)
     aviso-stock     todos los días a las 08:00   flask stock avisar-stock
     servidor        al iniciar Windows           python wsgi.py  (solo con -IncluirServidor)
 
   Se ejecutan con la cuenta de Windows que corre este script, aunque nadie haya iniciado
   sesión, y sin guardar su contraseña (inicio de sesión S4U). Si el equipo estaba apagado
-  a la hora programada, la tarea corre apenas pueda. El resumen diario y el aviso de stock
-  solo envían si están activados en Configuración.
+  a la hora programada, la tarea corre apenas pueda. El resumen diario, el aviso de stock
+  y la liberación de reservas vencidas solo actúan si están activados en Configuración.
 
   Requiere PowerShell "Ejecutar como administrador". No descarga ni instala nada.
 
@@ -32,6 +33,7 @@ param(
     [string]$Carpeta = "aemicode-stock",
     [string]$HoraRespaldo = "02:30",
     [string]$HoraDepuracion = "03:30",
+    [string]$HoraReservas = "00:15",
     [string]$HoraResumen = "07:00",
     [string]$HoraAvisoStock = "08:00",
     [switch]$IncluirServidor,
@@ -57,6 +59,8 @@ $tareas = @(
        Disparador = { New-ScheduledTaskTrigger -Daily -At (Test-Hora "HoraRespaldo" $HoraRespaldo) } },
     @{ Nombre = "depuracion"; Comando = "depurar"; Cuando = "Domingos $HoraDepuracion"
        Disparador = { New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At (Test-Hora "HoraDepuracion" $HoraDepuracion) } },
+    @{ Nombre = "reservas"; Comando = "liberar-reservas"; Cuando = "Diaria $HoraReservas"
+       Disparador = { New-ScheduledTaskTrigger -Daily -At (Test-Hora "HoraReservas" $HoraReservas) } },
     @{ Nombre = "resumen-diario"; Comando = "resumen-diario"; Cuando = "Diaria $HoraResumen"
        Disparador = { New-ScheduledTaskTrigger -Daily -At (Test-Hora "HoraResumen" $HoraResumen) } },
     @{ Nombre = "aviso-stock"; Comando = "avisar-stock"; Cuando = "Diaria $HoraAvisoStock"

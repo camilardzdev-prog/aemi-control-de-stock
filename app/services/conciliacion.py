@@ -1,7 +1,7 @@
 """Conciliación del stock contra el libro mayor de movimientos.
 
-Ambas consultas deben devolver CERO filas. Se usan en `flask stock verificar`
-(Etapa 3), en un endpoint de administración (Etapa 6) y en los tests.
+Ambas consultas deben devolver CERO filas. Se usan en `flask stock verificar`,
+en un endpoint de administración y en los tests.
 """
 
 from __future__ import annotations
