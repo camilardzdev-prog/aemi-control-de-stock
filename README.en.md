@@ -9,7 +9,7 @@ on the shop's own computer, with its own database.
 > You may read, install and try it to evaluate it; any other use requires permission
 > ([LICENSE](LICENSE)). The interface and the rest of the documentation are in Spanish.
 
-![Sales screen with three products and the total](docs/capturas/ventas.png)
+![A sale step by step: the product's stock, the search, the cart with the total, the confirmation and the updated stock](docs/capturas/venta.gif)
 
 ## The problem
 
@@ -128,4 +128,3 @@ Not done yet:
 
 - Interface in Spanish and English, with a language selector. Today it is only in Spanish.
 - Browser tests and coverage measurement in GitHub Actions.
-- A short video showing a sale from start to finish.

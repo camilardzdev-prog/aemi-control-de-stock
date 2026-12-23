@@ -9,7 +9,7 @@ el equipo del negocio, con su propia base de datos.
 > negocio real. Se puede leer, instalar y probar para evaluarlo; cualquier otro uso requiere
 > autorización ([LICENSE](LICENSE)).
 
-![Pantalla de Ventas con tres productos y el total](docs/capturas/ventas.png)
+![Recorrido de una venta: el stock del producto, la búsqueda, el carrito con el total, la confirmación y el stock actualizado](docs/capturas/venta.gif)
 
 ## El problema
 
@@ -121,4 +121,3 @@ Todavía no están hechas:
 
 - Interfaz en español e inglés, con selector de idioma. Hoy está solo en español.
 - Pruebas de navegador y medición de cobertura en GitHub Actions.
-- Un video corto con el recorrido de una venta.

@@ -24,6 +24,8 @@ al público, por mayor o de las dos formas.
 | **Analizar** | *Informes* y *Análisis*: ventas, márgenes, más vendidos, baja rotación y reposición por proveedor. Se exporta a Excel o CSV. |
 | **Respaldar** | `flask stock backup`, a mano o programado. Comprueba que el archivo esté completo antes de darlo por bueno. |
 
+![Pantalla de Ventas con tres productos y el total](capturas/ventas.png)
+
 ![Análisis de los últimos 30 días, en modo oscuro](capturas/analisis-oscuro.png)
 
 En el celular, cada producto del carrito ocupa una ficha y el total queda siempre a la vista:

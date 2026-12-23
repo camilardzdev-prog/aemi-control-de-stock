@@ -7,6 +7,7 @@ sql/*.sql.template
 docs/*.md
 # Solo las capturas que enlaza la documentación (lo controla tests/unit/test_entrega.py)
 docs/capturas/*.png
+docs/capturas/venta.gif
 tareas/**
 alembic.ini
 wsgi.py
