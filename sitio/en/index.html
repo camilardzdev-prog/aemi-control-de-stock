@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aemi Control de Stock</title>
+<meta name="description" content="Web system for stock, sales and customer accounts, made for shops. Portfolio project.">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../estilos.css">
+</head>
+<body>
+<header class="ancho">
+  <span class="marca"><img src="../favicon.svg" alt="" width="36" height="36">Aemi Control de Stock</span>
+  <a href="../" lang="es" hreflang="es">Español</a>
+</header>
+<main class="ancho">
+  <h1>Stock, sales and customer accounts in one place</h1>
+  <p>Web system for small and medium shops and wholesalers. It is installed on the shop's own computer, with its own database.</p>
+  <p class="aviso"><strong>This page is a presentation, not a working demo.</strong> The data in the screenshots is fictitious and the interface is in Spanish. To try the system you need to install it.</p>
+  <p><a class="boton" href="https://github.com/camilardzdev-prog/aemi-control-de-stock">See the code on GitHub</a> <a href="https://github.com/camilardzdev-prog/aemi-control-de-stock/blob/main/docs/CASOS.en.md">Read the solved cases</a></p>
+  <figure><img src="../capturas/ventas.png" alt="Sales screen with three products and the total"><figcaption>Sales, with the subtotal of each product</figcaption></figure>
+
+  <h2>Four solved problems</h2>
+  <div class="casos">
+    <article><h3>A sale repeated after a network failure</h3><p>Each operation carries a key: retrying returns the original sale.</p></article>
+    <article><h3>Three operations that blocked each other</h3><p>Selling, collecting and cancelling at once now take the data in the same order.</p></article>
+    <article><h3>A report that scanned the whole history</h3><p>Filtering before grouping took it from 206 to 2 ms, with 60,000 test sales.</p></article>
+    <article><h3>An incomplete backup that looked fine</h3><p>Its content is now checked and the restore is rehearsed.</p></article>
+  </div>
+
+  <h2>Other screens</h2>
+  <figure><img src="../capturas/analisis-oscuro.png" alt="Analysis of the last 30 days, in dark mode" loading="lazy"><figcaption>Analysis of the last 30 days</figcaption></figure>
+  <figure class="celular"><img src="../capturas/ventas-celular.png" alt="A sale on a phone" loading="lazy"><figcaption>The same sale on a phone</figcaption></figure>
+
+  <h2>Technologies</h2>
+  <p>Python, Flask and SQLAlchemy on the server; MySQL 8 with triggers that protect the stock; HTML, CSS and JavaScript without a framework. Tests with pytest against a real MySQL server and with Playwright in a browser.</p>
+
+  <h2>Who made it</h2>
+  <p>I am Camila and I am looking for a junior full stack developer job. I defined what the system had to do and what came first: a sale is never charged twice, the stock always adds up and the backups really work.</p>
+</main>
+<footer><div class="ancho">All rights reserved. You may read, install and run it to evaluate it. <a href="https://github.com/camilardzdev-prog/aemi-control-de-stock/blob/main/LICENSE">LICENSE</a></div></footer>
+</body>
+</html>

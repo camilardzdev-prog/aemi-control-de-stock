@@ -1,0 +1,24 @@
+/* Mismos colores que app/static/css/tokens.css */
+:root { color-scheme: dark; --fondo: #120e19; --superficie: #1d1727; --borde: #2f2640; --texto: #efeaf6; --suave: #b3a9c4; --primario: #b68ae6; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.6 system-ui, sans-serif; }
+.ancho { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header.ancho { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 20px; }
+.marca { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; margin: 32px 0 16px; }
+h2 { font-size: 1.6rem; margin: 56px 0 16px; }
+h3 { margin: 0 0 8px; font-size: 1.1rem; }
+p { max-width: 68ch; }
+a { color: var(--primario); }
+a:focus-visible { outline: 3px solid var(--primario); outline-offset: 3px; border-radius: 4px; }
+.aviso { border-left: 4px solid var(--primario); background: var(--superficie); padding: 12px 16px; border-radius: 8px; }
+.boton { display: inline-block; background: var(--primario); color: #1a1024; font-weight: 700; text-decoration: none; padding: 12px 20px; border-radius: 12px; margin: 8px 16px 8px 0; }
+.casos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+.casos article { background: var(--superficie); border: 1px solid var(--borde); border-radius: 18px; padding: 20px; }
+.casos p { margin: 0; color: var(--suave); }
+img { display: block; max-width: 100%; height: auto; }
+figure { margin: 24px 0; }
+figure img { border: 1px solid var(--borde); border-radius: 12px; }
+figcaption { color: var(--suave); font-size: .95rem; margin-top: 8px; }
+.celular img { max-width: min(100%, 320px); }
+footer { border-top: 1px solid var(--borde); margin-top: 56px; padding-block: 24px; color: var(--suave); }

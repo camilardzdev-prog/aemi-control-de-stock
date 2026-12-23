@@ -1,0 +1,32 @@
+name: Sitio de presentación
+
+on:
+  push:
+    branches: [main]
+    paths: ["sitio/**", "docs/capturas/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # Se publica solo sitio/ con las capturas; el resto del repositorio queda afuera.
+      - run: cp -r docs/capturas sitio/capturas
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - id: publicacion
+        uses: actions/deploy-pages@v4
