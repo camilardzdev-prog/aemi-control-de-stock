@@ -94,6 +94,25 @@ async function ventas(width) {
   assert.equal(await page.locator(".cobro").evaluate((el) => getComputedStyle(el).position), "static");
 }
 
+async function fotos() {
+  const page = await entrar("admin", { viewport: { width: 1280, height: 800 } });
+  for (const ruta of ["/ventas", "/pedidos", "/compras"]) {
+    await page.goto(ruta);
+    await agregar(page, 1, 2);
+    const filas = page.locator(".tabla-viva tbody tr");
+    await page.waitForFunction(() => document.querySelector(".tabla-viva .miniatura img")?.naturalWidth > 0);
+    assert.equal(await filas.nth(1).locator(".miniatura svg").count(), 1, `${ruta}: sin foto va el dibujo`);
+    const medidas = await page.locator(".miniatura").evaluateAll((els) => els.map((e) => `${e.offsetWidth}x${e.offsetHeight}`));
+    assert.deepEqual(medidas, ["44x44", "44x44"]);
+  }
+  // Si la foto no carga también va el dibujo
+  await page.route("**/api/v1/archivos/**", (r) => r.abort());
+  await page.goto("/ventas");
+  await agregar(page, 1, 1);
+  await page.locator(".tabla-viva .miniatura svg").waitFor();
+  assert.equal(await page.locator(".tabla-viva .miniatura img").count(), 0);
+}
+
 async function pedidosYCompras() {
   const page = await entrar("admin", { ...CELULAR, viewport: { width: 360, height: 740 } });
   await page.goto("/pedidos");
@@ -121,7 +140,7 @@ async function pedidosYCompras() {
 }
 
 try {
-  await Promise.all([ventas(360), ventas(390), pedidosYCompras()]);
+  await Promise.all([ventas(360), ventas(390), pedidosYCompras(), fotos()]);
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

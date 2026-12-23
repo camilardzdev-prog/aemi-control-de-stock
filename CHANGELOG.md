@@ -36,6 +36,8 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - **Cobro en el celular**: con productos cargados, la cantidad, el total y el botón de confirmar
   quedan fijos sobre la barra de navegación en Ventas, Pedidos y Compras. Si falta un dato, el
   botón lleva hasta el campo.
+- El carrito de Ventas, Pedidos y Compras muestra la **foto** de cada producto, o un dibujo si no
+  tiene.
 
 ### Instalación
 - `flask stock migrar` e `instalar` comprueban antes de empezar que MySQL permita crear

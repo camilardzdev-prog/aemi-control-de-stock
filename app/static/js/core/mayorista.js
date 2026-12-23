@@ -2,9 +2,11 @@
 // - controlCantidad: cantidad en unidades o en presentaciones (bultos), con la equivalencia
 //   exacta en unidades base (enteros: cantidad x factor, sin decimales ni redondeos).
 // - selectorCliente: búsqueda de clientes (espera al tipear y cancela búsquedas viejas).
+// - celdaProducto: foto, nombre y código de una fila.
 // - itemDe: arma el ítem que se envía (el servidor recalcula y valida todo).
 import { api, esCancelado } from "./api.js";
-import { h } from "./formato.js";
+import { atributosTexto, h } from "./formato.js";
+import { icono } from "./iconos.js";
 import { aviso, esperar } from "./ui.js";
 
 const presentacionesPorVariante = new Map();
@@ -17,6 +19,18 @@ export function presentaciones(varianteId) {
       .catch((error) => { presentacionesPorVariante.delete(varianteId); throw error; }));
   }
   return presentacionesPorVariante.get(varianteId);
+}
+
+/** Foto (la trae el buscador, sin otra consulta), nombre, SKU y atributos de una fila cargada. */
+export function celdaProducto({ producto, variante }) {
+  const foto = h("span", { class: "miniatura" }, icono("producto"));
+  if (producto.imagen_url) {
+    const imagen = h("img", { src: producto.imagen_url, alt: "", width: 44, height: 44, loading: "lazy", decoding: "async",
+      onerror: () => imagen.replaceWith(icono("producto")) });
+    foto.replaceChildren(imagen);
+  }
+  return h("div", { class: "producto-fila" }, foto,
+    h("span", {}, producto.nombre, h("br"), h("span", { class: "ayuda", text: [variante.sku, atributosTexto(variante.atributos)].filter(Boolean).join(" · ") })));
 }
 
 /** Ítem para la API: unidades base, o presentación + cantidad de bultos. */

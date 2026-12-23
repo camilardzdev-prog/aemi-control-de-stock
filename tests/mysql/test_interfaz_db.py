@@ -11,7 +11,9 @@ import os
 import shutil
 import subprocess
 import threading
+from io import BytesIO
 
+from PIL import Image
 from werkzeug.serving import make_server
 
 from app.extensions import db
@@ -55,6 +57,11 @@ def test_graficos_celular_y_desbordes(
             },
         )
         assert r.status_code == 201, r.get_json()
+    foto = BytesIO()
+    Image.new("RGB", (60, 40), (90, 60, 140)).save(foto, "PNG")
+    foto.seek(0)
+    r_foto = nav.subir("/api/v1/productos/1/imagen", {"imagen": (foto, "foto.png")})
+    assert r_foto.status_code == 200, r_foto.get_json()
     categoria = nav.post("/api/v1/categorias", {"nombre": "Almacén"})
     proveedor = nav.post("/api/v1/proveedores", {"nombre_comercial": "Proveedor de prueba"})
     assert (categoria.status_code, proveedor.status_code) == (201, 201)

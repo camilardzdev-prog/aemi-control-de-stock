@@ -5,9 +5,9 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { atributosTexto, consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
+import { consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
-import { agregarAlCarrito, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, celdaProducto, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -48,7 +48,7 @@ function pintarTotal() {
 
 function prepararAlta() {
   vista = tablaViva(document.getElementById("items"), [
-    { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
+    { titulo: "Producto", celda: celdaProducto },
     { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, cotizador.invalidar), numero: true },
     { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...precioDe(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`,

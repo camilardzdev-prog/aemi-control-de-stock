@@ -4,9 +4,9 @@ import { api } from "../core/api.js";
 import { cargador, cargarOpciones, compartir } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { atributosTexto, consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
+import { consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { agregarAlCarrito, avisarReservas, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
+import { agregarAlCarrito, avisarReservas, celdaProducto, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -59,7 +59,7 @@ function campoCosto(f) {
 
 function prepararItems() {
   vistaItems = tablaViva(document.getElementById("items"), [
-    { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
+    { titulo: "Producto", celda: celdaProducto },
     { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, actualizarTotal), numero: true },
     { titulo: "Costo por unidad", celda: campoCosto, numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`, onclick: () => { items.delete(f.variante.id); vistaItems.quitar(f.variante.id); actualizarTotal(); } }) },
