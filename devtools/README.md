@@ -12,6 +12,7 @@ plantillas de `sql/`.
   MySQL, tomando nombres y contraseñas de `instance\.env`. La contraseña del administrador
   la pide el cliente `mysql` en la consola; el SQL completado se escribe en un temporal
   con permisos solo para tu usuario y se borra siempre al terminar.
+- `licencia-borrador.md`: datos y decisiones que faltan para redactar `LICENSE`.
 - `cuenta_tests.sql.template`: cuenta MySQL `stock_test`, limitada a las bases
   `aemicode_stock_test_%`, para ejecutar `tests/mysql/`.
 
@@ -31,7 +32,8 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 - `-Paso usuarios` hace falta solo si los usuarios de MySQL no existen o cambiaste sus
   contraseñas en `instance\.env`.
 - Después de cada migración que agregue tablas, repetí `-Paso grants_app` (es seguro
-  repetirlo). Si falta, `flask stock instalar` se detiene en el paso 2 sin guardar nada y
+  repetirlo; al final corre `flask stock verificar`) y hacé un respaldo nuevo con
+  `flask stock backup`: el anterior no tiene esas tablas. Si falta, `flask stock instalar` se detiene en el paso 2 sin guardar nada y
   `flask stock verificar` marca `[FALLA] permisos_app` con las tablas afectadas.
 - `flask stock instalar` pide los datos del negocio y del primer administrador, y se niega
   si el sistema ya está instalado.

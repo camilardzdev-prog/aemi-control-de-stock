@@ -4,7 +4,11 @@
 app/**
 migrations/**
 sql/*.sql.template
-docs/**
+docs/*.md
+# Solo las capturas que enlaza la documentación (lo controla tests/unit/test_entrega.py)
+docs/capturas/escritorio-ventas.png
+docs/capturas/resumen-*.png
+docs/capturas/claro-resumen-*.png
 tareas/**
 alembic.ini
 wsgi.py

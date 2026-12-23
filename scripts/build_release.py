@@ -63,7 +63,7 @@ def main() -> int:
             paquete.write(RAIZ / relativo, f"aemicode-stock-{version}/{relativo}")
     resumen = hashlib.sha256(destino.read_bytes()).hexdigest()
     (destino.with_suffix(".zip.sha256")).write_text(
-        f"{resumen}  {destino.name}\n", encoding="utf-8"
+        f"{resumen}  {destino.name}\n", encoding="utf-8", newline="\n"
     )
     print(f"Paquete: {destino} ({len(archivos)} archivos)")
     print(f"SHA-256: {resumen}")

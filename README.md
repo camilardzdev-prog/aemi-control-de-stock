@@ -68,7 +68,7 @@ La guía completa está en [docs/INSTALACION.md](docs/INSTALACION.md). Después:
 
 Las pruebas de `tests/mysql` crean bases temporales `aemicode_stock_test_*` y las borran al
 terminar. Necesitan una cuenta limitada a ese prefijo
-([plantilla](devtools/cuenta_tests.sql.template)) y las variables `STOCK_TEST_DB_USER` y
+(`devtools/cuenta_tests.sql.template`) y las variables `STOCK_TEST_DB_USER` y
 `STOCK_TEST_DB_PASSWORD`; sin ellas se omiten. Las de navegador se activan con
 `PLAYWRIGHT_CORE` y usan Edge.
 

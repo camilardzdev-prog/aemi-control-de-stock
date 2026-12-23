@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -53,3 +54,19 @@ def test_escaner_detecta_casos_reales(tmp_path):
     )
     reglas = {h.regla for h in rc.escanear(["x.py"], raiz=tmp_path)}
     assert reglas == {"email", "ruta_personal", "credencial_literal", "url_con_credenciales"}
+
+
+def test_el_paquete_trae_solo_las_capturas_que_enlaza():
+    archivos = set(_modulo().archivos_de_entrega())
+    enlazados = set()
+    for relativo in (a for a in archivos if a.endswith(".md")):
+        carpeta = (RAIZ / relativo).parent
+        for destino in re.findall(r"\]\(([^)#:]+)\)", (RAIZ / relativo).read_text("utf-8")):
+            enlazados.add((carpeta / destino).resolve().relative_to(RAIZ).as_posix())
+    assert enlazados <= archivos, enlazados - archivos
+    assert {a for a in archivos if a.startswith("docs/capturas/")} <= enlazados
+
+
+def test_la_documentacion_entregada_no_bloquea_el_paquete():
+    for relativo in (a for a in _modulo().archivos_de_entrega() if a.endswith(".md")):
+        assert "[a completar" not in (RAIZ / relativo).read_text("utf-8").lower(), relativo

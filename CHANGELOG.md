@@ -10,6 +10,17 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   carpeta conservan su nombre: las instalaciones existentes no cambian.
 - Las planillas exportadas se descargan como `aemi_<informe>_<fecha>`.
 
+### Instalación y entrega
+- `flask stock verificar` distingue una tabla que falta de una que la cuenta de la aplicación
+  no puede ver por falta de permisos, y sigue con el respaldo y los permisos en lugar de cortar.
+- Un respaldo hecho antes de una migración se informa como tal («es del esquema 0001») y pide
+  hacer uno nuevo.
+- Las migraciones se niegan a correr si una prueba no indicó su base temporal: antes usaban la
+  base de `instance/.env`.
+- El paquete de entrega lleva solo las capturas que enlaza la documentación, y su archivo
+  `.sha256` se puede comprobar también en Linux.
+- Las pruebas ya no toman la configuración de correo de `instance/.env`.
+
 ### Pantallas
 - El carrito de Ventas, Pedidos, Compras y Movimientos ya no obliga a desplazarse de costado:
   en columnas angostas cada producto ocupa dos renglones, con el rótulo de cada dato.
@@ -87,7 +98,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - `flask stock instalar` hace la misma comparación y se detiene sin guardar nada si falta
   algún permiso (antes solo probaba las tablas de la instalación).
 - `scripts/build_release.py` también se niega si la documentación entregada conserva un
-  marcador «[a completar…]».
+  marcador de dato pendiente («a completar» entre corchetes).
 - Documentación: apartado «Licencia» de `docs/ENTREGA.md`, verificación del SHA-256 por
   canal separado (`docs/ACTUALIZACION.md`) y orden de puesta en marcha en
   `devtools/README.md`.
