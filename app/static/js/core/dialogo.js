@@ -2,11 +2,13 @@
 //
 // - Arma el <dialog> con etiquetas, ayudas y lugar para el error de cada campo (accesible:
 //   cada control tiene su <label>, los errores se anuncian y el foco va al primer campo).
-// - Una clave de idempotencia por apertura: reintentar "Guardar" no duplica nada.
+// - Una clave de idempotencia por apertura (o por `intencion`, que se conserva aunque el
+//   diálogo se cierre sin respuesta): reintentar "Guardar" no duplica nada.
 // - Los errores de la API se muestran junto a cada campo (mostrarErrores) y arriba.
 // - Todo se crea con textContent: nada se interpreta como HTML (CSP estricta).
 import { ErrorApi, nuevaClave } from "./api.js";
 import { h, mostrarErrores } from "./formato.js";
+import { cerrarIntencion, claveDe, mensajeDeError, yaRegistrada } from "./intenciones.js";
 import { ocupado } from "./ui.js";
 
 let contador = 0;
@@ -62,11 +64,17 @@ function leer(form, campos) {
 /**
  * Abre un formulario en diálogo.
  * @param {{titulo: string, campos: Campo[], textoBoton?: string, intro?: Node|string,
- *          alGuardar: (datos: object, clave: string) => Promise<void>, peligro?: boolean}} opciones
+ *          alGuardar: (datos: object, clave: string) => Promise<void>, peligro?: boolean,
+ *          intencion?: string, alRecuperar?: (registrada: object) => string|void,
+ *          alTerminar?: () => void}} opciones
  *   alGuardar recibe los datos leídos y la clave de idempotencia. Si lanza un error, el
  *   diálogo queda abierto mostrándolo; si termina bien, se cierra.
+ *   intencion: identifica la operación ("anular-venta:15") para operaciones que no deben
+ *   repetirse. alRecuperar: un intento anterior sin respuesta ya había quedado registrado con
+ *   otros datos; actualiza la pantalla y puede devolver cómo describirlo. alTerminar: el
+ *   guardado falló y el formulario volvió a quedar editable.
  */
-export function abrirFormulario({ titulo, campos, textoBoton = "Guardar", intro, alGuardar, peligro = false }) {
+export function abrirFormulario({ titulo, campos, textoBoton = "Guardar", intro, alGuardar, peligro = false, intencion, alRecuperar, alTerminar }) {
   const prefijo = `dlg${++contador}`;
   const errorGeneral = h("p", { class: "alerta alerta-error", role: "alert", hidden: true });
   const boton = h("button", { type: "submit", class: `boton ${peligro ? "boton-peligro" : "boton-primario"}` },
@@ -87,21 +95,40 @@ export function abrirFormulario({ titulo, campos, textoBoton = "Guardar", intro,
   dialogo.append(form);
   dialogo.addEventListener("close", () => dialogo.remove());
   document.body.append(dialogo);
-  const clave = nuevaClave(); // una por intención: los reintentos no duplican
+  const clave = intencion ? claveDe(intencion) : nuevaClave(); // los reintentos no duplican
 
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+    if (form.inert || boton.disabled) return;
     errorGeneral.hidden = true;
+    const datos = leer(form, campos);
+    form.inert = true; // lo que se guarda es lo que se ve
     ocupado(boton, true, "Guardando…");
+    let terminado = false;
     try {
-      await alGuardar(leer(form, campos), clave);
+      await alGuardar(datos, clave);
+      if (intencion) cerrarIntencion(intencion);
       cerrar();
     } catch (error) {
-      mostrarErrores(form, error instanceof ErrorApi || error?.campos ? error : null);
-      errorGeneral.textContent = error.message;
+      const registrada = yaRegistrada(error);
+      if (registrada) {
+        // No se ofrece reintentar: la operación existe y estos datos serían otra distinta.
+        terminado = true;
+        if (intencion) cerrarIntencion(intencion);
+        const cual = alRecuperar?.(registrada) || "La operación";
+        errorGeneral.textContent = `${cual} ya había quedado registrada en un intento anterior. Los datos de este formulario NO se registraron: cerralo y revisá.`;
+      } else {
+        mostrarErrores(form, error instanceof ErrorApi || error?.campos ? error : null);
+        errorGeneral.textContent = mensajeDeError(error);
+      }
       errorGeneral.hidden = false;
     } finally {
-      if (dialogo.isConnected) ocupado(boton, false);
+      if (dialogo.isConnected) {
+        form.inert = false;
+        ocupado(boton, false);
+        boton.disabled = terminado;
+        if (!terminado) alTerminar?.();
+      }
     }
   });
   dialogo.showModal();

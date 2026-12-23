@@ -5,7 +5,7 @@
 // - itemDe: arma el ítem que se envía (el servidor recalcula y valida todo).
 import { api, esCancelado } from "./api.js";
 import { h } from "./formato.js";
-import { esperar } from "./ui.js";
+import { aviso, esperar } from "./ui.js";
 
 const presentacionesPorVariante = new Map();
 
@@ -29,17 +29,28 @@ export function itemDe(fila) {
 /**
  * Control de cantidad para una fila {variante, presentacion, cantidadPresentacion, cantidad}.
  * Si la variante no tiene presentaciones, se ve solo el número (unidades).
+ *
+ * El bulto que ya trae la fila (escaneado) está disponible desde el primer momento: editar
+ * la cantidad mientras la lista de bultos carga, o si no pudo cargarse, nunca convierte
+ * bultos en unidades. La unidad solo cambia si alguien la elige.
  */
 export function controlCantidad(fila, nombre, alCambiar) {
   const entrada = h("input", { type: "number", min: 1, step: 1, inputmode: "numeric", class: "cantidad",
     value: fila.presentacion ? fila.cantidadPresentacion : fila.cantidad, "aria-label": `Cantidad de ${nombre}` });
-  const unidad = h("select", { class: "unidad", "aria-label": `Unidad de ${nombre}`, hidden: true }, h("option", { value: "", text: "Unidades" }));
+  const unidad = h("select", { class: "unidad", "aria-label": `Unidad de ${nombre}`, hidden: !fila.presentacion }, h("option", { value: "", text: "Unidades" }));
   const equivalencia = h("span", { class: "ayuda equivalencia", "aria-live": "polite" });
-  let lista = [];
+  const fallo = h("span", { class: "ayuda", role: "status", hidden: true });
+  const opciones = new Map(); // valor del <option> -> presentación
+  const ofrecer = (p) => {
+    if (opciones.has(String(p.id))) return;
+    opciones.set(String(p.id), p);
+    unidad.append(h("option", { value: p.id, text: `${p.nombre} (x${p.factor})` }));
+  };
+  const cantidadEscrita = () => Math.max(1, Math.trunc(Number(entrada.value)) || 1);
 
   const aplicar = () => {
-    const n = Math.max(1, Math.trunc(Number(entrada.value)) || 1);
-    const elegida = lista.find((p) => String(p.id) === unidad.value) || null;
+    const n = cantidadEscrita();
+    const elegida = opciones.get(unidad.value) || null;
     fila.presentacion = elegida;
     if (elegida) {
       fila.cantidadPresentacion = n;
@@ -53,16 +64,30 @@ export function controlCantidad(fila, nombre, alCambiar) {
     alCambiar();
   };
 
-  presentaciones(fila.variante.id).then((datos) => {
-    lista = datos;
-    for (const p of datos) unidad.append(h("option", { value: p.id, text: `${p.nombre} (x${p.factor})`, selected: fila.presentacion?.id === p.id || null }));
-    unidad.hidden = datos.length === 0;
-    if (fila.presentacion) equivalencia.textContent = `= ${fila.cantidad} u.`;
-  }).catch(() => { unidad.hidden = true; });
+  async function cargarBultos() {
+    fallo.hidden = true;
+    try {
+      (await presentaciones(fila.variante.id)).forEach(ofrecer);
+      unidad.hidden = opciones.size === 0;
+    } catch {
+      fallo.replaceChildren("No se pudieron cargar los bultos. ",
+        h("button", { type: "button", class: "boton-enlace", text: "Reintentar", "aria-label": `Reintentar la carga de bultos de ${nombre}`, onclick: cargarBultos }));
+      fallo.hidden = false;
+    }
+  }
+
+  if (fila.presentacion) {
+    ofrecer(fila.presentacion);
+    unidad.value = String(fila.presentacion.id);
+    equivalencia.textContent = `= ${fila.cantidad} u.`;
+  }
+  cargarBultos();
 
   entrada.addEventListener("input", aplicar);
+  // Al salir del campo se ve la cantidad que realmente se va a enviar (vacío o 2,7 -> entero).
+  entrada.addEventListener("change", () => { entrada.value = cantidadEscrita(); });
   unidad.addEventListener("change", aplicar);
-  return h("div", { class: "cantidad-presentacion" }, entrada, unidad, equivalencia);
+  return h("div", { class: "cantidad-presentacion" }, entrada, unidad, equivalencia, fallo);
 }
 
 /**
@@ -143,4 +168,11 @@ export function agregarAlCarrito(carrito, variante, producto, extra = {}) {
     fila.cantidadPresentacion = null;
   }
   return fila;
+}
+
+/** Avisa si quedó menos stock que lo reservado por pedidos (el movimiento ya se registró). */
+export function avisarReservas(data) {
+  const faltan = data?.reservas_comprometidas || [];
+  if (!faltan.length) return;
+  aviso(`Quedó menos stock que lo reservado por pedidos: ${faltan.map((v) => `${v.sku} (stock ${v.stock}, reservado ${v.reservado})`).join(", ")}. Reponé o liberá reservas.`, "error", 12000);
 }

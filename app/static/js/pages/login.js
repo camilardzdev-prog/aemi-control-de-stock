@@ -9,8 +9,10 @@ const errorGeneral = document.getElementById("login-error");
 const boton = document.getElementById("boton-ingresar");
 const verPassword = document.getElementById("ver-password");
 
+/** Solo destinos de este mismo sitio (el navegador decide a dónde lleva realmente el texto). */
 function destinoSeguro(valor) {
-  return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/";
+  const destino = new URL(valor || "/", location.origin);
+  return destino.origin === location.origin ? destino.href : "/";
 }
 
 function validar() {

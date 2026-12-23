@@ -65,6 +65,8 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
     datos = await respuesta.json();
   } catch (error) {
     if (error?.name === "AbortError") throw new ErrorApi(0, { code: "cancelado", message: "Consulta cancelada." });
+    // Una respuesta exitosa cortada a la mitad es una respuesta perdida, no un éxito vacío.
+    if (respuesta.ok) throw new ErrorApi(0, { code: "sin_conexion", message: "La respuesta del servidor llegó incompleta." });
     datos = null;
   }
 
@@ -74,6 +76,8 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
   }
   if (!respuesta.ok) throw new ErrorApi(respuesta.status, datos?.error);
   if (datos?.csrf_token) actualizarCsrf(datos.csrf_token);
+  // La operación ya estaba registrada de un intento anterior: se devolvió, no se repitió.
+  if (datos && respuesta.headers?.get("Idempotent-Replayed") === "true") datos.repetida = true;
   return datos;
 }
 

@@ -1,4 +1,5 @@
 import { api, nuevaClave } from "../core/api.js";
+import { aCentavos, aTexto } from "../core/decimal.js";
 import { h, mostrarErrores } from "../core/formato.js";
 import { aviso, ocupado } from "../core/ui.js";
 
@@ -50,8 +51,29 @@ guardarCon(formMoneda, "/api/v1/configuracion/moneda",
   () => ({ codigo: formMoneda.codigo.value.trim().toUpperCase(), simbolo: formMoneda.simbolo.value.trim() }),
   "Moneda guardada. Recargá la página para ver los importes con el formato nuevo.");
 
+/** "12,5" -> "12.50"; vacío = sin tope; lo inválido se envía igual y lo rechaza el servidor. */
+function porcentaje(texto) {
+  if (!texto) return null;
+  const centesimos = aCentavos(texto);
+  return centesimos === null ? texto : aTexto(centesimos);
+}
+
+const formPoliticas = document.getElementById("form-politicas");
+guardarCon(formPoliticas, "/api/v1/configuracion/politicas",
+  () => ({
+    descuento_maximo_porcentaje: porcentaje(formPoliticas.descuento_maximo_porcentaje.value.trim()),
+    liberar_reservas_vencidas: formPoliticas.liberar_reservas_vencidas.checked,
+  }), "Políticas guardadas.");
+
+async function cargarPoliticas() {
+  const { data } = await api("GET", "/api/v1/configuracion/politicas");
+  formPoliticas.descuento_maximo_porcentaje.value = (data.descuento_maximo_porcentaje ?? "").replace(".", ",");
+  formPoliticas.liberar_reservas_vencidas.checked = data.liberar_reservas_vencidas;
+}
+
 async function cargar() {
   await cargarNegocio();
+  await cargarPoliticas();
   const { data } = await api("GET", "/api/v1/configuracion/correo");
   const c = data.correo;
   document.getElementById("estado-correo").replaceChildren(h("ul", { class: "lista" },
@@ -73,6 +95,21 @@ async function cargar() {
   await cargarResumen();
 }
 
+// ------------------------------------------------------------------ resultado de un envío
+function describirEnvio(e) {
+  if (e.estado === "fallido") return "no se envió: podés reintentar.";
+  if (e.estado === "incierto") return "sin confirmación: puede haber llegado, verificalo antes de reenviar.";
+  if (e.estado === "archivado") return "guardado en instance/correos, sin enviar.";
+  if (!e.rechazados.length) return `Enviado a ${e.destinatarios} destinatario(s).`;
+  return `Enviado a ${e.aceptados} de ${e.destinatarios}. El servidor rechazó: ${e.rechazados.map((r) => r.email).join(", ")}.`;
+}
+
+function describirResumen(data) {
+  const partes = data.envios.map((e) => `${e.audiencia === "con_costos" ? "Con costos" : "Sin costos"}: ${describirEnvio(e)}`);
+  if (data.omitidos_sin_confirmar.length) partes.push(`Sin confirmar de un envío anterior, no se reenvió: ${data.omitidos_sin_confirmar.join(", ")}.`);
+  return partes.join(" ");
+}
+
 // ------------------------------------------------------------------ correo de prueba
 let modoCorreo = null;
 const MENSAJES_PRUEBA = {
@@ -92,7 +129,7 @@ formPrueba.addEventListener("submit", async (e) => {
     const { data } = await enviarCorreo("/api/v1/configuracion/correo/prueba", { para });
     mostrarErrores(formPrueba, null);
     resultado.className = "ayuda";
-    resultado.textContent = data.enviado ? `Correo de prueba enviado a ${para}. Revisá la bandeja de entrada y la carpeta de spam.` : (MENSAJES_PRUEBA[data.modo]?.(data) || "No se envió.");
+    resultado.textContent = data.rechazados?.length ? describirEnvio(data) : data.enviado ? `Correo de prueba enviado a ${para}. Revisá la bandeja de entrada y la carpeta de spam.` : (MENSAJES_PRUEBA[data.modo]?.(data) || "No se envió.");
   } catch (error) {
     mostrarErrores(formPrueba, error);
     // Mensajes claros del servidor: contraseña de aplicación, límite diario, conexión…
@@ -152,8 +189,14 @@ document.getElementById("resumen-enviar").addEventListener("click", async (e) =>
   const boton = e.currentTarget;
   ocupado(boton, true, "Enviando…");
   try {
-    const { data } = await enviarCorreo("/api/v1/resumen-diario/enviar", { forzar: true });
-    aviso(data.motivo || (data.enviado ? "Resumen enviado." : `Resumen generado sin enviar (modo ${data.modo}).`));
+    let { data } = await enviarCorreo("/api/v1/resumen-diario/enviar", { forzar: false });
+    // Sin forzar llega solo a quienes falta. Reenviarlo a todos se decide con el motivo a la vista.
+    if (data.puede_forzar) {
+      if (!confirm(`${data.motivo} ¿Enviarlo de nuevo a TODOS los destinatarios?`)) return;
+      ({ data } = await enviarCorreo("/api/v1/resumen-diario/enviar", { forzar: true }));
+    }
+    const conProblemas = (data.envios || []).some((e) => e.error || e.rechazados.length) || data.omitidos_sin_confirmar?.length;
+    aviso(data.motivo || describirResumen(data), conProblemas ? "error" : undefined, 12000);
   } catch (error) {
     aviso(error.message, "error");
   } finally {
@@ -202,7 +245,7 @@ document.getElementById("enviar-ahora").addEventListener("click", async (e) => {
   ocupado(boton, true, "Enviando…");
   try {
     const { data } = await enviarCorreo("/api/v1/avisos/stock/enviar", {});
-    aviso(data.motivo || (data.enviado ? "Aviso enviado." : `Aviso generado sin enviar (modo ${data.modo}).`));
+    aviso(data.motivo || (data.enviado ? describirEnvio(data) : `Aviso generado sin enviar (modo ${data.modo}).`), data.rechazados?.length ? "error" : undefined, data.rechazados?.length ? 12000 : undefined);
   } catch (error) {
     aviso(error.message, "error");
   } finally {

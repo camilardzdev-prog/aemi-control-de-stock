@@ -1,10 +1,12 @@
 // Pedidos / presupuestos: alta con cotización del servidor (lista del cliente y escalas),
 // reserva opcional, conversión en venta (valida stock al confirmar) y cancelación.
-import { api, ErrorApi, esCancelado, nuevaClave } from "../core/api.js";
+import { api } from "../core/api.js";
 import { cargador } from "../core/carga.js";
+import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { atributosTexto, consulta, dinero, fechaHora, h, mostrarErrores, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
+import { atributosTexto, consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
+import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
 import { agregarAlCarrito, controlCantidad, itemDe, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
@@ -16,98 +18,83 @@ const registrar = puede("pedidos.registrar");
 // ------------------------------------------------------------------ alta
 const items = new Map();
 const form = document.getElementById("form-pedido");
-let clave = nuevaClave();
 let vista = null;
 let clientes = null;
-let cotizacion = { subtotal: null, vigente: false };
-let cotizando = null;
+
+// Solo se puede guardar el importe que cotizó el servidor para lo que está en pantalla.
+const cotizador = crearCotizador({
+  items,
+  cliente: () => clientes?.cliente(),
+  alLinea: (f) => vista.fila(f.variante.id)?.querySelector(".precio-linea")?.replaceChildren(...precioDe(f)),
+  alCambiar: pintarTotal,
+});
 
 function precioDe(f) {
   return [f.precio ? dinero(f.precio) : "…", f.origen === "lista" ? h("small", { text: `lista, desde ${f.escala} u.` }) : null,
     f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null].filter(Boolean);
 }
 
-async function cotizar() {
-  cotizando?.abort();
-  cotizacion = { subtotal: null, vigente: false };
-  const error = document.getElementById("error-cotizacion");
-  error.hidden = true;
-  if (!items.size) { pintarTotal(); return; }
-  const controlador = new AbortController();
-  cotizando = controlador;
-  pintarTotal();
-  try {
-    const { data } = await api("POST", "/api/v1/ventas/cotizar", {
-      cuerpo: { items: [...items.values()].map(itemDe), cliente_id: clientes?.cliente()?.id ?? null }, signal: controlador.signal });
-    if (cotizando !== controlador) return;
-    for (const linea of data.items) {
-      const f = items.get(linea.variante_id);
-      if (!f) continue;
-      Object.assign(f, { precio: linea.precio_unitario, origen: linea.origen_precio, escala: linea.escala_desde, disponible: linea.disponible });
-      vista.fila(f.variante.id)?.querySelector(".precio-linea")?.replaceChildren(...precioDe(f));
-    }
-    cotizacion = { subtotal: data.subtotal, vigente: true };
-  } catch (e) {
-    if (esCancelado(e) || cotizando !== controlador) return;
-    error.textContent = `No se pudo cotizar: ${e.message}`;
-    error.hidden = false;
-  }
-  pintarTotal();
-}
-const cotizarAlCambiar = esperar(cotizar, 250);
-
 function pintarTotal() {
-  document.getElementById("subtotal").textContent = cotizacion.vigente ? dinero(cotizacion.subtotal) : items.size ? "Calculando…" : dinero("0");
-  document.getElementById("guardar-pedido").disabled = !items.size || !cotizacion.vigente;
+  const cotizacion = cotizador.estado();
+  const error = document.getElementById("error-cotizacion");
+  error.replaceChildren(...(cotizacion.error ? [`No se pudo cotizar: ${cotizacion.error} `,
+    h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizador.ahora })] : []));
+  error.hidden = !cotizacion.error;
+  document.getElementById("subtotal").textContent = cotizacion.vigente ? dinero(cotizacion.subtotal)
+    : cotizacion.error ? "—" : items.size ? "Calculando…" : dinero("0");
+  document.getElementById("guardar-pedido").disabled = envio.bloqueado() || !items.size || !cotizacion.vigente;
 }
 
 function prepararAlta() {
   vista = tablaViva(document.getElementById("items"), [
     { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
-    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, cotizarAlCambiar), numero: true },
+    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, cotizador.invalidar), numero: true },
     { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...precioDe(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`,
-      onclick: () => { items.delete(f.variante.id); vista.quitar(f.variante.id); cotizarAlCambiar(); } }) },
+      onclick: () => { items.delete(f.variante.id); vista.quitar(f.variante.id); cotizador.invalidar(); } }) },
   ], { clave: (f) => f.variante.id, vacio: "Buscá los productos del pedido." });
   clientes = selectorCliente(document.getElementById("cliente-pedido"), {
-    ayuda: "Se cotiza con la lista de precios del cliente.", alCambiar: cotizarAlCambiar });
+    ayuda: "Se cotiza con la lista de precios del cliente.", alCambiar: cotizador.invalidar });
   selectorVariantes(document.getElementById("buscador"), (variante, producto) => {
+    if (envio.enviando()) return;
     vista.poner(agregarAlCarrito(items, variante, producto));
-    cotizarAlCambiar();
+    cotizador.invalidar();
   });
   pintarTotal();
 }
 
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const errorPedido = document.getElementById("error-pedido");
-  errorPedido.hidden = true;
-  const boton = document.getElementById("guardar-pedido");
-  ocupado(boton, true, "Guardando…");
-  try {
-    const cuerpo = {
-      items: [...items.values()].map(itemDe),
-      cliente_id: clientes.cliente()?.id ?? null,
-      valido_hasta: form.valido_hasta.value || null,
-      reservar: form.reservar.checked,
-      notas: form.notas.value.trim() || null,
-    };
-    const { data } = await api("POST", "/api/v1/pedidos", { cuerpo, clave });
-    aviso(`Pedido ${data.comprobante} guardado${data.estado === "reservado" ? " y reservado" : ""}: ${dinero(data.subtotal)}.`);
-    items.clear(); vista.vaciar(); form.reset(); clientes.elegir(null); clave = nuevaClave();
-    cotizacion = { subtotal: null, vigente: false };
+const envio = crearEnvio({
+  form,
+  bloque: document.getElementById("bloque-nuevo"),
+  boton: document.getElementById("guardar-pedido"),
+  cajaError: document.getElementById("error-pedido"),
+  texto: "Guardando…",
+  describir: (p) => `El pedido ${p.comprobante} por ${dinero(p.subtotal)}`,
+  vaciar: () => { items.clear(); vista.vaciar(); cotizador.descartar(); form.reset(); clientes.elegir(null); },
+  alRegistrar: (p) => {
+    if (p) aviso(`Pedido ${p.comprobante} guardado${p.estado === "reservado" ? " y reservado" : ""}: ${dinero(p.subtotal)}.`);
     cargar();
-  } catch (error) {
-    if (error instanceof ErrorApi) mostrarErrores(form, error);
-    errorPedido.textContent = error.code === "stock_insuficiente"
-      ? `Stock insuficiente para reservar: ${error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`
-      : error.message;
-    errorPedido.hidden = false;
-    if (error.code === "stock_insuficiente") clave = nuevaClave();
-  } finally {
-    ocupado(boton, false);
-    pintarTotal();
-  }
+  },
+  alError: (error) => { if (["total_cambio", "stock_insuficiente"].includes(error.code)) cotizador.ahora(); },
+  traducir: (error) => (error.code === "stock_insuficiente"
+    ? `Stock insuficiente para reservar: ${error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`
+    : null),
+  alCambiar: pintarTotal,
+});
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const cotizacion = cotizador.estado();
+  if (envio.bloqueado() || !items.size || !cotizacion.vigente) return;
+  const cuerpo = {
+    items: [...items.values()].map(itemDe),
+    cliente_id: clientes.cliente()?.id ?? null,
+    valido_hasta: form.valido_hasta.value || null,
+    reservar: form.reservar.checked,
+    notas: form.notas.value.trim() || null,
+    total_esperado: cotizacion.subtotal,
+  };
+  envio.enviar((clave) => api("POST", "/api/v1/pedidos", { cuerpo, clave }));
 });
 
 // ------------------------------------------------------------------ listado y acciones
@@ -123,7 +110,7 @@ function cargar() {
       { titulo: "Pedido", celda: (p) => h("button", { type: "button", class: "boton-enlace", text: p.comprobante, onclick: () => verDetalle(p.id) }) },
       { titulo: "Fecha", celda: (p) => fechaHora(p.fecha) },
       { titulo: "Cliente", celda: (p) => p.cliente?.nombre || "—" },
-      { titulo: "Válido hasta", celda: (p) => (p.valido_hasta ? p.valido_hasta.split("-").reverse().join("/") : "—") },
+      { titulo: "Válido hasta", celda: (p) => (p.valido_hasta ? p.valido_hasta.split("-").reverse().join("/") + (p.vencido && ["abierto", "reservado"].includes(p.estado) ? " (vencido)" : "") : "—") },
       { titulo: "Subtotal", celda: (p) => dinero(p.subtotal), numero: true },
       { titulo: "Estado", celda: (p) => ESTADOS[p.estado] },
     ], r.data, { vacio: "No hay pedidos con esos filtros." }), paginacion(r.meta, (n) => { pagina = n; cargar(); })];
@@ -148,13 +135,16 @@ async function verDetalle(id) {
       ...(p.cancelacion ? [["Motivo de cancelación", p.cancelacion.motivo]] : []),
     ]),
     tabla([
-      { titulo: "Producto", celda: (i) => h("span", {}, i.producto, h("br"), h("span", { class: "ayuda", text: i.sku })) },
+      { titulo: "Producto", celda: (i) => h("span", {}, i.producto, h("br"), h("span", { class: "ayuda", text: i.sku }), abierto && !i.activo ? h("small", { class: "campo-error", text: " desactivado" }) : null) },
       { titulo: "Cantidad", celda: (i) => (i.presentacion ? `${numero(i.presentacion.cantidad)} × ${i.presentacion.nombre} (${numero(i.cantidad)} u.)` : `${numero(i.cantidad)} u.`), numero: true },
       { titulo: "Precio", celda: (i) => dinero(i.precio_unitario), numero: true },
       { titulo: "Subtotal", celda: (i) => dinero(i.subtotal), numero: true },
       ...(abierto ? [{ titulo: "Stock hoy", celda: (i) => numero(i.stock_actual), numero: true }] : []),
     ], p.items),
     h("p", { class: "total-grande", text: `Subtotal ${dinero(p.subtotal)}` }),
+    abierto && p.items.some((i) => !i.activo) ? h("p", { class: "ayuda", text: p.estado === "reservado"
+      ? "Hay productos desactivados después de armar el pedido. Como el stock ya está reservado, podés entregarlo igual (convertirlo en venta) o liberar la reserva."
+      : "Hay productos desactivados: para reservar o convertir este pedido, activalos de nuevo o armá otro sin ellos." }) : null,
     registrar && abierto ? h("div", { class: "acciones" },
       p.estado === "abierto" ? accion("Reservar stock", () => cambiar(p, "reservar", dialogo)) : accion("Liberar reserva", () => cambiar(p, "liberar", dialogo)),
       puede("ventas.registrar") ? accion("Convertir en venta", () => convertir(p, dialogo), "boton-primario") : null,
@@ -162,52 +152,115 @@ async function verDetalle(id) {
 }
 
 async function cambiar(p, que, dialogo) {
+  if (dialogo.inert) return;
+  dialogo.inert = true;
+  // Reservar y liberar se deshacen entre sí: la clave de una no sobrevive a la otra.
+  cerrarIntencion(`pedido-${que === "reservar" ? "liberar" : "reservar"}:${p.id}`);
   try {
-    await api("POST", `/api/v1/pedidos/${p.id}/${que}`, { cuerpo: {}, clave: nuevaClave() });
+    await conIntencion(`pedido-${que}:${p.id}`, (clave) => api("POST", `/api/v1/pedidos/${p.id}/${que}`, { cuerpo: {}, clave }));
     aviso(que === "reservar" ? "Stock reservado para el pedido." : "Reserva liberada.");
     dialogo.close();
     cargar();
   } catch (error) {
     aviso(error.code === "stock_insuficiente"
       ? `No alcanza el stock: ${error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`
-      : error.message, "error");
+      : mensajeDeError(error), "error", 8000);
+  } finally {
+    dialogo.inert = false;
   }
 }
 
+// El total que se confirma es SIEMPRE el que está a la vista: con los precios del presupuesto
+// ya se conoce; con los actuales se pide al servidor antes de habilitar el botón.
 function convertir(p, dialogo) {
   dialogo.close();
   const opciones = [...PAGOS, ...(puede("ventas.credito") && p.cliente ? [["cuenta_corriente", "Cuenta corriente"]] : [])];
-  abrirFormulario({
+  const total = h("p", { class: "total-grande" });
+  const detalle = h("p", { class: "ayuda" });
+  let actual = null; // subtotal con los precios de hoy, según el servidor
+  let consulta = null;
+  let error = null;
+  let formulario = null;
+
+  const subtotal = () => (formulario.elements.recalcular.checked ? actual?.subtotal ?? null : p.subtotal);
+  const descuento = () => (errorImporte(formulario.elements.descuento.value) ? null : aCentavos(formulario.elements.descuento.value));
+
+  function pintar() {
+    const base = subtotal();
+    const rebaja = descuento();
+    const neto = base === null || rebaja === null ? null : aCentavos(base) - rebaja;
+    const valido = neto !== null && neto >= 0n;
+    total.textContent = `Total a registrar: ${valido ? dinero(neto) : "—"}`;
+    if (error) detalle.replaceChildren(`${error} `, h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizarHoy }));
+    else if (!formulario.elements.recalcular.checked) detalle.textContent = "Con los precios del presupuesto.";
+    else if (!actual) detalle.textContent = "Calculando con los precios actuales…";
+    else detalle.textContent = `Con los precios actuales (${actual.lista ? `lista ${actual.lista.nombre}` : "precio base"}): ${dinero(actual.subtotal)}. El presupuesto era de ${dinero(p.subtotal)}.`;
+    formulario.querySelector("[type=submit]").disabled = !valido || formulario.inert;
+  }
+
+  async function cotizarHoy() {
+    const propia = consulta = {};
+    actual = null;
+    error = null;
+    pintar();
+    try {
+      const { data } = await api("GET", `/api/v1/pedidos/${p.id}/cotizacion`);
+      if (consulta === propia) actual = data;
+    } catch (e) {
+      if (consulta === propia) error = e.message;
+    }
+    if (consulta === propia) pintar();
+  }
+
+  const ventana = abrirFormulario({
     titulo: `Convertir ${p.comprobante} en venta`,
-    intro: `Se registra la venta con los precios del presupuesto (${dinero(p.subtotal)}) y se descuenta el stock en este momento.`,
+    intro: h("div", { "aria-live": "polite" },
+      h("p", { class: "ayuda", text: `Se registra la venta y se descuenta el stock en este momento.${p.vencido ? " El presupuesto venció: se usan los precios actuales." : ""}` }),
+      total, detalle),
     campos: [
       { nombre: "metodo_pago", etiqueta: "Medio de pago", tipo: "select", opciones, valor: "efectivo" },
       { nombre: "descuento", etiqueta: "Descuento (opcional)", atributos: { inputmode: "decimal" } },
-      { nombre: "recalcular", etiqueta: "Usar los precios actuales de la lista (obligatorio si el presupuesto venció)", tipo: "checkbox" },
+      { nombre: "recalcular", etiqueta: "Usar los precios actuales de la lista (obligatorio si el presupuesto venció)", tipo: "checkbox", valor: p.vencido },
     ],
     textoBoton: "Registrar venta",
+    intencion: `pedido-convertir:${p.id}`,
+    alRecuperar: ({ venta }) => { cargar(); return `La venta ${venta.comprobante} por ${dinero(venta.total)}`; },
     alGuardar: async (datos, claveIdem) => {
       const mensaje = datos.descuento ? errorImporte(datos.descuento) : null;
       if (mensaje) throw Object.assign(new Error(mensaje), { campos: { descuento: [mensaje] } });
-      const descuento = datos.descuento ? aCentavos(datos.descuento) : 0n;
-      const cuerpo = { metodo_pago: datos.metodo_pago, recalcular: datos.recalcular };
-      if (descuento) cuerpo.descuento = aTexto(descuento);
-      // Con los precios del presupuesto el total se conoce: el servidor confirma que no cambió.
-      if (!datos.recalcular) cuerpo.total_esperado = aTexto(aCentavos(p.subtotal) - descuento);
+      const base = subtotal();
+      if (base === null) throw new Error("Esperá a ver el importe con los precios actuales antes de registrar la venta.");
+      const rebaja = datos.descuento ? aCentavos(datos.descuento) : 0n;
+      const cuerpo = { metodo_pago: datos.metodo_pago, recalcular: datos.recalcular, total_esperado: aTexto(aCentavos(base) - rebaja) };
+      if (rebaja) cuerpo.descuento = aTexto(rebaja);
       try {
         const { data } = await api("POST", `/api/v1/pedidos/${p.id}/convertir`, { cuerpo, clave: claveIdem });
         aviso(`Venta ${data.venta.comprobante} registrada por ${dinero(data.venta.total)}.`);
         cargar();
-      } catch (error) {
-        if (error.code === "presupuesto_vencido") {
-          error.message = "El presupuesto venció: marcá \"Usar los precios actuales\" para registrar la venta.";
-        } else if (error.code === "stock_insuficiente") {
-          error.message = `Stock insuficiente: ${error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`;
+      } catch (e) {
+        if (e.code === "total_cambio") {
+          e.message = `Los precios cambiaron: el total pasó de ${dinero(e.details.total_esperado)} a ${dinero(e.details.total_actual)}. No se registró nada; revisá el importe y confirmá de nuevo.`;
+          cotizarHoy();
+        } else if (e.code === "presupuesto_vencido") {
+          e.message = "El presupuesto venció: revisá el importe con los precios actuales y confirmá de nuevo.";
+          formulario.elements.recalcular.checked = true;
+          cotizarHoy();
+        } else if (e.code === "stock_insuficiente") {
+          e.message = `Stock insuficiente: ${e.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`;
         }
-        throw error;
+        throw e;
       }
     },
+    alTerminar: pintar,
   });
+  formulario = ventana.querySelector("form");
+  formulario.elements.descuento.addEventListener("input", pintar);
+  formulario.elements.recalcular.addEventListener("change", () => {
+    if (formulario.elements.recalcular.checked) cotizarHoy();
+    else { consulta = null; error = null; pintar(); }
+  });
+  if (p.vencido) cotizarHoy();
+  else pintar();
 }
 
 function cancelar(p, dialogo) {
@@ -217,6 +270,8 @@ function cancelar(p, dialogo) {
     intro: "El pedido queda cancelado en el historial y, si tenía reserva, el stock vuelve a estar disponible.",
     campos: [{ nombre: "motivo", etiqueta: "Motivo", tipo: "textarea", requerido: true, atributos: { maxlength: 255 } }],
     textoBoton: "Cancelar pedido",
+    intencion: `pedido-cancelar:${p.id}`,
+    alRecuperar: () => { cargar(); return "La cancelación de este pedido"; },
     peligro: true,
     alGuardar: async (datos, claveIdem) => {
       await api("POST", `/api/v1/pedidos/${p.id}/cancelar`, { cuerpo: { motivo: datos.motivo }, clave: claveIdem });

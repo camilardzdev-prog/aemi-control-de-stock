@@ -2,7 +2,7 @@
 // pendientes, movimientos, cobros). Nunca muestra costos ni márgenes.
 import { api } from "../core/api.js";
 import { cargador } from "../core/carga.js";
-import { errorImporte } from "../core/decimal.js";
+import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla } from "../core/formato.js";
 import { aviso, esperar } from "../core/ui.js";
@@ -41,7 +41,11 @@ async function formulario(cliente = null) {
   let listas = [];
   try {
     ({ data: listas } = await api("GET", "/api/v1/listas-precios?activo=1&por_pagina=100"));
-  } catch { /* sin listas: solo precio base */ }
+  } catch { /* sin listas: solo precio base o la que ya tiene */ }
+  // La lista actual se ofrece siempre, aunque esté desactivada o no se hayan podido cargar las
+  // demás: si no, guardar cualquier otro dato se la quitaría sin avisar.
+  const listaActual = cliente?.lista_precio ?? null;
+  if (listaActual && !listas.some((l) => l.id === listaActual.id)) listas = [...listas, listaActual];
   abrirFormulario({
     titulo: cliente ? `Editar ${cliente.nombre}` : "Nuevo cliente",
     campos: [
@@ -64,7 +68,8 @@ async function formulario(cliente = null) {
       const error = limite ? errorImporte(limite) : null;
       if (error) throw Object.assign(new Error(error), { campos: { limite_credito: [error] } });
       const cuerpo = nulos({ ...datos, lista_precio_id: datos.lista_precio_id ? Number(datos.lista_precio_id) : null,
-        limite_credito: limite ? limite.replace(/\./g, "").replace(",", ".") : null });
+        limite_credito: limite ? aTexto(aCentavos(limite)) : null });
+      if (cliente && cuerpo.lista_precio_id === (listaActual?.id ?? null)) delete cuerpo.lista_precio_id; // sin cambios
       if (cliente) {
         const { data } = await api("PATCH", `/api/v1/clientes/${cliente.id}`, { cuerpo, clave: claveIdem });
         reemplazarFila(lista, columnas, data, clave) || cargar();
@@ -175,14 +180,17 @@ function registrarCobro(c, cuenta, dialogo) {
       { nombre: "notas", etiqueta: "Notas (opcional)", atributos: { maxlength: 500 } },
     ],
     textoBoton: "Registrar cobro",
+    intencion: `cobro:${c.id}`,
+    alRecuperar: (cobro) => { dialogo.close(); return `El cobro ${cobro.comprobante} por ${dinero(cobro.importe)}`; },
     alGuardar: async (datos, claveIdem) => {
       const error = errorImporte(datos.importe, { obligatorio: true });
       if (error) throw Object.assign(new Error(error), { campos: { importe: [error] } });
-      const importe = datos.importe.replace(/\./g, "").replace(",", ".");
+      const importe = aTexto(aCentavos(datos.importe)); // exacto, con punto o con coma decimal
       // Misma clave (UUID) en los reintentos: un cobro nunca se registra dos veces.
-      const { data } = await api("POST", "/api/v1/cobros", { clave: claveIdem, cuerpo: {
+      const { data, repetida } = await api("POST", "/api/v1/cobros", { clave: claveIdem, cuerpo: {
         cliente_id: c.id, importe, metodo_pago: datos.metodo_pago, referencia: datos.referencia || null, notas: datos.notas || null } });
-      aviso(`Cobro ${data.comprobante} registrado por ${dinero(data.importe)}.`);
+      aviso(repetida ? `El cobro ${data.comprobante} por ${dinero(data.importe)} ya había quedado registrado: no se repitió.`
+        : `Cobro ${data.comprobante} registrado por ${dinero(data.importe)}.`);
       dialogo.close();
       verFicha(c.id);
     },
@@ -195,6 +203,8 @@ function anularCobro(c, cobro, dialogo) {
     intro: "La deuda que cubría vuelve a quedar pendiente. El recibo no se borra: queda anulado en el historial.",
     campos: [{ nombre: "motivo", etiqueta: "Motivo", tipo: "textarea", requerido: true, atributos: { maxlength: 255 } }],
     textoBoton: "Anular cobro",
+    intencion: `anular-cobro:${cobro.id}`,
+    alRecuperar: () => { dialogo.close(); return "La anulación de este cobro"; },
     peligro: true,
     alGuardar: async (datos, claveIdem) => {
       await api("POST", `/api/v1/cobros/${cobro.id}/anular`, { cuerpo: { motivo: datos.motivo }, clave: claveIdem });

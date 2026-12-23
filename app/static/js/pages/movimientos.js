@@ -1,8 +1,10 @@
-import { api, ErrorApi, nuevaClave } from "../core/api.js";
-import { atributosTexto, consulta, fechaHora, h, mostrarErrores, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
+import { api } from "../core/api.js";
+import { atributosTexto, consulta, fechaHora, h, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
+import { crearEnvio } from "../core/intenciones.js";
+import { avisarReservas } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
-import { aviso, esperar, ocupado } from "../core/ui.js";
+import { aviso, esperar } from "../core/ui.js";
 
 const TIPOS = [
   ["entrada_compra", "Entrada por compra", "compras.registrar"],
@@ -16,7 +18,6 @@ const TIPOS = [
 const TODOS = [["stock_inicial", "Stock inicial"], ["salida_venta", "Salida por venta"], ["anulacion_venta", "Anulación de venta"], ...TIPOS];
 
 const items = new Map();
-let clave = nuevaClave();
 let pagina = 1;
 const form = document.getElementById("form-mov");
 const errorMov = document.getElementById("error-mov");
@@ -33,32 +34,32 @@ function prepararItems() {
 }
 
 function actualizarBoton() {
-  document.getElementById("registrar").disabled = items.size === 0;
+  document.getElementById("registrar").disabled = envio.bloqueado() || items.size === 0;
 }
 
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  errorMov.hidden = true;
-  const boton = document.getElementById("registrar");
-  ocupado(boton, true, "Registrando…");
-  try {
-    const cuerpo = { tipo: form.tipo.value, motivo: form.motivo.value.trim(), items: [...items.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad })) };
-    const { data } = await api("POST", "/api/v1/movimientos", { cuerpo, clave });
-    aviso(`Movimiento registrado (${data.movimientos.length} producto/s).`);
-    items.clear(); vistaItems.vaciar(); form.motivo.value = ""; clave = nuevaClave();
-    actualizarBoton();
+const envio = crearEnvio({
+  form,
+  bloque: document.getElementById("bloque-registrar"),
+  boton: document.getElementById("registrar"),
+  cajaError: errorMov,
+  describir: (data) => `La carga anterior (${data.movimientos.length} producto/s)`,
+  vaciar: () => { items.clear(); vistaItems.vaciar(); form.motivo.value = ""; },
+  alRegistrar: (data) => {
+    if (data) aviso(`Movimiento registrado (${data.movimientos.length} producto/s).`);
+    avisarReservas(data);
     if (puede("movimientos.ver")) cargar();
-  } catch (error) {
-    if (error instanceof ErrorApi) mostrarErrores(form, error);
-    errorMov.textContent = error.code === "stock_insuficiente"
-      ? "Stock insuficiente: " + error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")
-      : error.message;
-    errorMov.hidden = false;
-    if (error.code === "stock_insuficiente") clave = nuevaClave();
-  } finally {
-    ocupado(boton, false);
-    actualizarBoton();
-  }
+  },
+  traducir: (error) => (error.code === "stock_insuficiente"
+    ? "Stock insuficiente: " + error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")
+    : null),
+  alCambiar: actualizarBoton,
+});
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (envio.bloqueado() || !items.size) return;
+  const cuerpo = { tipo: form.tipo.value, motivo: form.motivo.value.trim(), items: [...items.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad })) };
+  envio.enviar((clave) => api("POST", "/api/v1/movimientos", { cuerpo, clave }));
 });
 
 const cargarLista = cargador(document.getElementById("lista"));
@@ -87,6 +88,7 @@ if (permitidos.length) {
   document.getElementById("bloque-registrar").hidden = false;
   for (const [valor, texto] of permitidos) form.tipo.append(h("option", { value: valor, text: texto }));
   selectorVariantes(document.getElementById("buscador"), (variante, producto) => {
+    if (envio.enviando()) return;
     const actual = items.get(variante.id);
     if (actual) {
       actual.cantidad += 1;

@@ -1,16 +1,16 @@
 // Compras: registro (compras.registrar), historial con detalle (compras.ver) y anulación
 // (compras.anular). Quien registra sin compras.ver carga costos pero no ve históricos.
-import { api, ErrorApi, nuevaClave } from "../core/api.js";
+import { api } from "../core/api.js";
 import { cargador } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { atributosTexto, consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
-import { agregarAlCarrito, controlCantidad, itemDe } from "../core/mayorista.js";
+import { atributosTexto, consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
+import { crearEnvio } from "../core/intenciones.js";
+import { agregarAlCarrito, avisarReservas, controlCantidad, itemDe } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
-import { aviso, esperar, ocupado } from "../core/ui.js";
+import { aviso, esperar } from "../core/ui.js";
 
 const items = new Map(); // variante_id -> {variante, producto, cantidad, costo}
-let clave = nuevaClave();
 let pagina = 1;
 let vistaItems = null;
 const form = document.getElementById("form-compra");
@@ -37,7 +37,7 @@ function actualizarTotal() {
   errorTotal.textContent = excedido ? MENSAJE_MAXIMO : "";
   errorTotal.hidden = !excedido;
   document.getElementById("total").textContent = excedido ? "—" : dinero(total);
-  document.getElementById("registrar").disabled = items.size === 0 || excedido || invalidos;
+  document.getElementById("registrar").disabled = envio.bloqueado() || items.size === 0 || excedido || invalidos;
 }
 
 function campoCosto(f) {
@@ -66,6 +66,7 @@ function prepararItems() {
 }
 
 function agregar(variante, producto) {
+  if (envio.enviando()) return;
   const nueva = !items.has(variante.id);
   // Solo quien puede ver costos recibe el precio de compra vigente como sugerencia.
   const sugerido = variante.precio_compra ? String(variante.precio_compra).replace(".", ",") : "";
@@ -75,10 +76,23 @@ function agregar(variante, producto) {
   actualizarTotal();
 }
 
-form.addEventListener("submit", async (e) => {
+const envio = crearEnvio({
+  form,
+  bloque: document.getElementById("bloque-nueva"),
+  boton: document.getElementById("registrar"),
+  cajaError: errorCompra,
+  describir: (compra) => `La compra ${compra.comprobante_interno}`,
+  vaciar: () => { items.clear(); vistaItems.vaciar(); form.reset(); },
+  alRegistrar: (compra) => {
+    if (compra) aviso(`Compra ${compra.comprobante_interno} registrada: entraron ${compra.items.length ?? compra.items} producto(s).`);
+    if (puede("compras.ver")) cargar();
+  },
+  alCambiar: actualizarTotal,
+});
+
+form.addEventListener("submit", (e) => {
   e.preventDefault();
-  errorCompra.hidden = true;
-  const boton = document.getElementById("registrar");
+  if (document.getElementById("registrar").disabled) return;
   const cuerpo = {
     proveedor_id: Number(form.proveedor_id.value) || null,
     nro_comprobante: form.nro_comprobante.value.trim() || null,
@@ -87,20 +101,7 @@ form.addEventListener("submit", async (e) => {
     // Costo SIEMPRE por unidad base (aunque se cargue por bulto): subtotal exacto en el servidor.
     items: [...items.values()].map((f) => ({ ...itemDe(f), costo_unitario: aTexto(aCentavos(f.costo) ?? 0n) })),
   };
-  ocupado(boton, true, "Registrando…");
-  try {
-    const { data } = await api("POST", "/api/v1/compras", { cuerpo, clave });
-    aviso(`Compra ${data.comprobante_interno} registrada: entraron ${data.items.length ?? data.items} producto(s).`);
-    items.clear(); vistaItems.vaciar(); form.reset(); clave = nuevaClave();
-    if (puede("compras.ver")) cargar();
-  } catch (error) {
-    if (error instanceof ErrorApi) mostrarErrores(form, error);
-    errorCompra.textContent = error.message;
-    errorCompra.hidden = false;
-  } finally {
-    ocupado(boton, false);
-    actualizarTotal();
-  }
+  envio.enviar((clave) => api("POST", "/api/v1/compras", { cuerpo, clave }));
 });
 
 // ------------------------------------------------------------------ historial
@@ -155,10 +156,13 @@ function anularCompra(compra) {
     intro: "Se devuelve al proveedor todo lo que entró con esta compra (queda registrado como movimiento). Si parte ya se vendió o se ajustó, no se puede anular.",
     campos: [{ nombre: "motivo", etiqueta: "Motivo", tipo: "textarea", requerido: true, atributos: { maxlength: 255 } }],
     textoBoton: "Anular compra",
+    intencion: `anular-compra:${compra.id}`,
+    alRecuperar: () => { cargar(); return "La anulación de esta compra"; },
     peligro: true,
     alGuardar: async (datos, claveIdem) => {
       try {
         const { data } = await api("POST", `/api/v1/compras/${compra.id}/anular`, { cuerpo: { motivo: datos.motivo }, clave: claveIdem });
+        avisarReservas(data);
         const filtroEstado = document.getElementById("f-estado").value;
         const fila = { ...compra, estado: data.estado };
         if (filtroEstado || !reemplazarFila(lista, COLUMNAS, fila, claveCompra)) cargar();
