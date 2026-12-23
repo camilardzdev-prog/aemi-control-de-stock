@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "description": "Herramientas de desarrollo para el JavaScript. La aplicación no usa paquetes de npm.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
+  }
+}

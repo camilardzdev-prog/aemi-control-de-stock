@@ -50,7 +50,7 @@ the Sales screen.
 | Data | MySQL 8, Alembic | Triggers and constraints protect the stock even if the application fails |
 | Screens | HTML, CSS and JavaScript without a framework | Nothing to compile at install time, and a strict content policy |
 | Security | Argon2, CSRF, role permissions | Three MySQL accounts, each with the minimum it needs |
-| Quality | pytest, Playwright, Ruff | Tests against a real MySQL server and a real browser |
+| Quality | pytest, Playwright, Ruff, mypy, ESLint | Tests against a real MySQL server and a real browser |
 
 [ARQUITECTURA](docs/ARQUITECTURA.md) describes the layers, the folders and a sample file for each
 technology. The endpoints are in [API](docs/API.md). Both are in Spanish.
@@ -110,6 +110,17 @@ The check in step 3 warns that the installation and the first backup are missing
   `playwright-core`.
 
 Without MySQL or a browser, those tests are reported as skipped.
+
+The style and type checks are the same ones that run in GitHub Actions:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m mypy
+npm ci --ignore-scripts
+npm run lint
+```
+
+For now mypy checks the sales and stock modules. npm is only used for ESLint.
 
 ## Limits
 

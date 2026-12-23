@@ -35,6 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
       - name: Dependencias
         run: |
           pip install --require-hashes -r requirements.lock
@@ -43,6 +44,10 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Estilo de JavaScript
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
       - name: Tipos
         run: mypy
       - name: Cuenta de pruebas

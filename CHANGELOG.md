@@ -46,7 +46,8 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - El registro de ventas y de compras se divide en pasos y recibe sus datos agrupados. El
   comportamiento no cambia.
 - Las consultas de los listados pasan de las rutas a los servicios.
-- mypy revisa los tipos de ventas y stock.
+- mypy revisa los tipos de ventas y stock, y ESLint el JavaScript. Son herramientas de desarrollo:
+  el sistema no suma dependencias.
 
 ### Pantallas
 - El menú agrupa las pantallas por tarea: vender, stock, resultados y administración.

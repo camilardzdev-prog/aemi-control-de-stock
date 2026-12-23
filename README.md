@@ -42,7 +42,7 @@ Busco trabajo como desarrolladora full stack junior, y este proyecto muestra có
 | Datos | MySQL 8, Alembic | Triggers y restricciones protegen el stock aunque falle la aplicación |
 | Pantallas | HTML, CSS y JavaScript sin framework | Nada que compilar al instalar y una política de contenido estricta |
 | Seguridad | Argon2, CSRF, permisos por rol | Tres cuentas de MySQL, cada una con lo mínimo que necesita |
-| Calidad | pytest, Playwright, Ruff | Pruebas contra un MySQL y un navegador reales |
+| Calidad | pytest, Playwright, Ruff, mypy, ESLint | Pruebas contra un MySQL y un navegador reales |
 
 En [ARQUITECTURA](docs/ARQUITECTURA.md) están las capas, las carpetas y un archivo de ejemplo por
 tecnología. Los endpoints están en [API](docs/API.md).
@@ -102,6 +102,17 @@ La verificación del paso 3 avisa que faltan la instalación y el primer respald
   `playwright-core`.
 
 Sin MySQL o sin navegador, esas pruebas figuran como omitidas.
+
+Los controles de estilo y de tipos son los mismos que corren en GitHub Actions:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m mypy
+npm ci --ignore-scripts
+npm run lint
+```
+
+mypy revisa por ahora los módulos de ventas y stock. npm se usa solo para ESLint.
 
 ## Límites
 

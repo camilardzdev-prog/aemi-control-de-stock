@@ -60,7 +60,7 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
     throw new ErrorApi(0, { code: "sin_conexion", message: "No hay conexión con el servidor." });
   }
 
-  let datos = null;
+  let datos;
   try {
     datos = await respuesta.json();
   } catch (error) {
@@ -104,7 +104,7 @@ export async function subir(ruta, datos, { signal } = {}) {
     if (error?.name === "AbortError") throw new ErrorApi(0, { code: "cancelado", message: "Consulta cancelada." });
     throw new ErrorApi(0, { code: "sin_conexion", message: "No hay conexión con el servidor." });
   }
-  let cuerpo = null;
+  let cuerpo;
   try {
     cuerpo = await respuesta.json();
   } catch {
