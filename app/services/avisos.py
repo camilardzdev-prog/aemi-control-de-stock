@@ -79,9 +79,7 @@ def guardar_configuracion(session: Session, datos: dict, *, actor_id: int) -> di
 
 def nombre_negocio(session: Session) -> str:
     registro = session.get(Configuracion, "negocio")
-    return (
-        (registro.valor or {}).get("nombre") if registro else None
-    ) or "[nombre del negocio a completar]"
+    return ((registro.valor or {}).get("nombre") if registro else None) or "Negocio sin nombre"
 
 
 def _alertas(
