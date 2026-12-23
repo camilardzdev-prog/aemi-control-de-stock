@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import date, timedelta
 
 from flask import request
 
 from app.errors import ValidacionError
-from app.services import informes
+from app.extensions import db
+from app.services import informes, stock
+from app.services.filtros import Periodo
 
 MAX_SEMANAS = 520
 # Fuera de este rango no hay datos posibles y las cuentas con fechas se desbordan (error 500).
@@ -57,3 +60,33 @@ def rango_por_semanas(zona) -> tuple[date | None, date | None]:
     if desde and hasta and desde > hasta:
         raise ValidacionError(details={"campos": {"desde": "Debe ser anterior o igual a 'hasta'."}})
     return desde, hasta
+
+
+def periodo_pedido() -> Periodo:
+    """El rango de ``rango_por_semanas``, en la hora del negocio."""
+    zona = stock.zona_horaria_negocio(db.session)
+    return Periodo(*stock.rango_utc(*rango_por_semanas(zona), zona))
+
+
+def id_de(nombre: str) -> int | None:
+    """Número sin signo: identificadores y números de comprobante."""
+    valor = request.args.get(nombre)
+    if not valor:
+        return None
+    if not valor.isdigit():
+        raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}})
+    return int(valor)
+
+
+def opcion_de(nombre: str, validas: Collection[str]) -> str | None:
+    valor = request.args.get(nombre)
+    if not valor:
+        return None
+    if valor not in validas:
+        raise ValidacionError(details={"campos": {nombre: f"Valores: {', '.join(validas)}"}})
+    return valor
+
+
+def activo_pedido(defecto: str = "1") -> bool | None:
+    """``activo=1`` o ``activo=0``; con cualquier otro valor no se filtra."""
+    return {"1": True, "0": False}.get(request.args.get("activo", defecto))

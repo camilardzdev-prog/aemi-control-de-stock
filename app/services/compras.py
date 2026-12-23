@@ -8,9 +8,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import precision
@@ -25,11 +27,64 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, numeracion, precios, stock
+from app.services.filtros import Periodo, patron_like
 from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 from app.validacion import normalizar_cuit, normalizar_email
 
 CERO = Decimal("0.00")
+
+
+# ------------------------------------------------------------------ consultas
+ORDEN_PROVEEDORES = {"nombre": Proveedor.nombre_comercial}
+ORDEN = {"fecha": Compra.fecha, "numero": Compra.numero, "total": Compra.total}
+
+
+@dataclass(frozen=True)
+class Filtros:
+    proveedor_id: int | None = None
+    nro_comprobante: str = ""
+    estado: str | None = None
+    periodo: Periodo = Periodo()
+
+
+def consulta(filtros: Filtros, *, orden: list[ColumnElement[Any]]) -> Select[Any]:
+    """Compras con el nombre del proveedor y la cantidad de ítems."""
+    lineas = (
+        select(DetalleCompra.compra_id, func.count().label("cantidad_items"))
+        .group_by(DetalleCompra.compra_id)
+        .subquery()
+    )
+    compras = (
+        select(Compra, Proveedor.nombre_comercial, lineas.c.cantidad_items)
+        .join(Proveedor, Proveedor.id == Compra.proveedor_id)
+        .join(lineas, lineas.c.compra_id == Compra.id)
+    )
+    if filtros.proveedor_id is not None:
+        compras = compras.where(Compra.proveedor_id == filtros.proveedor_id)
+    if filtros.nro_comprobante:
+        compras = compras.where(Compra.nro_comprobante == filtros.nro_comprobante)
+    if filtros.estado:
+        compras = compras.where(Compra.estado == filtros.estado)
+    return filtros.periodo.filtrar(compras, Compra.fecha).order_by(*orden, Compra.id.desc())
+
+
+def consulta_proveedores(
+    texto: str, activo: bool | None, *, orden: list[ColumnElement[Any]]
+) -> Select[Any]:
+    proveedores = select(Proveedor)
+    if texto:
+        patron = patron_like(texto)
+        proveedores = proveedores.where(
+            or_(
+                Proveedor.nombre_comercial.like(patron, escape="\\"),
+                Proveedor.razon_social.like(patron, escape="\\"),
+                Proveedor.cuit == texto.replace("-", ""),
+            )
+        )
+    if activo is not None:
+        proveedores = proveedores.where(Proveedor.activo.is_(activo))
+    return proveedores.order_by(*orden, Proveedor.id)
 
 
 # ------------------------------------------------------------------ proveedores

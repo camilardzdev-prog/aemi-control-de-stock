@@ -15,14 +15,16 @@ una deuda (venta a cuenta, cobro y sus anulaciones) bloquea primero al cliente.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import Select, case, func, select
 from sqlalchemy.orm import Session
 
 from app import precision
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import Cliente, Cobro, Imputacion, Usuario, Venta
 from app.services import auditoria, clientes, numeracion
+from app.services.filtros import Periodo
 from app.tiempo import ahora_utc
 
 CERO = Decimal("0.00")
@@ -238,6 +240,15 @@ def anular_cobro(session: Session, cobro_id: int, motivo: str, *, usuario_id: in
         usuario_id=usuario_id,
     )  # fmt: skip
     return cobro
+
+
+def consulta_cobros(*, cliente_id: int | None, estado: str | None, periodo: Periodo) -> Select[Any]:
+    cobros = select(Cobro)
+    if cliente_id:
+        cobros = cobros.where(Cobro.cliente_id == cliente_id)
+    if estado:
+        cobros = cobros.where(Cobro.estado == estado)
+    return periodo.filtrar(cobros, Cobro.fecha).order_by(Cobro.numero.desc())
 
 
 def serializar_cobro(session: Session, cobro: Cobro) -> dict:

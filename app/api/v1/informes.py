@@ -16,7 +16,7 @@ from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginac
 from app.api.v1 import bp
 from app.errors import PermisoDenegadoError, ValidacionError
 from app.extensions import db
-from app.models import Categoria, MovimientoStock, Producto, Variante
+from app.models import Categoria, Producto, Variante
 from app.security.permisos import puede, requiere_permiso
 from app.services import informes, stock
 
@@ -115,11 +115,9 @@ def dashboard():
         )
 
     if puede("movimientos.ver"):
-        filas = db.session.execute(
-            stock.consulta_historial().order_by(MovimientoStock.id.desc()).limit(5)
-        ).all()
         datos["ultimos_movimientos"] = [
-            stock.serializar_movimiento(f[0], f[1], f[2], f.usuario_nombre) for f in filas
+            stock.serializar_movimiento(f[0], f[1], f[2], f.usuario_nombre)
+            for f in stock.ultimos_movimientos(db.session, 5)
         ]
     return ok(datos)
 

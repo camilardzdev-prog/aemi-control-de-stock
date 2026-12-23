@@ -13,10 +13,12 @@ from decimal import Decimal
 from typing import Any
 
 from flask import g, has_request_context, request
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
-from app.models import Auditoria
+from app.models import Auditoria, Usuario
 from app.security.contexto import usuario_actual_id
+from app.services.filtros import Periodo, patron_like
 
 _ACCION = re.compile(r"^[a-z][a-z_]*\.[a-z][a-z_]*$")
 _CLAVE_SENSIBLE = re.compile(r"pass|contras|hash|token|secret|csrf|cookie|api_?key", re.I)
@@ -79,3 +81,27 @@ def registrar(
     )
     session.add(registro)
     return registro
+
+
+def consulta(
+    *,
+    accion: str,
+    entidad: str,
+    usuario_id: int | None,
+    entidad_id: int | None,
+    periodo: Periodo,
+) -> Select[Any]:
+    """Registros con el nombre de quien hizo cada acción, del más nuevo al más viejo."""
+    registros = select(Auditoria, Usuario.nombre).outerjoin(
+        Usuario, Usuario.id == Auditoria.usuario_id
+    )
+    if accion:
+        patron = patron_like(accion, prefijo=True)
+        registros = registros.where(Auditoria.accion.like(patron, escape="\\"))
+    if entidad:
+        registros = registros.where(Auditoria.entidad == entidad)
+    if usuario_id is not None:
+        registros = registros.where(Auditoria.usuario_id == usuario_id)
+    if entidad_id is not None:
+        registros = registros.where(Auditoria.entidad_id == entidad_id)
+    return periodo.filtrar(registros, Auditoria.fecha).order_by(Auditoria.id.desc())

@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 from flask import request
-from sqlalchemy import func, or_, select
 
 from app.api.decoradores import idempotente
-from app.api.parametros import rango_por_semanas
+from app.api.parametros import activo_pedido, id_de, opcion_de, periodo_pedido
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1.ventas import clave_uuid
-from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
+from app.errors import NoEncontradoError, PermisoDenegadoError
 from app.extensions import db
-from app.models import Compra, DetalleCompra, Proveedor
+from app.models import Compra, Proveedor
 from app.schemas import cargar
 from app.schemas.operaciones import (
     AnulacionEsquema,
@@ -23,30 +22,17 @@ from app.schemas.operaciones import (
 )
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import compras, idempotencia, reservas, stock
-from app.services.catalogo import patron_like
+from app.services import compras, idempotencia, reservas
 
 
 # ------------------------------------------------------------------ proveedores
 @bp.get("/proveedores")
 @requiere_permiso("proveedores.ver")
 def proveedores_listar():
-    consulta = select(Proveedor)
-    texto = (request.args.get("q") or "").strip()[:100]
-    if texto:
-        patron = patron_like(texto)
-        consulta = consulta.where(
-            or_(
-                Proveedor.nombre_comercial.like(patron, escape="\\"),
-                Proveedor.razon_social.like(patron, escape="\\"),
-                Proveedor.cuit == texto.replace("-", ""),
-            )
-        )
-    activo = request.args.get("activo", "1")
-    if activo in ("0", "1"):
-        consulta = consulta.where(Proveedor.activo.is_(activo == "1"))
-    consulta = consulta.order_by(
-        *parametro_orden({"nombre": Proveedor.nombre_comercial}, "nombre"), Proveedor.id
+    consulta = compras.consulta_proveedores(
+        (request.args.get("q") or "").strip()[:100],
+        activo_pedido(),
+        orden=parametro_orden(compras.ORDEN_PROVEEDORES, "nombre"),
     )
     return paginado(db.session, consulta, parametros_paginacion(), compras.serializar_proveedor)
 
@@ -135,40 +121,13 @@ def compras_crear(payload, session):
 @bp.get("/compras")
 @requiere_permiso("compras.ver")
 def compras_listar():
-    lineas = (
-        select(DetalleCompra.compra_id, func.count().label("cantidad_items"))
-        .group_by(DetalleCompra.compra_id)
-        .subquery()
+    filtros = compras.Filtros(
+        proveedor_id=id_de("proveedor_id"),
+        nro_comprobante=(request.args.get("nro_comprobante") or "").strip(),
+        estado=opcion_de("estado", ("confirmada", "anulada")),
+        periodo=periodo_pedido(),
     )
-    consulta = (
-        select(Compra, Proveedor.nombre_comercial, lineas.c.cantidad_items)
-        .join(Proveedor, Proveedor.id == Compra.proveedor_id)
-        .join(lineas, lineas.c.compra_id == Compra.id)
-    )
-    proveedor = request.args.get("proveedor_id")
-    if proveedor:
-        if not proveedor.isdigit():
-            raise ValidacionError(
-                details={"campos": {"proveedor_id": "Debe ser un número entero."}}
-            )
-        consulta = consulta.where(Compra.proveedor_id == int(proveedor))
-    comprobante = (request.args.get("nro_comprobante") or "").strip()
-    if comprobante:
-        consulta = consulta.where(Compra.nro_comprobante == comprobante)
-    estado = request.args.get("estado")
-    if estado:
-        if estado not in ("confirmada", "anulada"):
-            raise ValidacionError(details={"campos": {"estado": "Valores: confirmada, anulada"}})
-        consulta = consulta.where(Compra.estado == estado)
-    # semanas=N (últimas N semanas) o desde/hasta, en la zona horaria del negocio.
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(Compra.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(Compra.fecha < fin)
-    orden = {"fecha": Compra.fecha, "numero": Compra.numero, "total": Compra.total}
-    consulta = consulta.order_by(*parametro_orden(orden, "-numero"), Compra.id.desc())
+    consulta = compras.consulta(filtros, orden=parametro_orden(compras.ORDEN, "-numero"))
     return paginado(
         db.session,
         consulta,

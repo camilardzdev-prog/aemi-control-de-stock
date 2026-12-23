@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from marshmallow import ValidationError
-from sqlalchemy import select, text
+from sqlalchemy import Select, select, text
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
@@ -700,3 +700,7 @@ def serializar(importacion: Importacion) -> dict:
         "confirmada_en": importacion.confirmada_en,
         "usuario_id": importacion.usuario_id,
     }
+
+
+def consulta() -> Select[Any]:
+    return select(Importacion).order_by(Importacion.id.desc())

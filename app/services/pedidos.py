@@ -23,8 +23,9 @@ Orden de bloqueos: pedido -> variantes -> cliente -> secuencia.
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
@@ -39,6 +40,7 @@ from app.models import (
     Variante,
 )
 from app.services import auditoria, clientes, numeracion, precios, reservas, stock, ventas
+from app.services.filtros import Periodo
 from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 
@@ -325,6 +327,23 @@ def convertir(
 
 
 # ------------------------------------------------------------------ consulta
+def consulta(*, estado: str | None, cliente_id: int | None, periodo: Periodo) -> Select[Any]:
+    pedidos = select(Pedido)
+    if estado:
+        pedidos = pedidos.where(Pedido.estado == estado)
+    if cliente_id:
+        pedidos = pedidos.where(Pedido.cliente_id == cliente_id)
+    return periodo.filtrar(pedidos, Pedido.fecha).order_by(Pedido.numero.desc())
+
+
+def contar_abiertos(session: Session, cliente_id: int) -> int:
+    return session.scalar(
+        select(func.count())
+        .select_from(Pedido)
+        .where(Pedido.cliente_id == cliente_id, Pedido.estado.in_(("abierto", "reservado")))
+    )
+
+
 def serializar_lista(session: Session, pagina: list[Pedido]) -> list[dict]:
     """Una página de pedidos: clientes, listas y usuarios se traen juntos, no de a uno."""
     # ``session.get`` los encuentra ya cargados mientras esta lista los mantenga vivos.

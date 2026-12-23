@@ -15,10 +15,12 @@ Reglas:
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app import precision
@@ -75,9 +77,15 @@ class Linea:
 
 
 # ------------------------------------------------------------------ ítems y presentaciones
+def variantes_de(session: Session, items: Sequence[Mapping[str, Any]]) -> dict[int, Variante]:
+    """Variantes de los ítems, sin bloquearlas: para cotizar."""
+    ids = {i["variante_id"] for i in items}
+    return {v.id: v for v in session.scalars(select(Variante).where(Variante.id.in_(ids)))}
+
+
 def lineas_desde_items(
     session: Session,
-    items: list[dict],
+    items: Sequence[Mapping[str, Any]],
     variantes: dict[int, Variante],
     *,
     exigir_producto_activo: bool = True,
@@ -243,6 +251,21 @@ def exigir_total(esperado: Decimal | None, actual: Decimal, mensaje: str) -> Non
 
 
 # ------------------------------------------------------------------ ABM de listas
+def consulta_listas(activo: bool | None) -> Select[Any]:
+    """Listas con la cantidad de escalas de cada una."""
+    escalas = (
+        select(PrecioLista.lista_id, func.count().label("n"))
+        .group_by(PrecioLista.lista_id)
+        .subquery()
+    )
+    listas = select(ListaPrecios, func.coalesce(escalas.c.n, 0)).outerjoin(
+        escalas, escalas.c.lista_id == ListaPrecios.id
+    )
+    if activo is not None:
+        listas = listas.where(ListaPrecios.activo.is_(activo))
+    return listas.order_by(ListaPrecios.nombre)
+
+
 def serializar_lista(lista: ListaPrecios, escalas: int | None = None) -> dict:
     datos = {
         "id": lista.id,

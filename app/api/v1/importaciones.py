@@ -6,7 +6,6 @@ Requiere importacion.ejecutar. Primero se previsualiza y después se confirma co
 from __future__ import annotations
 
 from flask import current_app, request
-from sqlalchemy import select
 
 from app.api.respuestas import ok, paginado, parametros_paginacion
 from app.api.v1 import bp
@@ -136,8 +135,9 @@ def importaciones_descartar(importacion_id: int):
 @bp.get("/importaciones")
 @requiere_permiso("importacion.ejecutar")
 def importaciones_listar():
-    consulta = select(Importacion).order_by(Importacion.id.desc())
-    return paginado(db.session, consulta, parametros_paginacion(), importacion.serializar)
+    return paginado(
+        db.session, importacion.consulta(), parametros_paginacion(), importacion.serializar
+    )
 
 
 @bp.get("/importaciones/<int:importacion_id>")

@@ -5,22 +5,19 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from flask import request
-from sqlalchemy import or_
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
-from app.api.parametros import entero_de, rango_por_semanas
+from app.api.parametros import entero_de, periodo_pedido
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
 from app.extensions import db
-from app.models import MovimientoStock, Producto, Variante
 from app.models.movimiento import TIPOS_MOVIMIENTO
 from app.schemas import cargar
 from app.schemas.movimientos import ConteoEsquema, MovimientoNuevoEsquema
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
 from app.services import conciliacion, reservas, stock
-from app.services.catalogo import patron_like
 
 
 def _puede_registrar_algun_tipo() -> bool:
@@ -87,52 +84,18 @@ def movimientos_conteo(payload, session):
 
 def historial_filtrado():
     """Consulta del historial con los filtros del request (usada también al exportar)."""
-    consulta = stock.consulta_historial()
-
     tipos = [t for t in (request.args.get("tipo") or "").split(",") if t]
     desconocidos = set(tipos) - set(TIPOS_MOVIMIENTO)
     if desconocidos:
         raise ValidacionError(
             details={"campos": {"tipo": f"Desconocidos: {', '.join(sorted(desconocidos))}"}}
         )
-    if tipos:
-        consulta = consulta.where(MovimientoStock.tipo.in_(tipos))
-
-    for parametro, columna in (
-        ("variante_id", MovimientoStock.variante_id),
-        ("producto_id", Variante.producto_id),
-        ("usuario_id", MovimientoStock.usuario_id),
-    ):
-        valor = entero_de(parametro)
-        if valor is not None:
-            consulta = consulta.where(columna == valor)
-
+    ids = {n: entero_de(n) for n in ("variante_id", "producto_id", "usuario_id")}
     texto = (request.args.get("q") or "").strip()
     if len(texto) > 100:
         raise ValidacionError(details={"campos": {"q": "Máximo 100 caracteres."}})
-    if texto:
-        consulta = consulta.where(
-            or_(
-                Variante.sku.like(patron_like(texto, prefijo=True), escape="\\"),
-                Producto.nombre.like(patron_like(texto), escape="\\"),
-                MovimientoStock.motivo.like(patron_like(texto), escape="\\"),
-            )
-        )
-
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(MovimientoStock.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(MovimientoStock.fecha < fin)
-
-    orden = {
-        "fecha": MovimientoStock.fecha,
-        "id": MovimientoStock.id,
-        "cantidad": MovimientoStock.cantidad,
-    }
-    consulta = consulta.order_by(*parametro_orden(orden, "-fecha"), MovimientoStock.id.desc())
-    return consulta
+    filtros = stock.FiltrosHistorial(tipos=tipos, **ids, texto=texto, periodo=periodo_pedido())
+    return stock.historial(filtros, orden=parametro_orden(stock.ORDEN_HISTORIAL, "-fecha"))
 
 
 @bp.get("/movimientos")
@@ -151,9 +114,7 @@ def movimientos_historial():
 @bp.get("/movimientos/<int:movimiento_id>")
 @requiere_permiso("movimientos.ver")
 def movimientos_detalle(movimiento_id: int):
-    fila = db.session.execute(
-        stock.consulta_historial().where(MovimientoStock.id == movimiento_id)
-    ).first()
+    fila = stock.movimiento_por_id(db.session, movimiento_id)
     if fila is None:
         raise NoEncontradoError("El movimiento no existe.")
     return ok(stock.serializar_movimiento(fila[0], fila[1], fila[2], fila.usuario_nombre))

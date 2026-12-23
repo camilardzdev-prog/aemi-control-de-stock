@@ -9,16 +9,15 @@ saldos y cobros. Los costos siguen visibles solo en las vistas que exigen
 from __future__ import annotations
 
 from flask import request
-from sqlalchemy import func, select
 
 from app.api.decoradores import idempotente
-from app.api.parametros import entero_de, rango_por_semanas
+from app.api.parametros import activo_pedido, entero_de, opcion_de, periodo_pedido
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.api.v1.ventas import clave_uuid
 from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
 from app.extensions import db
-from app.models import Cliente, Cobro, ListaPrecios, Pedido, PrecioLista, Variante
+from app.models import Cliente, ListaPrecios, Pedido, Variante
 from app.models.mayorista import ESTADOS_PEDIDO
 from app.schemas import cargar
 from app.schemas.mayorista import (
@@ -37,7 +36,7 @@ from app.schemas.mayorista import (
 )
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import clientes, cuentas, idempotencia, pedidos, precios, reservas, stock, ventas
+from app.services import clientes, cuentas, idempotencia, pedidos, precios, reservas, ventas
 from app.services.transacciones import ejecutar_transaccion
 
 
@@ -68,11 +67,7 @@ def clientes_detalle(cliente_id: int):
     if cliente is None:
         raise NoEncontradoError("El cliente no existe.")
     datos = clientes.serializar_con_lista(db.session, cliente)
-    datos["pedidos_abiertos"] = db.session.scalar(
-        select(func.count())
-        .select_from(Pedido)
-        .where(Pedido.cliente_id == cliente.id, Pedido.estado.in_(("abierto", "reservado")))
-    )
+    datos["pedidos_abiertos"] = pedidos.contar_abiertos(db.session, cliente.id)
     if puede("cuentas.ver"):
         datos["saldo"] = cuentas.saldo_cliente(db.session, cliente.id)
     return ok(datos)
@@ -114,18 +109,7 @@ def clientes_cuenta(cliente_id: int):
 @bp.get("/listas-precios")
 @requiere_permiso("productos.ver")
 def listas_listar():
-    escalas = (
-        select(PrecioLista.lista_id, func.count().label("n"))
-        .group_by(PrecioLista.lista_id)
-        .subquery()
-    )
-    consulta = select(ListaPrecios, func.coalesce(escalas.c.n, 0)).outerjoin(
-        escalas, escalas.c.lista_id == ListaPrecios.id
-    )
-    activo = request.args.get("activo", "1")
-    if activo in ("0", "1"):
-        consulta = consulta.where(ListaPrecios.activo.is_(activo == "1"))
-    consulta = consulta.order_by(ListaPrecios.nombre)
+    consulta = precios.consulta_listas(activo_pedido())
     return paginado(
         db.session,
         consulta,
@@ -235,12 +219,7 @@ def ventas_cotizar():
         raise PermisoDenegadoError()
     datos = cargar(CotizacionEsquema(), request.get_json(silent=True))
     sesion = db.session
-    variantes = {
-        v.id: v
-        for v in sesion.scalars(
-            select(Variante).where(Variante.id.in_({i["variante_id"] for i in datos["items"]}))
-        )
-    }
+    variantes = precios.variantes_de(sesion, datos["items"])
     lineas = precios.lineas_desde_items(sesion, datos["items"], variantes)
     cliente = clientes.activo_o_error(sesion, datos.get("cliente_id"))
     lista = precios.resolver_lista(
@@ -263,24 +242,11 @@ def ventas_cotizar():
 @bp.get("/pedidos")
 @requiere_permiso("pedidos.ver")
 def pedidos_listar():
-    consulta = select(Pedido)
-    estado = request.args.get("estado")
-    if estado:
-        if estado not in ESTADOS_PEDIDO:
-            raise ValidacionError(
-                details={"campos": {"estado": f"Valores: {', '.join(ESTADOS_PEDIDO)}"}}
-            )
-        consulta = consulta.where(Pedido.estado == estado)
-    cliente_id = entero_de("cliente_id")
-    if cliente_id:
-        consulta = consulta.where(Pedido.cliente_id == cliente_id)
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(Pedido.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(Pedido.fecha < fin)
-    consulta = consulta.order_by(Pedido.numero.desc())
+    consulta = pedidos.consulta(
+        estado=opcion_de("estado", ESTADOS_PEDIDO),
+        cliente_id=entero_de("cliente_id"),
+        periodo=periodo_pedido(),
+    )
     return paginado(
         db.session,
         consulta,
@@ -379,22 +345,11 @@ def pedidos_convertir(payload, session, pedido_id: int):
 @bp.get("/cobros")
 @requiere_permiso("cuentas.ver")
 def cobros_listar():
-    consulta = select(Cobro)
-    cliente_id = entero_de("cliente_id")
-    if cliente_id:
-        consulta = consulta.where(Cobro.cliente_id == cliente_id)
-    estado = request.args.get("estado")
-    if estado:
-        if estado not in ("confirmado", "anulado"):
-            raise ValidacionError(details={"campos": {"estado": "Valores: confirmado, anulado"}})
-        consulta = consulta.where(Cobro.estado == estado)
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(Cobro.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(Cobro.fecha < fin)
-    consulta = consulta.order_by(Cobro.numero.desc())
+    consulta = cuentas.consulta_cobros(
+        cliente_id=entero_de("cliente_id"),
+        estado=opcion_de("estado", ("confirmado", "anulado")),
+        periodo=periodo_pedido(),
+    )
     return paginado(
         db.session,
         consulta,

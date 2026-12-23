@@ -31,7 +31,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Presentacion, Producto, Variante
 from app.services import imagenes
-from app.services.catalogo import patron_like, serializar_variante
+from app.services.catalogo import serializar_variante
+from app.services.filtros import patron_like
 
 LONGITUD_MAXIMA = 100
 LIMITE_DEFECTO = 20

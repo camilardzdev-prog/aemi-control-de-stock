@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from flask import request
-from sqlalchemy import or_, select
 
 from app.api.decoradores import idempotente
+from app.api.parametros import activo_pedido, opcion_de
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, ValidacionError
@@ -21,34 +21,19 @@ from app.security.contexto import usuario_actual_id
 from app.security.permisos import ROLES, requiere_permiso
 from app.services import usuarios
 
-ORDEN = {
-    "nombre": Usuario.nombre,
-    "email": Usuario.email,
-    "rol": Usuario.rol,
-    "creado_en": Usuario.creado_en,
-    "ultimo_login": Usuario.ultimo_login,
-}
-
 
 @bp.get("/usuarios")
 @requiere_permiso("usuarios.administrar")
 def usuarios_listar():
-    consulta = select(Usuario)
     texto = (request.args.get("q") or "").strip()
-    if texto:
-        if len(texto) > 100:
-            raise ValidacionError(details={"campos": {"q": "Máximo 100 caracteres."}})
-        patron = f"%{texto}%"
-        consulta = consulta.where(or_(Usuario.nombre.like(patron), Usuario.email.like(patron)))
-    rol = request.args.get("rol")
-    if rol:
-        if rol not in ROLES:
-            raise ValidacionError(details={"campos": {"rol": f"Valores: {', '.join(ROLES)}"}})
-        consulta = consulta.where(Usuario.rol == rol)
-    activo = request.args.get("activo")
-    if activo in ("1", "0"):
-        consulta = consulta.where(Usuario.activo.is_(activo == "1"))
-    consulta = consulta.order_by(*parametro_orden(ORDEN, "nombre"), Usuario.id)
+    if len(texto) > 100:
+        raise ValidacionError(details={"campos": {"q": "Máximo 100 caracteres."}})
+    consulta = usuarios.consulta(
+        texto,
+        opcion_de("rol", ROLES),
+        activo_pedido(defecto=""),
+        orden=parametro_orden(usuarios.ORDEN, "nombre"),
+    )
     return paginado(db.session, consulta, parametros_paginacion(), usuarios.serializar)
 
 

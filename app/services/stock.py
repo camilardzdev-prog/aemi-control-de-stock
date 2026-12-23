@@ -17,17 +17,21 @@ Movimientos manuales (``registrar_lote``):
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any, TypedDict
 from zoneinfo import ZoneInfo
 
 from flask import current_app
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Row, Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import Configuracion, MovimientoStock, Producto, Usuario, Variante
 from app.models.movimiento import REFERENCIAS, TIPOS_ENTRADA, TIPOS_SALIDA
 from app.services import auditoria
+from app.services.filtros import Periodo, patron_like
 
 SIGNO_POR_TIPO = {**dict.fromkeys(TIPOS_ENTRADA, 1), **dict.fromkeys(TIPOS_SALIDA, -1)}
 
@@ -56,6 +60,11 @@ ETIQUETAS = {
 }
 
 MAX_ITEMS_LOTE = 200
+
+
+class ItemMovimiento(TypedDict):
+    variante_id: int
+    cantidad: int
 
 
 # ------------------------------------------------------------------ primitivas
@@ -146,7 +155,7 @@ def registrar_lote(
     *,
     tipo: str,
     motivo: str,
-    items: list[dict],
+    items: list[ItemMovimiento],
     usuario_id: int,
     clave_operacion: str,
 ) -> list[MovimientoStock]:
@@ -294,13 +303,66 @@ def rango_utc(
     return (a_utc(desde) if desde else None, a_utc(hasta + timedelta(days=1)) if hasta else None)
 
 
-def consulta_historial():
+type Fila = tuple[MovimientoStock, Variante, Producto, str]
+
+ORDEN_HISTORIAL = {
+    "fecha": MovimientoStock.fecha,
+    "id": MovimientoStock.id,
+    "cantidad": MovimientoStock.cantidad,
+}
+
+
+@dataclass(frozen=True)
+class FiltrosHistorial:
+    tipos: list[str]
+    variante_id: int | None = None
+    producto_id: int | None = None
+    usuario_id: int | None = None
+    texto: str = ""
+    periodo: Periodo = Periodo()
+
+
+def _consulta_historial() -> Select[*Fila]:
     return (
         select(MovimientoStock, Variante, Producto, Usuario.nombre.label("usuario_nombre"))
         .join(Variante, Variante.id == MovimientoStock.variante_id)
         .join(Producto, Producto.id == Variante.producto_id)
         .join(Usuario, Usuario.id == MovimientoStock.usuario_id)
     )
+
+
+def historial(filtros: FiltrosHistorial, *, orden: list[ColumnElement[Any]]) -> Select[*Fila]:
+    consulta = _consulta_historial()
+    if filtros.tipos:
+        consulta = consulta.where(MovimientoStock.tipo.in_(filtros.tipos))
+    for columna, valor in (
+        (MovimientoStock.variante_id, filtros.variante_id),
+        (Variante.producto_id, filtros.producto_id),
+        (MovimientoStock.usuario_id, filtros.usuario_id),
+    ):
+        if valor is not None:
+            consulta = consulta.where(columna == valor)
+    if filtros.texto:
+        contiene = patron_like(filtros.texto)
+        consulta = consulta.where(
+            or_(
+                Variante.sku.like(patron_like(filtros.texto, prefijo=True), escape="\\"),
+                Producto.nombre.like(contiene, escape="\\"),
+                MovimientoStock.motivo.like(contiene, escape="\\"),
+            )
+        )
+    consulta = filtros.periodo.filtrar(consulta, MovimientoStock.fecha)
+    return consulta.order_by(*orden, MovimientoStock.id.desc())
+
+
+def ultimos_movimientos(session: Session, cantidad: int) -> Sequence[Row[*Fila]]:
+    return session.execute(
+        _consulta_historial().order_by(MovimientoStock.id.desc()).limit(cantidad)
+    ).all()
+
+
+def movimiento_por_id(session: Session, movimiento_id: int) -> Row[*Fila] | None:
+    return session.execute(_consulta_historial().where(MovimientoStock.id == movimiento_id)).first()
 
 
 def serializar_movimiento(

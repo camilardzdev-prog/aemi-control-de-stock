@@ -10,21 +10,18 @@ Reglas:
 
 from __future__ import annotations
 
-from sqlalchemy import and_, case, func, select
+from typing import Any
+
+from sqlalchemy import ColumnElement, Row, Select, and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app import precision
 from app.errors import ConflictoError, NoEncontradoError, ValidacionError
 from app.models import Categoria, Producto, Variante
 from app.services import auditoria, imagenes, stock
+from app.services.filtros import patron_like
 
 # ------------------------------------------------------------------ utilidades
-
-
-def patron_like(texto: str, *, prefijo: bool = False) -> str:
-    """Escapa comodines de LIKE: buscar "50%" no debe coincidir con todo."""
-    escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"{escapado}%" if prefijo else f"%{escapado}%"
 
 
 def _normalizar_atributos(atributos: dict | None) -> dict | None:
@@ -155,7 +152,10 @@ def actualizar_categoria(
     return categoria
 
 
-def consulta_categorias():
+ORDEN_CATEGORIAS = {"nombre": Categoria.nombre}
+
+
+def _consulta_categorias() -> Select[Any]:
     """Categorías con la cantidad de productos activos de cada una."""
     conteo = (
         select(Producto.categoria_id, func.count().label("productos_activos"))
@@ -166,6 +166,19 @@ def consulta_categorias():
     return select(Categoria, func.coalesce(conteo.c.productos_activos, 0)).outerjoin(
         conteo, conteo.c.categoria_id == Categoria.id
     )
+
+
+def categorias(texto: str, activo: bool | None, *, orden: list[ColumnElement[Any]]) -> Select[Any]:
+    consulta = _consulta_categorias()
+    if texto:
+        consulta = consulta.where(Categoria.nombre.like(patron_like(texto), escape="\\"))
+    if activo is not None:
+        consulta = consulta.where(Categoria.activo.is_(activo))
+    return consulta.order_by(*orden, Categoria.id)
+
+
+def categoria_por_id(session: Session, categoria_id: int) -> Row[Any] | None:
+    return session.execute(_consulta_categorias().where(Categoria.id == categoria_id)).first()
 
 
 def _categoria_asignable(session: Session, categoria_id: int | None) -> None:

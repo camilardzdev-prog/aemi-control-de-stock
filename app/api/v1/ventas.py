@@ -5,22 +5,20 @@ from __future__ import annotations
 import re
 
 from flask import request
-from sqlalchemy import select
 
 from app.api.decoradores import HEADER_CLAVE, idempotente
-from app.api.parametros import rango_por_semanas
+from app.api.parametros import id_de, opcion_de, periodo_pedido
 from app.api.respuestas import ok, paginado, parametro_orden, parametros_paginacion
 from app.api.v1 import bp
 from app.errors import NoEncontradoError, ValidacionError
 from app.extensions import db
-from app.models import Usuario, Venta
+from app.models import Venta
 from app.models.venta import ESTADOS_VENTA, METODOS_PAGO
 from app.schemas import cargar
 from app.schemas.operaciones import AnulacionEsquema, VentaNuevaEsquema
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import idempotencia, stock, ventas
-from app.services.catalogo import patron_like
+from app.services import idempotencia, ventas
 
 _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -67,41 +65,16 @@ def ventas_anular(payload, session, venta_id: int):
 
 def ventas_filtradas():
     """Consulta de ventas con los filtros del request (usada también al exportar)."""
-    consulta = select(Venta, Usuario.nombre).join(Usuario, Usuario.id == Venta.usuario_id)
-    filtros = {"estado": ESTADOS_VENTA, "metodo_pago": METODOS_PAGO}
-    for nombre, validos in filtros.items():
-        valor = request.args.get(nombre)
-        if valor:
-            if valor not in validos:
-                raise ValidacionError(
-                    details={"campos": {nombre: f"Valores: {', '.join(validos)}"}}
-                )
-            consulta = consulta.where(getattr(Venta, nombre) == valor)
-    for nombre, columna in (
-        ("usuario_id", Venta.usuario_id),
-        ("numero", Venta.numero),
-        ("cliente_id", Venta.cliente_id),
-    ):
-        valor = request.args.get(nombre)
-        if valor:
-            if not valor.isdigit():
-                raise ValidacionError(details={"campos": {nombre: "Debe ser un número entero."}})
-            consulta = consulta.where(columna == int(valor))
-    texto = (request.args.get("q") or "").strip()[:120]
-    if texto:
-        consulta = consulta.where(Venta.cliente_nombre.like(patron_like(texto), escape="\\"))
-
-    # semanas=N (últimas N semanas, incluido hoy) o desde/hasta, en la hora del negocio.
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(Venta.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(Venta.fecha < fin)
-
-    orden = {"fecha": Venta.fecha, "numero": Venta.numero, "total": Venta.total}
-    consulta = consulta.order_by(*parametro_orden(orden, "-numero"), Venta.id.desc())
-    return consulta
+    filtros = ventas.Filtros(
+        estado=opcion_de("estado", ESTADOS_VENTA),
+        metodo_pago=opcion_de("metodo_pago", METODOS_PAGO),
+        usuario_id=id_de("usuario_id"),
+        numero=id_de("numero"),
+        cliente_id=id_de("cliente_id"),
+        cliente_nombre=(request.args.get("q") or "").strip()[:120],
+        periodo=periodo_pedido(),
+    )
+    return ventas.consulta(filtros, orden=parametro_orden(ventas.ORDEN, "-numero"))
 
 
 @bp.get("/ventas")

@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from datetime import timedelta
 from functools import lru_cache
+from typing import Any
 
 from flask import current_app
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import (
@@ -178,6 +179,29 @@ def cambiar_password_propia(usuario_id: int, actual: str, nueva: str) -> Usuario
 
 
 # ------------------------------------------------------------------ administración
+ORDEN = {
+    "nombre": Usuario.nombre,
+    "email": Usuario.email,
+    "rol": Usuario.rol,
+    "creado_en": Usuario.creado_en,
+    "ultimo_login": Usuario.ultimo_login,
+}
+
+
+def consulta(
+    texto: str, rol: str | None, activo: bool | None, *, orden: list[ColumnElement[Any]]
+) -> Select[Any]:
+    usuarios = select(Usuario)
+    if texto:
+        patron = f"%{texto}%"
+        usuarios = usuarios.where(or_(Usuario.nombre.like(patron), Usuario.email.like(patron)))
+    if rol:
+        usuarios = usuarios.where(Usuario.rol == rol)
+    if activo is not None:
+        usuarios = usuarios.where(Usuario.activo.is_(activo))
+    return usuarios.order_by(*orden, Usuario.id)
+
+
 def crear(session: Session, datos: dict, *, actor_id: int) -> Usuario:
     email = normalizar_email(datos["email"])
     if email is None:

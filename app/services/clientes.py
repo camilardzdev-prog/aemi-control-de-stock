@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.errors import NoEncontradoError, ValidacionError
 from app.models import Cliente, ListaPrecios
 from app.services import auditoria
-from app.services.catalogo import patron_like
+from app.services.filtros import patron_like
 from app.validacion import normalizar_cuit, normalizar_email
 
 CAMPOS_TEXTO = ("nombre", "razon_social", "telefono", "direccion", "notas")

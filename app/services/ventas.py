@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any, NotRequired, TypedDict
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.orm import Session
 
 from app import precision
@@ -28,10 +29,30 @@ from app.models import (
     Venta,
 )
 from app.services import auditoria, clientes, numeracion, politicas, precios, reservas, stock
+from app.services.filtros import Periodo, patron_like
 from app.services.idempotencia import Operacion
 from app.tiempo import ahora_utc
 
 CERO = Decimal("0.00")
+
+
+class ItemVenta(TypedDict):
+    """``cantidad`` en unidades, o la presentación y cuántas se llevan."""
+
+    variante_id: int
+    cantidad: NotRequired[int]
+    presentacion_id: NotRequired[int]
+    cantidad_presentacion: NotRequired[int]
+
+
+class VentaNueva(TypedDict):
+    items: list[ItemVenta]
+    metodo_pago: str
+    descuento: NotRequired[Decimal | None]
+    total_esperado: NotRequired[Decimal | None]
+    cliente_id: NotRequired[int | None]
+    cliente_nombre: NotRequired[str | None]
+    lista_id: NotRequired[int | None]
 
 
 @dataclass(frozen=True)
@@ -112,7 +133,7 @@ def _guardar_items(session: Session, venta: Venta, lineas: list[precios.Linea]) 
 
 def _lista_aplicable(
     session: Session,
-    datos: dict,
+    datos: VentaNueva,
     cliente: Cliente | None,
     autorizacion: Autorizacion,
     pedido: PedidoConvertido | None,
@@ -129,7 +150,7 @@ def _lista_aplicable(
 
 def crear_venta(
     session: Session,
-    datos: dict,
+    datos: VentaNueva,
     operacion: Operacion,
     autorizacion: Autorizacion,
     pedido: PedidoConvertido | None = None,
@@ -205,7 +226,9 @@ def crear_venta(
     return venta
 
 
-def _validar_cuenta_corriente(session: Session, cliente, total: Decimal, *, puede_credito: bool):
+def _validar_cuenta_corriente(
+    session: Session, cliente: Cliente | None, total: Decimal, *, puede_credito: bool
+) -> None:
     if not puede_credito:
         raise PermisoDenegadoError("Vender a cuenta corriente requiere el permiso ventas.credito.")
     if cliente is None:
@@ -303,18 +326,51 @@ def anular_venta(session: Session, venta_id: int, motivo: str, *, usuario_id: in
     return venta
 
 
+# ------------------------------------------------------------------ consultas
+ORDEN = {"fecha": Venta.fecha, "numero": Venta.numero, "total": Venta.total}
+
+
+@dataclass(frozen=True)
+class Filtros:
+    estado: str | None = None
+    metodo_pago: str | None = None
+    usuario_id: int | None = None
+    numero: int | None = None
+    cliente_id: int | None = None
+    cliente_nombre: str = ""
+    periodo: Periodo = Periodo()
+
+
+def consulta(filtros: Filtros, *, orden: list[ColumnElement[Any]]) -> Select[Venta, str]:
+    """Ventas con el nombre de quien las registró."""
+    ventas = select(Venta, Usuario.nombre).join(Usuario, Usuario.id == Venta.usuario_id)
+    for columna, valor in (
+        (Venta.estado, filtros.estado),
+        (Venta.metodo_pago, filtros.metodo_pago),
+        (Venta.usuario_id, filtros.usuario_id),
+        (Venta.numero, filtros.numero),
+        (Venta.cliente_id, filtros.cliente_id),
+    ):
+        if valor is not None:
+            ventas = ventas.where(columna == valor)
+    if filtros.cliente_nombre:
+        patron = patron_like(filtros.cliente_nombre)
+        ventas = ventas.where(Venta.cliente_nombre.like(patron, escape="\\"))
+    return filtros.periodo.filtrar(ventas, Venta.fecha).order_by(*orden, Venta.id.desc())
+
+
 # ------------------------------------------------------------------ serialización
 def _cliente_resumen(session: Session, cliente_id: int | None) -> dict | None:
     if cliente_id is None:
         return None
-    cliente = session.get(Cliente, cliente_id)
+    cliente = session.get_one(Cliente, cliente_id)
     return {"id": cliente.id, "nombre": cliente.nombre}
 
 
 def _lista_resumen(session: Session, lista_id: int | None) -> dict | None:
     if lista_id is None:
         return None
-    lista = session.get(ListaPrecios, lista_id)
+    lista = session.get_one(ListaPrecios, lista_id)
     return {"id": lista.id, "nombre": lista.nombre}
 
 
@@ -379,7 +435,10 @@ def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
         "usuario": {"id": venta.usuario_id, "nombre": nombres.get(venta.usuario_id)},
         "anulacion": (
             {
-                "por": {"id": venta.anulada_por, "nombre": nombres.get(venta.anulada_por)},
+                "por": {
+                    "id": venta.anulada_por,
+                    "nombre": nombres.get(venta.anulada_por) if venta.anulada_por else None,
+                },
                 "en": venta.anulada_en,
                 "motivo": venta.motivo_anulacion,
             }

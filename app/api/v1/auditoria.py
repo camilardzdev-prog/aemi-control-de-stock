@@ -5,17 +5,14 @@ from __future__ import annotations
 import ipaddress
 
 from flask import request
-from sqlalchemy import select
 
-from app.api.parametros import rango_por_semanas
+from app.api.parametros import id_de, periodo_pedido
 from app.api.respuestas import paginado, parametros_paginacion
 from app.api.v1 import bp
-from app.errors import ValidacionError
 from app.extensions import db
-from app.models import Auditoria, Usuario
+from app.models import Auditoria
 from app.security.permisos import puede, requiere_permiso
-from app.services import stock
-from app.services.catalogo import patron_like
+from app.services import auditoria
 
 
 def _ip(binaria: bytes | None) -> str | None:
@@ -64,33 +61,13 @@ def _sin_costos(valor, *, entidad: str):
 @bp.get("/auditoria")
 @requiere_permiso("auditoria.ver")
 def auditoria_listar():
-    consulta = select(Auditoria, Usuario.nombre).outerjoin(
-        Usuario, Usuario.id == Auditoria.usuario_id
+    consulta = auditoria.consulta(
+        accion=(request.args.get("accion") or "").strip()[:60],
+        entidad=(request.args.get("entidad") or "").strip()[:60],
+        usuario_id=id_de("usuario_id"),
+        entidad_id=id_de("entidad_id"),  # p. ej. todo lo que le pasó a la venta 15
+        periodo=periodo_pedido(),
     )
-    accion = (request.args.get("accion") or "").strip()[:60]
-    if accion:
-        consulta = consulta.where(
-            Auditoria.accion.like(patron_like(accion, prefijo=True), escape="\\")
-        )
-    entidad = (request.args.get("entidad") or "").strip()[:60]
-    if entidad:
-        consulta = consulta.where(Auditoria.entidad == entidad)
-    for parametro, columna in (
-        ("usuario_id", Auditoria.usuario_id),
-        ("entidad_id", Auditoria.entidad_id),  # p. ej. todo lo que le pasó a la venta 15
-    ):
-        valor = request.args.get(parametro)
-        if valor:
-            if not valor.isdigit():
-                raise ValidacionError(details={"campos": {parametro: "Debe ser un número entero."}})
-            consulta = consulta.where(columna == int(valor))
-    zona = stock.zona_horaria_negocio(db.session)
-    inicio, fin = stock.rango_utc(*rango_por_semanas(zona), zona)
-    if inicio:
-        consulta = consulta.where(Auditoria.fecha >= inicio)
-    if fin:
-        consulta = consulta.where(Auditoria.fecha < fin)
-    consulta = consulta.order_by(Auditoria.id.desc())
     ver_costos = puede("productos.ver_costos")
 
     def datos(registro: Auditoria, valor):
