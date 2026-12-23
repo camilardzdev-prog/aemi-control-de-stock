@@ -1,4 +1,5 @@
 import { api, nuevaClave } from "../core/api.js";
+import { cargarFormularios, compartir } from "../core/carga.js";
 import { aCentavos, aTexto } from "../core/decimal.js";
 import { h, mostrarErrores } from "../core/formato.js";
 import { aviso, ocupado } from "../core/ui.js";
@@ -20,7 +21,7 @@ const MODOS = {
 const formNegocio = document.getElementById("form-negocio");
 const formMoneda = document.getElementById("form-moneda");
 
-async function cargarNegocio() {
+async function completarNegocio() {
   const { data } = await api("GET", "/api/v1/configuracion/negocio");
   formNegocio.nombre.value = data.negocio.nombre || "";
   formNegocio.cuit.value = data.negocio.cuit || "";
@@ -65,17 +66,13 @@ guardarCon(formPoliticas, "/api/v1/configuracion/politicas",
     liberar_reservas_vencidas: formPoliticas.liberar_reservas_vencidas.checked,
   }), "Políticas guardadas.");
 
-async function cargarPoliticas() {
+async function completarPoliticas() {
   const { data } = await api("GET", "/api/v1/configuracion/politicas");
   formPoliticas.descuento_maximo_porcentaje.value = (data.descuento_maximo_porcentaje ?? "").replace(".", ",");
   formPoliticas.liberar_reservas_vencidas.checked = data.liberar_reservas_vencidas;
 }
 
-async function cargar() {
-  await cargarNegocio();
-  await cargarPoliticas();
-  const { data } = await api("GET", "/api/v1/configuracion/correo");
-  const c = data.correo;
+function mostrarCorreo(c) {
   document.getElementById("estado-correo").replaceChildren(h("ul", { class: "lista" },
     h("li", {}, h("span", { text: "Modo" }), h("strong", { text: MODOS[c.modo] || c.modo })),
     h("li", {}, h("span", { text: "Servidor" }), h("span", { text: c.servidor ? `${c.servidor}:${c.puerto} (${c.seguridad})` : "[a completar en instance/.env]" })),
@@ -87,12 +84,28 @@ async function cargar() {
   advertencias.replaceChildren(...(c.advertencias || []).map((t) => h("li", { text: t })));
   advertencias.hidden = !c.advertencias?.length;
   modoCorreo = c.modo;
-  formAvisos.activo.checked = data.avisos.activo;
-  formAvisos.destinatarios_stock.value = data.avisos.destinatarios_stock.join("\n");
-  formAvisos.responder_a.value = data.avisos.responder_a || "";
-  const { data: r } = await api("GET", "/api/v1/configuracion/retencion");
-  for (const k of ["idempotencia_dias", "correos_archivo_dias", "logs_dias"]) formRetencion[k].value = r[k];
-  await cargarResumen();
+}
+
+function completarAvisos(avisos) {
+  formAvisos.activo.checked = avisos.activo;
+  formAvisos.destinatarios_stock.value = avisos.destinatarios_stock.join("\n");
+  formAvisos.responder_a.value = avisos.responder_a || "";
+}
+
+async function completarRetencion() {
+  const { data } = await api("GET", "/api/v1/configuracion/retencion");
+  for (const k of ["idempotencia_dias", "correos_archivo_dias", "logs_dias"]) formRetencion[k].value = data[k];
+}
+
+// Cada tarjeta carga por su cuenta: si una falla, las demás se pueden usar igual.
+function cargar() {
+  const correo = compartir(() => api("GET", "/api/v1/configuracion/correo").then((r) => r.data));
+  cargarFormularios([formNegocio, formMoneda], completarNegocio);
+  cargarFormularios([formPrueba], async () => mostrarCorreo((await correo()).correo));
+  cargarFormularios([formResumen], completarResumen);
+  cargarFormularios([formAvisos], async () => completarAvisos((await correo()).avisos));
+  cargarFormularios([formPoliticas], completarPoliticas);
+  cargarFormularios([formRetencion], completarRetencion);
 }
 
 // ------------------------------------------------------------------ resultado de un envío
@@ -142,7 +155,7 @@ formPrueba.addEventListener("submit", async (e) => {
 });
 
 // ------------------------------------------------------------------ resumen diario
-async function cargarResumen() {
+async function completarResumen() {
   const { data } = await api("GET", "/api/v1/configuracion/resumen-diario");
   formResumen.activo.checked = data.activo;
   formResumen.destinatarios.value = data.destinatarios.join("\n");
@@ -163,7 +176,7 @@ formResumen.addEventListener("submit", async (e) => {
     });
     mostrarErrores(formResumen, null);
     aviso("Resumen diario guardado.");
-    await cargarResumen();
+    await completarResumen();
   } catch (error) {
     mostrarErrores(formResumen, error);
     aviso(error.message, "error");
@@ -275,7 +288,7 @@ document.getElementById("simular").addEventListener("click", async () => {
   }
 });
 
-cargar().catch((error) => aviso(error.message, "error"));
+cargar();
 
 
 // Un reintento tras un corte de red consulta la misma intención.

@@ -2,26 +2,7 @@
 // desplazamiento lateral. Lo ejecuta tests/mysql/test_interfaz_db.py con datos ficticios.
 import assert from "node:assert/strict";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
-const { BASE, CLAVE } = process.env;
-const ROLES = JSON.parse(process.env.ROLES); // {rol: email}
-const navegador = await chromium.launch({ channel: process.env.NAVEGADOR || "msedge", headless: true });
-const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-const errores = [];
-
-async function entrar(rol, opciones) {
-  const contexto = await navegador.newContext({ baseURL: BASE, locale: "es-AR", ...opciones });
-  const page = await contexto.newPage();
-  page.setDefaultTimeout(8000);
-  page.on("pageerror", (e) => errores.push(`${rol}: ${e.message}`));
-  await page.goto("/login");
-  await page.fill("[name=email]", ROLES[rol]);
-  await page.fill("[name=password]", CLAVE);
-  await page.click("[type=submit]");
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-  await page.waitForLoadState("networkidle");
-  return page;
-}
+import { CELULAR, entrar, errores, navegador } from "./navegador.mjs";
 
 async function graficos() {
   const page = await entrar("admin", { viewport: { width: 1440, height: 900 } });

@@ -20,7 +20,10 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - **Gráficos**: muestran el importe exacto con mouse, toque o teclado; la leyenda oculta y
   muestra series, y cada serie se distingue también por el trazo o el relleno. Inicio permite
   elegir 7, 30 o 90 días y dibuja también el período anterior.
-- «Reintentar» en Análisis vuelve a pedir los datos; antes repetía el error anterior.
+- **Cortes de conexión**: un solo «Reintentar» recupera todo lo que falló en la pantalla, sin
+  volver a pedir lo que sí cargó; antes cada bloque se recuperaba por separado. También repone
+  las listas de categorías y proveedores, que quedaban vacías sin aviso. En Configuración los
+  formularios esperan los datos guardados: ya no se pueden enviar vacíos después de un corte.
 - **Contraste**: textos de ayuda, bordes de campos y foco alcanzan WCAG 2.2 AA. La letra más
   chica pasa a 13 px.
 - **Escritorio**: Ventas y Pedidos ponen el carrito y el cobro al lado del buscador; el total y

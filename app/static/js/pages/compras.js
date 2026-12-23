@@ -1,7 +1,7 @@
 // Compras: registro (compras.registrar), historial con detalle (compras.ver) y anulación
 // (compras.anular). Quien registra sin compras.ver carga costos pero no ve históricos.
 import { api } from "../core/api.js";
-import { cargador } from "../core/carga.js";
+import { cargador, cargarOpciones, compartir } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
@@ -16,12 +16,10 @@ let vistaItems = null;
 const form = document.getElementById("form-compra");
 const errorCompra = document.getElementById("error-compra");
 
-async function cargarProveedores() {
-  const { data } = await api("GET", "/api/v1/proveedores?activo=1&por_pagina=100&orden=nombre");
-  for (const id of ["c-proveedor", "f-proveedor"]) {
-    const select = document.getElementById(id);
-    for (const p of data) select.append(h("option", { value: p.id, text: p.nombre_comercial }));
-  }
+function cargarProveedores() {
+  const pedido = compartir(() => api("GET", "/api/v1/proveedores?activo=1&por_pagina=100&orden=nombre"));
+  const opciones = async () => (await pedido()).data.map((p) => [p.id, p.nombre_comercial]);
+  for (const id of ["c-proveedor", "f-proveedor"]) cargarOpciones(document.getElementById(id), opciones);
 }
 
 // ------------------------------------------------------------------ registro
@@ -193,4 +191,4 @@ if (puede("compras.ver")) {
   filtros.addEventListener("submit", (e) => { e.preventDefault(); filtrar.ahora(); });
   cargar();
 }
-cargarProveedores().catch((error) => aviso(error.message, "error"));
+cargarProveedores();

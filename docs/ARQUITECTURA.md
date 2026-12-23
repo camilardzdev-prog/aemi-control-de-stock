@@ -72,7 +72,8 @@ páginas, y HSTS en producción bajo HTTPS.
   debe reenviar `/static/v/` a la aplicación o quitar ese prefijo y la versión.
 - **Carga de datos** (`static/js/core/carga.js`): cada zona que se llena con la API cancela
   la consulta anterior (AbortController), conserva el contenido previo atenuado mientras
-  espera y muestra estados uniformes de "Cargando…", vacío y error con "Reintentar".
+  espera y muestra estados uniformes de "Cargando…", vacío y error con "Reintentar",
+  que recupera juntas todas las zonas que fallaron.
 - **Actualizaciones parciales**: el carrito de ventas y los ítems de un movimiento cambian
   de a una fila (`tablaViva`); una venta anulada se reemplaza en su fila sin recargar.
 - **Espera al tipear** (`esperar` en `core/ui.js`): los filtros de texto consultan 300 ms

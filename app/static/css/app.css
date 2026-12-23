@@ -881,6 +881,18 @@ code {
   margin: 0;
 }
 
+.zona-aparte:empty {
+  display: none;
+}
+
+.zona-aparte .estado {
+  padding: var(--espacio-2) 0;
+}
+
+form[inert] {
+  opacity: 0.55; /* esperando los datos guardados */
+}
+
 .grilla-kpi > .estado {
   grid-column: 1 / -1;
 }

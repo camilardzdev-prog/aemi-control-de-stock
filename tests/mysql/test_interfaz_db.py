@@ -1,4 +1,4 @@
-"""Interfaz en un navegador real (Edge): ver tests/js/interfaz.e2e.mjs.
+"""Interfaz en un navegador real (Edge): ver los guiones tests/js/*.e2e.mjs de GUIONES.
 
 Se omite en las mismas condiciones que test_navegador_db.py. Está en su propio módulo para
 tener su propia base temporal.
@@ -17,6 +17,8 @@ from werkzeug.serving import make_server
 from app.extensions import db
 from tests.mysql.ayudantes import Navegador, crear_app, preparar_cuentas
 from tests.mysql.test_navegador_db import PWD, RAIZ, pytestmark  # noqa: F401
+
+GUIONES = ("interfaz", "recuperacion")
 
 
 def test_graficos_celular_y_desbordes(
@@ -53,6 +55,9 @@ def test_graficos_celular_y_desbordes(
             },
         )
         assert r.status_code == 201, r.get_json()
+    categoria = nav.post("/api/v1/categorias", {"nombre": "Almacén"})
+    proveedor = nav.post("/api/v1/proveedores", {"nombre_comercial": "Proveedor de prueba"})
+    assert (categoria.status_code, proveedor.status_code) == (201, 201)
     variante = r.get_json()["data"]["variantes"][0]["id"]
     venta = {"items": [{"variante_id": variante, "cantidad": 1}], "metodo_pago": "efectivo"}
     assert nav.post("/api/v1/ventas", venta).status_code == 201
@@ -60,24 +65,30 @@ def test_graficos_celular_y_desbordes(
     servidor = make_server("127.0.0.1", 0, app, threaded=True)
     hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
     hilo.start()
+    entorno = {
+        **os.environ,
+        "BASE": f"http://127.0.0.1:{servidor.server_port}",
+        "CLAVE": PWD,
+        "ROLES": json.dumps(emails),
+    }
     try:
-        r = subprocess.run(  # noqa: S603
-            [shutil.which("node"), "tests/js/interfaz.e2e.mjs"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            cwd=RAIZ,
-            timeout=150,
-            env={
-                **os.environ,
-                "BASE": f"http://127.0.0.1:{servidor.server_port}",
-                "CLAVE": PWD,
-                "ROLES": json.dumps(emails),
-            },
-        )
+        procesos = [
+            subprocess.Popen(  # noqa: S603
+                [shutil.which("node"), f"tests/js/{guion}.e2e.mjs"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                cwd=RAIZ,
+                env=entorno,
+            )
+            for guion in GUIONES
+        ]
+        salidas = [p.communicate(timeout=150)[0] for p in procesos]
     finally:
         servidor.shutdown()
         hilo.join(timeout=10)
         with app.app_context():
             db.engine.dispose()
-    assert r.returncode == 0, r.stdout + r.stderr
+    fallas = [s for p, s in zip(procesos, salidas, strict=True) if p.returncode]
+    assert not fallas, "\n".join(fallas)

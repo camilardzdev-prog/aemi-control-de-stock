@@ -3,7 +3,7 @@ import { abrirDetalle, abrirFormulario } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, h, insignia, mostrarErrores, numero, paginacion, puede, tabla } from "../core/formato.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
-import { cargador } from "../core/carga.js";
+import { cargador, cargarOpciones } from "../core/carga.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
 // "1.500,50" -> "1500.50" exacto; si no es un importe válido se envía tal cual y el servidor lo informa.
@@ -35,11 +35,9 @@ const cargarLista = cargador(lista, { filtros });
 
 for (const d of [dialogo, dialogoDetalle]) d.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", () => d.close()));
 
-async function cargarCategorias() {
-  const data = await categorias(); // en caché por sesión: no se pide en cada página
-  for (const select of [document.getElementById("f-categoria"), document.getElementById("p-categoria")]) {
-    for (const c of data) select.append(h("option", { value: c.id, text: c.nombre }));
-  }
+function cargarCategorias() {
+  const opciones = async () => (await categorias()).map((c) => [c.id, c.nombre]); // un solo pedido, en caché por sesión
+  for (const id of ["f-categoria", "p-categoria"]) cargarOpciones(document.getElementById(id), opciones);
 }
 
 function cargar() {
@@ -423,5 +421,5 @@ if (puede("productos.editar")) {
   boton.hidden = false;
   boton.addEventListener("click", abrirAlta);
 }
-cargarCategorias().catch(() => {});
+cargarCategorias();
 cargar();

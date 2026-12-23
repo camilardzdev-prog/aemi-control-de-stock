@@ -4,7 +4,9 @@
 //   tarde nunca pisa a la nueva (por ejemplo al tipear rápido en un filtro).
 // - Mientras carga se conserva el contenido anterior atenuado, sin parpadeo. El aviso
 //   "Cargando…" aparece solo si la respuesta tarda (y en la primera carga).
-// - Si falla, se muestra el error en la misma zona con un botón "Reintentar".
+// - Si falla, se muestra el error en la misma zona con un botón "Reintentar". Un corte suele
+//   voltear varias zonas a la vez: cualquiera de esos botones recupera todas las que fallaron,
+//   y no toca las que sí cargaron.
 import { esCancelado } from "./api.js";
 import { marcarErrores } from "./filtros.js";
 import { h } from "./formato.js";
@@ -15,10 +17,20 @@ export function estadoCargando(texto = "Cargando…") {
   return h("p", { class: "estado estado-cargando", role: "status", text: texto });
 }
 
-export function estadoError(mensaje, alReintentar) {
-  return h("div", { class: "estado estado-error", role: "alert" },
+const fallidas = new Map(); // zona con error a la vista -> {mensaje, cargar}
+
+function reintentarTodo(e) {
+  // El botón desaparece: el foco queda en el contenido y no vuelve al principio de la página.
+  e.currentTarget.closest("dialog, main")?.focus({ preventScroll: true });
+  for (const { cargar } of [...fallidas.values()]) cargar();
+}
+
+function estadoError(mensaje) {
+  // El mismo error en varias zonas se anuncia una sola vez al lector de pantalla.
+  const anunciado = [...fallidas].some(([zona, falla]) => falla.mensaje === mensaje && zona.getClientRects().length);
+  return h("div", { class: "estado estado-error", role: anunciado ? null : "alert" },
     h("p", { class: "campo-error", text: mensaje }),
-    alReintentar ? h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Reintentar", onclick: alReintentar }) : null);
+    h("button", { type: "button", class: "boton boton-secundario boton-chico", text: "Reintentar", onclick: reintentarTodo }));
 }
 
 /**
@@ -32,12 +44,13 @@ export function compartir(pedir) {
 
 /**
  * @param {HTMLElement} zona  contenedor que se reemplaza con el resultado
- * @param {{filtros?: HTMLFormElement}} opciones  formulario donde señalar los filtros rechazados
+ * @param {{filtros?: HTMLFormElement, discreta?: boolean}} opciones
+ *   filtros: formulario donde señalar los que rechace el servidor; discreta: sin "Cargando…"
  * @returns {(tarea: (signal: AbortSignal) => Promise<Node|Node[]>) => Promise<boolean>}
  *   Ejecuta la tarea y dibuja lo que devuelve. Resuelve true si dibujó, false si fue
  *   reemplazada por una carga más nueva o falló (el error ya quedó a la vista).
  */
-export function cargador(zona, { filtros } = {}) {
+export function cargador(zona, { filtros, discreta = false } = {}) {
   let actual = null;
 
   return async function cargar(tarea) {
@@ -45,11 +58,12 @@ export function cargador(zona, { filtros } = {}) {
     const controlador = new AbortController();
     actual = controlador;
     const vigente = () => actual === controlador;
+    fallidas.delete(zona);
 
     zona.setAttribute("aria-busy", "true");
     const primeraVez = !zona.hasChildNodes() || zona.querySelector(":scope > .estado");
     const indicador = setTimeout(() => {
-      if (!vigente()) return;
+      if (!vigente() || discreta) return;
       if (primeraVez) zona.replaceChildren(estadoCargando());
       else zona.classList.add("cargando");
     }, primeraVez ? 0 : DEMORA_INDICADOR_MS);
@@ -63,7 +77,9 @@ export function cargador(zona, { filtros } = {}) {
     } catch (error) {
       if (esCancelado(error) || !vigente()) return false;
       if (filtros) marcarErrores(filtros, error.campos);
-      zona.replaceChildren(estadoError(error.message, () => cargar(tarea)));
+      for (const otra of fallidas.keys()) if (!otra.isConnected) fallidas.delete(otra); // diálogos cerrados
+      zona.replaceChildren(estadoError(error.message));
+      fallidas.set(zona, { mensaje: error.message, cargar: () => cargar(tarea) });
       return false;
     } finally {
       clearTimeout(indicador);
@@ -73,4 +89,30 @@ export function cargador(zona, { filtros } = {}) {
       }
     }
   };
+}
+
+/** Carga que no dibuja nada propio: su zona solo aparece si falla. */
+function cargarAparte(ubicar, tarea) {
+  const zona = h("div", { class: "zona-aparte" });
+  ubicar(zona);
+  return cargador(zona, { discreta: true })(async (signal) => { await tarea(signal); return []; });
+}
+
+/** Agrega a un select las opciones que devuelve obtener: [[valor, texto], ...]. */
+export function cargarOpciones(select, obtener) {
+  return cargarAparte((zona) => select.closest(".campo").append(zona), async (signal) => {
+    select.append(...(await obtener(signal)).map(([value, text]) => h("option", { value, text })));
+  });
+}
+
+/**
+ * Completa los formularios de una tarjeta con lo que hay guardado. Hasta que llega no se pueden
+ * usar: enviarlos vacíos pisaría los datos reales.
+ */
+export function cargarFormularios(forms, completar) {
+  forms.forEach((form) => { form.inert = true; });
+  return cargarAparte((zona) => forms[0].closest(".tarjeta").querySelector(".tarjeta-titulo").after(zona), async (signal) => {
+    await completar(signal);
+    forms.forEach((form) => { form.inert = false; });
+  });
 }

@@ -1,7 +1,7 @@
 import { api } from "../core/api.js";
-import { consulta, dinero, h, numero, puede, tabla } from "../core/formato.js";
+import { consulta, dinero, numero, puede, tabla } from "../core/formato.js";
 import { categorias } from "../core/cache.js";
-import { cargador } from "../core/carga.js";
+import { cargador, cargarOpciones } from "../core/carga.js";
 import { indicador, tablero } from "../core/indicadores.js";
 
 const filtros = document.getElementById("filtros");
@@ -73,12 +73,8 @@ function cargar() {
   }
 }
 
-async function cargarCategorias() {
-  for (const c of await categorias()) filtros.categoria_id.append(h("option", { value: c.id, text: c.nombre }));
-}
-
 // El formato de exportación solo cambia los enlaces: no hace falta volver a consultar.
 filtros.addEventListener("change", (e) => (e.target.name === "formato" ? actualizarExportaciones() : cargar()));
 filtros.addEventListener("submit", (e) => e.preventDefault());
-cargarCategorias().catch(() => {});
+cargarOpciones(filtros.categoria_id, async () => (await categorias()).map((c) => [c.id, c.nombre]));
 cargar();
