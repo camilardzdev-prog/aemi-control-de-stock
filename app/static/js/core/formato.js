@@ -47,11 +47,11 @@ export function atributosTexto(atributos) {
 /** Fila de tabla. Con `clave` queda marcada (data-clave) para reemplazarla sola después. */
 export function filaTabla(columnas, fila, clave) {
   return h("tr", { "data-clave": clave ? clave(fila) : null },
-    columnas.map((c) => h("td", { class: c.numero ? "numero" : null }, c.celda(fila))));
+    columnas.map((c) => h("td", { class: c.numero ? "numero" : null, "data-titulo": c.titulo || null }, c.celda(fila))));
 }
 
-function armazonTabla(columnas, cuerpo) {
-  return h("div", { class: "tabla-contenedor" },
+function armazonTabla(columnas, cuerpo, clase = "") {
+  return h("div", { class: `tabla-contenedor ${clase}`.trim() },
     h("table", { class: "tabla" },
       h("thead", {}, h("tr", {}, columnas.map((c) => h("th", { scope: "col", class: c.numero ? "numero" : null, text: c.titulo })))),
       cuerpo));
@@ -81,7 +81,7 @@ export function reemplazarFila(zona, columnas, fila, clave) {
 export function tablaViva(zona, columnas, { clave, vacio = "Sin elementos." }) {
   const filas = new Map();
   const cuerpo = h("tbody");
-  const completa = armazonTabla(columnas, cuerpo);
+  const completa = armazonTabla(columnas, cuerpo, "tabla-viva");
   const textoVacio = h("p", { class: "vacio", text: vacio });
   const mostrar = () => {
     const objetivo = filas.size ? completa : textoVacio;

@@ -50,6 +50,7 @@ a {
 
 .campo {
   display: grid;
+  align-content: start; /* si el campo vecino tiene ayuda, este no se estira */
   gap: var(--espacio-2);
 }
 

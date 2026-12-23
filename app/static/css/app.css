@@ -611,15 +611,28 @@ fieldset.variante {
   gap: var(--espacio-3);
 }
 
-.tabla input[type="number"] {
-  width: 84px;
+.tabla input[type="number"],
+.tabla input.importe,
+.tabla select {
   min-height: 38px;
   padding: 0 var(--espacio-2);
   border: 1px solid var(--color-borde);
   border-radius: var(--radio-s);
   background: var(--color-fondo-2);
   color: var(--color-texto);
+  font: inherit;
+}
+
+.tabla input[type="number"] {
+  width: 84px;
   text-align: right;
+}
+
+.tabla input.importe:focus,
+.tabla select:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  box-shadow: var(--enfoque);
 }
 
 pre#previa,
@@ -940,9 +953,57 @@ input[type="file"].sr-solo:focus-visible + label.boton {
   color: var(--color-texto-suave);
 }
 
-@media (max-width: 600px) {
-  .cantidad-presentacion {
+/* Carrito angosto (celular o columna de escritorio): cada producto ocupa dos renglones,
+   el nombre con su botón de quitar y debajo la cantidad con el precio. */
+.tabla-viva {
+  container-type: inline-size;
+}
+
+@container (max-width: 480px) {
+  .tabla-viva .tabla thead {
+    display: none;
+  }
+
+  .tabla-viva .tabla tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--espacio-2) var(--espacio-3);
+    padding: var(--espacio-3);
+    border-bottom: 1px solid var(--color-borde);
+  }
+
+  .tabla-viva .tabla tr:last-child {
+    border-bottom: 0;
+  }
+
+  .tabla-viva .tabla td {
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla-viva .tabla td.numero::before {
+    content: attr(data-titulo);
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: 12px;
+  }
+
+  .tabla-viva .tabla td:nth-child(2) {
+    text-align: left;
+  }
+
+  .tabla-viva .tabla td:last-child {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .tabla-viva .cantidad-presentacion {
     justify-content: flex-start;
+  }
+
+  .tabla-viva .tabla input.importe {
+    width: 7.5rem;
   }
 }
 

@@ -10,6 +10,12 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   carpeta conservan su nombre: las instalaciones existentes no cambian.
 - Las planillas exportadas se descargan como `aemi_<informe>_<fecha>`.
 
+### Pantallas
+- El carrito de Ventas, Pedidos, Compras y Movimientos ya no obliga a desplazarse de costado:
+  en columnas angostas cada producto ocupa dos renglones, con el rótulo de cada dato.
+- El selector de unidades y el costo de compra tienen el estilo de los demás campos, y los
+  campos de una misma fila quedan alineados aunque solo uno tenga ayuda.
+
 ### Instalación
 - `flask stock migrar` e `instalar` comprueban antes de empezar que MySQL permita crear
   triggers. Con el registro binario activo (así viene MySQL 8) fallaban a mitad de camino y
