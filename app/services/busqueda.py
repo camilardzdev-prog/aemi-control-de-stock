@@ -101,6 +101,77 @@ def ids_productos(texto: str):
 
 
 # ------------------------------------------------------------------ variantes
+def _rama(condicion, prioridad: int, orden, *, filtros, limite: int, relevancia=None):
+    """Un camino de búsqueda. Se limita por separado: no lee más filas de las que se muestran."""
+    if relevancia is None:
+        relevancia = literal_column("0")
+    return (
+        select(
+            Variante.id.label("id"),
+            literal_column(str(prioridad)).label("prioridad"),
+            relevancia.label("relevancia"),
+        )
+        .join(Producto, Producto.id == Variante.producto_id)
+        .where(condicion, *filtros)
+        .order_by(*orden)
+        .limit(limite)
+        .subquery()
+    )
+
+
+def _candidatos(texto: str, *, con_stock: bool, limite: int):
+    """Subconsulta con cada variante que coincide y la mejor razón por la que coincidió."""
+    filtros = [Variante.activo.is_(True), Producto.activo.is_(True)]
+    if con_stock:
+        filtros.append(Variante.stock_actual > 0)
+    comun = {"filtros": filtros, "limite": limite}
+
+    por_nombre, relevancia = _condicion_nombre(texto)
+    orden = [Producto.nombre, Variante.sku]
+    if relevancia is not None:
+        orden.insert(0, relevancia.desc())
+    ramas = [_rama(por_nombre, POR_NOMBRE, orden, relevancia=relevancia, **comun)]
+    if _admite_codigo(texto):
+        por_sku = Variante.sku.like(patron_like(texto, prefijo=True), escape="\\")
+        por_bulto = Variante.id.in_(
+            select(Presentacion.variante_id).where(
+                Presentacion.codigo_barras == texto, Presentacion.activo.is_(True)
+            )
+        )
+        ramas += [
+            _rama(por_sku, POR_SKU, [Variante.sku], **comun),
+            _rama(Variante.codigo_barras == texto, POR_CODIGO, [Variante.id], **comun),
+            _rama(por_bulto, POR_CODIGO, [Variante.id], **comun),
+        ]
+
+    todas = union_all(*(select(r.c.id, r.c.prioridad, r.c.relevancia) for r in ramas)).subquery()
+    return (
+        select(
+            todas.c.id,
+            func.max(todas.c.prioridad).label("prioridad"),
+            func.max(todas.c.relevancia).label("relevancia"),
+        )
+        .group_by(todas.c.id)
+        .subquery()
+    )
+
+
+def _bulto_escaneado(consulta, texto: str):
+    """Si el texto es el código de un bulto, agrega esa presentación a la misma consulta."""
+    if not _admite_codigo(texto):
+        return consulta.add_columns(*(literal_column("NULL") for _ in range(3)))
+    return consulta.add_columns(
+        Presentacion.id, Presentacion.nombre, Presentacion.factor
+    ).outerjoin(
+        Presentacion,
+        and_(
+            Presentacion.variante_id == Variante.id,
+            Presentacion.codigo_barras == texto,
+            Presentacion.activo.is_(True),
+        ),
+    )
+
+
 def buscar_variantes(
     session: Session,
     texto: str,
@@ -109,10 +180,8 @@ def buscar_variantes(
     limite: int = LIMITE_DEFECTO,
     ver_costos: bool = False,
 ) -> list[dict]:
-    """Variantes activas de productos activos que coinciden con el texto.
+    """Variantes activas de productos activos que coinciden con el texto, en UNA consulta.
 
-    UNA sola consulta a la base: trae la variante y el nombre de su producto, así que
-    el navegador no necesita pedir el detalle de cada producto (antes: 1 + N pedidos).
     Orden: código de barras exacto, después SKU por prefijo, después nombre por relevancia.
     """
     texto = texto.strip()[:LONGITUD_MAXIMA]
@@ -120,95 +189,21 @@ def buscar_variantes(
         return []
     limite = max(1, min(int(limite), LIMITE_MAXIMO))
 
-    filtros = [Variante.activo.is_(True), Producto.activo.is_(True)]
-    if con_stock:
-        filtros.append(Variante.stock_actual > 0)
-
-    def rama(condicion, prioridad: int, orden, relevancia=None):
-        # Cada rama se limita por separado: ninguna lee más filas de las que se muestran.
-        if relevancia is None:
-            relevancia = literal_column("0")
-        return (
-            select(
-                Variante.id.label("id"),
-                literal_column(str(prioridad)).label("prioridad"),
-                relevancia.label("relevancia"),
-            )
-            .join(Producto, Producto.id == Variante.producto_id)
-            .where(condicion, *filtros)
-            .order_by(*orden)
-            .limit(limite)
-            .subquery()
-        )
-
-    condicion_nombre, relevancia_nombre = _condicion_nombre(texto)
-    ramas = [
-        rama(
-            condicion_nombre,
-            POR_NOMBRE,
-            [
-                *([relevancia_nombre.desc()] if relevancia_nombre is not None else []),
-                Producto.nombre,
-                Variante.sku,
-            ],
-            relevancia_nombre,
-        )
-    ]
-    if _admite_codigo(texto):
-        ramas.append(
-            rama(
-                Variante.sku.like(patron_like(texto, prefijo=True), escape="\\"),
-                POR_SKU,
-                [Variante.sku],
-            )
-        )
-        ramas.append(rama(Variante.codigo_barras == texto, POR_CODIGO, [Variante.id]))
-        # Código de barras de un bulto (presentación, migración 0003): encuentra su variante.
-        escaneada = select(Presentacion.variante_id).where(
-            Presentacion.codigo_barras == texto, Presentacion.activo.is_(True)
-        )
-        ramas.append(rama(Variante.id.in_(escaneada), POR_CODIGO, [Variante.id]))
-
-    candidatos = union_all(
-        *(select(r.c.id, r.c.prioridad, r.c.relevancia) for r in ramas)
-    ).subquery()
-    mejores = (
-        select(
-            candidatos.c.id,
-            func.max(candidatos.c.prioridad).label("prioridad"),
-            func.max(candidatos.c.relevancia).label("relevancia"),
-        )
-        .group_by(candidatos.c.id)
-        .subquery()
-    )
-    # Si el texto es el código de un bulto, se devuelve esa presentación para cargarla
-    # directamente (en la MISMA consulta: join opcional por código exacto).
-    columnas_bulto = (
-        (Presentacion.id, Presentacion.nombre, Presentacion.factor)
-        if _admite_codigo(texto)
-        else (literal_column("NULL"), literal_column("NULL"), literal_column("NULL"))
-    )
+    mejores = _candidatos(texto, con_stock=con_stock, limite=limite)
     consulta = (
-        select(Variante, Producto.nombre, Producto.imagen_path, *columnas_bulto)
+        select(Variante, Producto.nombre, Producto.imagen_path)
         .join(mejores, mejores.c.id == Variante.id)
         .join(Producto, Producto.id == Variante.producto_id)
     )
-    if _admite_codigo(texto):
-        consulta = consulta.outerjoin(
-            Presentacion,
-            and_(
-                Presentacion.variante_id == Variante.id,
-                Presentacion.codigo_barras == texto,
-                Presentacion.activo.is_(True),
-            ),
-        )
     filas = session.execute(
-        consulta.order_by(
+        _bulto_escaneado(consulta, texto)
+        .order_by(
             mejores.c.prioridad.desc(),
             mejores.c.relevancia.desc(),
             Producto.nombre,
             Variante.sku,
-        ).limit(limite)
+        )
+        .limit(limite)
     ).all()
     return [
         {
@@ -219,8 +214,8 @@ def buscar_variantes(
                 "imagen_url": imagenes.url_publica(imagen),
             },
             "presentacion_escaneada": (
-                {"id": pres_id, "nombre": pres_nombre, "factor": factor} if pres_id else None
+                {"id": bulto_id, "nombre": bulto, "factor": factor} if bulto_id else None
             ),
         }
-        for variante, nombre, imagen, pres_id, pres_nombre, factor in filas
+        for variante, nombre, imagen, bulto_id, bulto, factor in filas
     ]

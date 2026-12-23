@@ -32,6 +32,57 @@ from app.tiempo import ahora_utc
 CERO = Decimal("0.00")
 
 
+def _cliente_activo(session: Session, cliente_id: int | None) -> Cliente | None:
+    if cliente_id is None:
+        return None
+    cliente = clientes.bloquear(session, cliente_id)
+    if not cliente.activo:
+        raise ValidacionError(details={"campos": {"cliente_id": ["El cliente está desactivado."]}})
+    return cliente
+
+
+def _descuento_valido(
+    session: Session, descuento: Decimal | None, subtotal: Decimal, *, sin_tope: bool
+) -> Decimal:
+    descuento = descuento or CERO
+    if descuento > subtotal:
+        raise ValidacionError(details={"campos": {"descuento": ["No puede superar el subtotal."]}})
+    if descuento and not sin_tope:
+        politicas.validar_descuento(session, descuento, subtotal)
+    return descuento
+
+
+def _guardar_items(session: Session, venta: Venta, lineas: list[precios.Linea]) -> None:
+    """Detalle de la venta y salida de stock, con las variantes ya bloqueadas."""
+    for linea in lineas:
+        session.add(
+            DetalleVenta(
+                venta_id=venta.id,
+                variante_id=linea.variante.id,
+                cantidad=linea.cantidad,
+                precio_unitario=linea.precio_unitario,
+                costo_unitario=linea.variante.precio_compra,  # costo al momento de la venta
+                subtotal=linea.subtotal,
+                presentacion_id=linea.presentacion.id if linea.presentacion else None,
+                cantidad_presentacion=linea.cantidad_presentacion,
+                factor=linea.factor,
+            )
+        )
+    session.flush()
+    for linea in sorted(lineas, key=lambda ln: ln.variante.id):
+        stock.registrar_movimiento(
+            session,
+            variante_id=linea.variante.id,
+            tipo="salida_venta",
+            cantidad=linea.cantidad,
+            motivo=f"Venta {numeracion.formatear('V', venta.numero)}",
+            usuario_id=venta.usuario_id,
+            clave_idempotencia=f"venta:{venta.id}:{linea.variante.id}",
+            referencia_tipo="venta",
+            referencia_id=venta.id,
+        )
+
+
 def crear_venta(
     session: Session,
     datos: dict,
@@ -62,13 +113,7 @@ def crear_venta(
         session, items, variantes, permitir_inactivos=permitir_inactivos
     )
 
-    cliente = None
-    if datos.get("cliente_id") is not None:
-        cliente = clientes.bloquear(session, datos["cliente_id"])
-        if not cliente.activo:
-            raise ValidacionError(
-                details={"campos": {"cliente_id": ["El cliente está desactivado."]}}
-            )
+    cliente = _cliente_activo(session, datos.get("cliente_id"))
     if lista is None and precios_fijos is None:
         lista = precios.resolver_lista(
             session,
@@ -83,12 +128,9 @@ def crear_venta(
         mensaje="Stock insuficiente: no se registró la venta.",
     )
     subtotal = precios.cotizar(session, lineas, lista=lista, precios_fijos=precios_fijos)
-
-    descuento = datos.get("descuento") or CERO
-    if descuento > subtotal:
-        raise ValidacionError(details={"campos": {"descuento": ["No puede superar el subtotal."]}})
-    if descuento and not sin_tope_descuento:
-        politicas.validar_descuento(session, descuento, subtotal)
+    descuento = _descuento_valido(
+        session, datos.get("descuento"), subtotal, sin_tope=sin_tope_descuento
+    )
     total = subtotal - descuento
     precios.exigir_total(
         datos.get("total_esperado"),
@@ -115,34 +157,7 @@ def crear_venta(
     )
     session.add(venta)
     session.flush()
-
-    for linea in lineas:
-        session.add(
-            DetalleVenta(
-                venta_id=venta.id,
-                variante_id=linea.variante.id,
-                cantidad=linea.cantidad,
-                precio_unitario=linea.precio_unitario,
-                costo_unitario=linea.variante.precio_compra,  # costo al momento de la venta
-                subtotal=linea.subtotal,
-                presentacion_id=linea.presentacion.id if linea.presentacion else None,
-                cantidad_presentacion=linea.cantidad_presentacion,
-                factor=linea.factor,
-            )
-        )
-    session.flush()
-    for linea in sorted(lineas, key=lambda ln: ln.variante.id):
-        stock.registrar_movimiento(
-            session,
-            variante_id=linea.variante.id,
-            tipo="salida_venta",
-            cantidad=linea.cantidad,
-            motivo=f"Venta {numeracion.formatear('V', venta.numero)}",
-            usuario_id=usuario_id,
-            clave_idempotencia=f"venta:{venta.id}:{linea.variante.id}",
-            referencia_tipo="venta",
-            referencia_id=venta.id,
-        )
+    _guardar_items(session, venta, lineas)
     auditoria.registrar(
         session,
         "venta.crear",
@@ -275,24 +290,16 @@ def _lista_resumen(session: Session, lista_id: int | None) -> dict | None:
     return {"id": lista.id, "nombre": lista.nombre}
 
 
-def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
+def _items(session: Session, venta_id: int, *, ver_costos: bool) -> list[dict]:
     filas = session.execute(
         select(DetalleVenta, Variante, Producto.nombre, Presentacion.nombre)
         .join(Variante, Variante.id == DetalleVenta.variante_id)
         .join(Producto, Producto.id == Variante.producto_id)
         .outerjoin(Presentacion, Presentacion.id == DetalleVenta.presentacion_id)
-        .where(DetalleVenta.venta_id == venta.id)
+        .where(DetalleVenta.venta_id == venta_id)
         .order_by(DetalleVenta.id)
     ).all()
-    nombres = dict(
-        session.execute(
-            select(Usuario.id, Usuario.nombre).where(
-                Usuario.id.in_({venta.usuario_id, venta.anulada_por or venta.usuario_id})
-            )
-        ).all()
-    )
     items = []
-    costo_total = CERO
     for detalle, variante, producto_nombre, presentacion_nombre in filas:
         item = {
             "variante_id": variante.id,
@@ -315,8 +322,19 @@ def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
         }
         if ver_costos:
             item["costo_unitario"] = detalle.costo_unitario
-            costo_total += detalle.costo_unitario * detalle.cantidad
         items.append(item)
+    return items
+
+
+def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
+    items = _items(session, venta.id, ver_costos=ver_costos)
+    nombres = dict(
+        session.execute(
+            select(Usuario.id, Usuario.nombre).where(
+                Usuario.id.in_({venta.usuario_id, venta.anulada_por or venta.usuario_id})
+            )
+        ).all()
+    )
     datos = {
         "id": venta.id,
         "numero": venta.numero,
@@ -349,6 +367,7 @@ def serializar(session: Session, venta: Venta, *, ver_costos: bool) -> dict:
         datos["cobrado"] = precision.dinero(imputado)
         datos["saldo_pendiente"] = precision.dinero(venta.total - imputado)
     if ver_costos:
+        costo_total = sum((i["costo_unitario"] * i["cantidad"] for i in items), CERO)
         datos["costo_total"] = precision.dinero(costo_total)
         datos["margen"] = precision.dinero(venta.total - costo_total)
     return datos
