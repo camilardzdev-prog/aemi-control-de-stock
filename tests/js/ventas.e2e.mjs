@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
-const browser = await chromium.launch({channel:"msedge", headless:true});
+const browser = await chromium.launch({channel:process.env.NAVEGADOR || "msedge", headless:true});
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
@@ -15,7 +15,8 @@ try {
   let ventas = 0, enviado, soltar, liberarPrecio;
   const espera = new Promise(resolve => {soltar = resolve;});
   const demora = new Promise(resolve => {liberarPrecio = resolve;});
-  let consultas = 0;
+  let consultas = 0, llego;
+  const cotizando = new Promise(resolve => {llego = resolve;});
   await page.route("**/*", async route => {
     const req = route.request(), ruta = new URL(req.url()).pathname;
     if (ruta === "/") return route.fulfill({contentType:"text/html; charset=utf-8", body:html});
@@ -25,7 +26,7 @@ try {
     if (ruta === "/api/v1/ventas/cotizar") {
       const cantidad = req.postDataJSON().items[0].cantidad;
       consultas++;
-      if (cantidad === 2) await demora;
+      if (cantidad === 2) { llego(); await demora; }
       data = {subtotal:(cantidad*10).toFixed(2),items:[{variante_id:1,precio_unitario:"10.00",disponible:10}]};
     }
     if (ruta === "/api/v1/ventas" && req.method() === "POST") {
@@ -48,7 +49,7 @@ try {
     return document.getElementById("confirmar").disabled;
   }, n);
   assert(await editar(2));
-  await page.waitForTimeout(400);
+  await cotizando; // la respuesta queda demorada
   assert.equal(consultas,2);
   assert(await editar(3));
   liberarPrecio();

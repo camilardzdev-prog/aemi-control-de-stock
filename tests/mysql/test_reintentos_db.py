@@ -8,7 +8,6 @@ carrera real entre un reintento y la solicitud original que todavía está en cu
 from __future__ import annotations
 
 import threading
-import time
 import uuid
 
 import pytest
@@ -18,7 +17,7 @@ from sqlalchemy.exc import OperationalError
 from app.config import engine_options
 from app.extensions import db
 from app.services import conciliacion
-from tests.mysql.ayudantes import Navegador, crear_app, preparar_cuentas
+from tests.mysql.ayudantes import Navegador, crear_app, esperar_bloqueo, preparar_cuentas
 
 pytestmark = pytest.mark.mysql
 
@@ -90,7 +89,7 @@ def _a_la_vez(engine, bloqueo, navs, url, cuerpos, clave):
         assert c.execute(text(bloqueo + " FOR UPDATE")).first() is not None
         for h in hilos:
             h.start()
-        time.sleep(0.6)
+        esperar_bloqueo(c, 2)
         assert all(h.is_alive() for h in hilos), "las solicitudes no llegaron a solaparse"
         tx.rollback()
     for h in hilos:

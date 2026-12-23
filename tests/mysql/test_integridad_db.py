@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.config import engine_options
 from app.services import conciliacion
+from tests.mysql.ayudantes import esperar_bloqueo
 
 pytestmark = pytest.mark.mysql
 
@@ -247,7 +248,6 @@ def test_salidas_concurrentes_no_pisan_el_stock(engine, base):
     una confirma y la otra es rechazada por los triggers.
     """
     import threading
-    import time
 
     stock_inicial = _stock(engine)
     errores: list[str] = []
@@ -265,7 +265,7 @@ def test_salidas_concurrentes_no_pisan_el_stock(engine, base):
 
     hilo = threading.Thread(target=segunda)
     hilo.start()
-    time.sleep(1.0)
+    esperar_bloqueo(c1)
     t1.commit()
     c1.close()
     hilo.join(timeout=30)

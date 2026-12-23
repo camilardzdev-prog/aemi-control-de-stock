@@ -57,8 +57,7 @@ try {
   await escanear("BULTO-12");
   await page.fill(".cantidad", "5"); // antes de que carguen las presentaciones
   assert.equal(await texto(".equivalencia"), "= 60 u.");
-  await page.waitForResponse((r) => r.url().includes("/presentaciones"));
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => document.querySelectorAll(".unidad option").length === 3);
   assert.equal(await page.inputValue(".unidad"), String(await page.locator(".unidad option:checked").getAttribute("value")));
   assert.match(await texto(".unidad option:checked"), /x12/);
   assert.equal(await texto(".equivalencia"), "= 60 u.");

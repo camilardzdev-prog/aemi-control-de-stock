@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
+import time
 import uuid
+
+from sqlalchemy import text
 
 
 class Navegador:
@@ -109,3 +112,28 @@ def preparar_cuentas(url, *, password_admin: str, password_empleado: str) -> dic
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+
+def esperar_bloqueo(
+    conexion, cantidad: int = 1, *, listo=lambda: False, limite: float = 20
+) -> None:
+    """Espera a que otras ``cantidad`` conexiones de esta base queden trabadas en un bloqueo.
+
+    Una consulta se da por trabada si sigue en curso, sin cambios, durante varias lecturas
+    seguidas. ``listo`` permite terminar antes si ya no hay nada que esperar.
+    """
+    consulta = text(
+        "SELECT ID, INFO FROM information_schema.PROCESSLIST "
+        "WHERE DB = DATABASE() AND COMMAND = 'Query' AND ID <> CONNECTION_ID()"
+    )
+    repetidas: dict[tuple, int] = {}
+    vence = time.monotonic() + limite
+    while time.monotonic() < vence:
+        if listo():
+            return
+        en_curso = [tuple(f) for f in conexion.execute(consulta)]
+        repetidas = {f: repetidas.get(f, 0) + 1 for f in en_curso}
+        if sum(veces >= 5 for veces in repetidas.values()) >= cantidad:
+            return
+        time.sleep(0.03)
+    raise AssertionError(f"No hubo {cantidad} conexiones esperando un bloqueo: {en_curso}")

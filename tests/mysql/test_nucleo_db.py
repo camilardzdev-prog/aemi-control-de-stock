@@ -7,7 +7,6 @@ Los tests se ejecutan en orden sobre una base temporal propia de este módulo.
 from __future__ import annotations
 
 import threading
-import time
 import uuid
 
 import pytest
@@ -24,6 +23,7 @@ from app.security import passwords
 from app.services import auditoria, esquema
 from app.services.transacciones import ejecutar_transaccion
 from tests.conftest import simular_sesion
+from tests.mysql.ayudantes import esperar_bloqueo
 
 pytestmark = pytest.mark.mysql
 
@@ -356,7 +356,7 @@ def test_reintento_ante_deadlock_real(app_mysql, engine_directo):
     hilo = threading.Thread(target=en_hilo)
     hilo.start()
     assert tomo_primer_bloqueo.wait(10)
-    time.sleep(0.5)  # la operación queda esperando 'venta'
+    esperar_bloqueo(con_a)  # la operación queda esperando 'venta'
     # A pide 'compra' -> ciclo de espera -> deadlock: InnoDB aborta la operación.
     con_a.execute(text("SELECT ultimo_valor FROM secuencias WHERE nombre='compra' FOR UPDATE"))
     tx_a.rollback()

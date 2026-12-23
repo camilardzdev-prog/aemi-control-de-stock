@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from datetime import timedelta
 
 import pytest
@@ -14,7 +13,7 @@ from sqlalchemy import bindparam, event, text
 from app.extensions import db
 from app.services import conciliacion
 from app.services import cuentas as servicio_cuentas
-from tests.mysql.ayudantes import Navegador, crear_app
+from tests.mysql.ayudantes import Navegador, crear_app, esperar_bloqueo
 from tests.mysql.test_pedidos_vigencia_db import (
     _cliente,
     _convertir,
@@ -195,7 +194,9 @@ def test_ajuste_por_debajo_de_lo_reservado_lo_advierte(nav):
 
 
 # ------------------------------------------------------------------ bloqueos
-def test_venta_cobro_y_anulacion_a_la_vez_sin_deadlock(app_o, caplog, request, monkeypatch):
+def test_venta_cobro_y_anulacion_a_la_vez_sin_deadlock(
+    app_o, engine_directo, caplog, request, monkeypatch
+):  # noqa: F811
     """Antes: venta (variantes) → cobro (cliente) → anulación (venta) → venta, un ciclo."""
     from app.services import clientes
 
@@ -216,11 +217,13 @@ def test_venta_cobro_y_anulacion_a_la_vez_sin_deadlock(app_o, caplog, request, m
         for n, f in acciones.items()
     ]
     bloquear = clientes.bloquear
+    con_variantes, seguir = threading.Event(), threading.Event()
 
     def bloquear_despacio(session, cliente_id):
         # La venta ya tiene las variantes: espera a que las otras dos tomen lo suyo.
         if threading.current_thread().name == "venta":
-            time.sleep(1.5)
+            con_variantes.set()
+            seguir.wait(30)
         return bloquear(session, cliente_id)
 
     monkeypatch.setattr(clientes, "bloquear", bloquear_despacio)
@@ -229,9 +232,17 @@ def test_venta_cobro_y_anulacion_a_la_vez_sin_deadlock(app_o, caplog, request, m
     registro.addHandler(caplog.handler)
     request.addfinalizer(lambda: registro.removeHandler(caplog.handler))
     with caplog.at_level(logging.WARNING, logger=registro.name):
-        for h in hilos:
-            h.start()
-            time.sleep(0.4)
+        h_venta, h_anulacion, h_cobro = hilos
+        try:
+            h_venta.start()
+            assert con_variantes.wait(20)
+            with engine_directo.connect() as c:
+                h_anulacion.start()
+                esperar_bloqueo(c)  # espera las variantes
+                h_cobro.start()
+                esperar_bloqueo(c, 2, listo=lambda: not h_cobro.is_alive())
+        finally:
+            seguir.set()
         for h in hilos:
             h.join(30)
     assert "abortada por concurrencia" not in caplog.text
