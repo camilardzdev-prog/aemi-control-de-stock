@@ -33,6 +33,9 @@ export function celdaProducto({ producto, variante }) {
     h("span", {}, producto.nombre, h("br"), h("span", { class: "ayuda", text: [variante.sku, atributosTexto(variante.atributos)].filter(Boolean).join(" · ") })));
 }
 
+/** Importe de la línea. Se calla para el lector de pantalla, que ya anuncia el total. */
+export const celdaSubtotal = (texto) => h("span", { class: "subtotal-linea", "aria-live": "off", text: texto });
+
 /** Ítem para la API: unidades base, o presentación + cantidad de bultos. */
 export function itemDe(fila) {
   return fila.presentacion

@@ -12,7 +12,8 @@ const PENDIENTE = Object.freeze({ subtotal: null, vigente: false, error: null })
 /**
  * @param {{items: Map<number, object>, cliente: () => object|null,
  *          alLinea: (fila: object) => void, alCambiar: () => void}} opciones
- *   alLinea: la fila recibió precio, origen, escala y disponible; alCambiar: cambió el estado.
+ *   alLinea: cambiaron los datos de la fila (precio, subtotal, origen, escala, disponible) o su
+ *   subtotal dejó de estar vigente; alCambiar: cambió el estado.
  */
 export function crearCotizador({ items, cliente, alLinea, alCambiar }) {
   let estado = PENDIENTE;
@@ -33,7 +34,7 @@ export function crearCotizador({ items, cliente, alLinea, alCambiar }) {
       for (const linea of data.items) {
         const fila = items.get(linea.variante_id);
         if (!fila) continue;
-        Object.assign(fila, { precio: linea.precio_unitario, origen: linea.origen_precio, escala: linea.escala_desde, disponible: linea.disponible });
+        Object.assign(fila, { precio: linea.precio_unitario, subtotal: linea.subtotal, origen: linea.origen_precio, escala: linea.escala_desde, disponible: linea.disponible });
         alLinea(fila);
       }
       estado = { subtotal: data.subtotal, vigente: true, error: null };
@@ -58,6 +59,10 @@ export function crearCotizador({ items, cliente, alLinea, alCambiar }) {
     ahora: consultar,
     invalidar() {
       descartar();
+      for (const fila of items.values()) {
+        fila.subtotal = null;
+        alLinea(fila);
+      }
       alCambiar();
       if (items.size) programar();
     },

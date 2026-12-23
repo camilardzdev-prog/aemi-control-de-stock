@@ -126,8 +126,8 @@ async function completarPoliticas() {
 function mostrarCorreo(c) {
   document.getElementById("estado-correo").replaceChildren(h("ul", { class: "lista" },
     h("li", {}, h("span", { text: "Modo" }), h("strong", { text: MODOS[c.modo] || c.modo })),
-    h("li", {}, h("span", { text: "Servidor" }), h("span", { text: c.servidor ? `${c.servidor}:${c.puerto} (${c.seguridad})` : "[a completar en instance/.env]" })),
-    h("li", {}, h("span", { text: "Remitente" }), h("span", { text: c.remitente || "[a completar en instance/.env]" })),
+    h("li", {}, h("span", { text: "Servidor" }), h("span", { text: c.servidor ? `${c.servidor}:${c.puerto} (${c.seguridad})` : "Sin configurar" })),
+    h("li", {}, h("span", { text: "Remitente" }), h("span", { text: c.remitente || "Sin configurar" })),
     c.proveedor === "gmail" ? h("li", {}, h("span", { text: "Proveedor" }), h("span", { text: "Gmail / Google Workspace (contraseña de aplicación)" })) : null,
     c.modo === "smtp" && !c.envio_real_permitido ? h("li", {}, h("span", { text: "Envío real" }), h("strong", { text: "Bloqueado en esta copia (no es producción)" })) : null,
   ));

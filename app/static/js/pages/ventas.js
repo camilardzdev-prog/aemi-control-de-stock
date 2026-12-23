@@ -4,7 +4,7 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { cerrarIntencion, claveDe, crearEnvio, mensajeDeError, yaRegistrada } from "../core/intenciones.js";
-import { agregarAlCarrito, celdaProducto, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -25,9 +25,8 @@ const cotizador = crearCotizador({
   alCambiar: actualizarTotal,
 });
 
-function estimadoLocal() {
-  return sumarCentavos([...carrito.values()].map((f) => lineaCentavos(f.precio ?? f.variante.precio_venta, f.cantidad) ?? 0n));
-}
+const estimadoLinea = (f) => lineaCentavos(f.precio ?? f.variante.precio_venta, f.cantidad) ?? 0n;
+const estimadoLocal = () => sumarCentavos([...carrito.values()].map(estimadoLinea));
 
 // Totales en centavos enteros (BigInt) calculados desde el texto de los importes.
 function totalEstimado() {
@@ -45,8 +44,12 @@ function contenidoPrecio(f) {
   ].filter(Boolean);
 }
 
+const subtotalDe = (f) => dinero(f.subtotal ?? estimadoLinea(f));
+
 function pintarPrecio(f) {
-  vistaCarrito.fila(f.variante.id)?.querySelector(".precio-linea")?.replaceChildren(...contenidoPrecio(f));
+  const fila = vistaCarrito.fila(f.variante.id);
+  fila?.querySelector(".precio-linea").replaceChildren(...contenidoPrecio(f));
+  fila?.querySelector(".subtotal-linea").replaceChildren(subtotalDe(f));
 }
 
 // El carrito se actualiza de a una fila: agregar o quitar un producto no redibuja los demás
@@ -57,6 +60,7 @@ function columnasCarrito() {
     { titulo: "Producto", celda: celdaProducto },
     { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, cotizador.invalidar), numero: true },
     { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...contenidoPrecio(f)), numero: true },
+    { titulo: "Subtotal", celda: (f) => celdaSubtotal(subtotalDe(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", "aria-label": `Quitar ${f.producto.nombre}`, text: "✕", onclick: () => quitar(f.variante.id) }) },
   ];
 }

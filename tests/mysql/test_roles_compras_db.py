@@ -466,6 +466,7 @@ def test_menu_y_pantallas_segun_rol(app_final):
     ):
         assert oculto not in html, oculto
     assert "Caja" in html  # rol visible en el encabezado
+    assert ">Vender</p>" in html and ">Administración</p>" not in html  # sin grupos vacíos
     for ruta in ("/compras", "/usuarios", "/categorias", "/importacion"):
         assert caja.get(ruta).status_code == 403, ruta
     deposito = _como(app_final, "deposito")

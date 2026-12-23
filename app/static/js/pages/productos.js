@@ -54,7 +54,7 @@ function cargar() {
           { titulo: "Precio", celda: (p) => (p.precio_venta_min === p.precio_venta_max ? dinero(p.precio_venta_min) : `${dinero(p.precio_venta_min)} – ${dinero(p.precio_venta_max)}`), numero: true },
           { titulo: "Alertas", celda: (p) => (p.variantes_agotadas ? insignia("agotado") : p.variantes_stock_bajo ? insignia("bajo") : insignia("normal")) },
           ...(puede("productos.editar")
-            ? [{ titulo: "Acciones", celda: (p) => h("button", { type: "button", class: "boton boton-secundario boton-chico", text: p.activo ? "Desactivar" : "Activar", onclick: () => cambiarActivo(p) }) }]
+            ? [{ titulo: "Acciones", celda: (p) => h("button", { type: "button", class: "boton-enlace accion-discreta", "aria-label": `${p.activo ? "Desactivar" : "Activar"} ${p.nombre}`, text: p.activo ? "Desactivar" : "Activar", onclick: () => cambiarActivo(p) }) }]
             : []),
         ],
         r.data,

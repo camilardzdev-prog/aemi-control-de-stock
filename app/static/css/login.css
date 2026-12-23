@@ -1,10 +1,3 @@
-.pagina-login {
-  background:
-    radial-gradient(900px 520px at 12% -10%, var(--brillo-login-1), transparent 60%),
-    radial-gradient(700px 480px at 110% 110%, var(--brillo-login-2), transparent 60%),
-    var(--color-fondo);
-}
-
 .login {
   display: grid;
   min-height: 100vh;
@@ -29,7 +22,7 @@
   margin-bottom: var(--espacio-6);
 }
 
-.logo-estrella {
+.logo {
   width: 44px;
   height: 44px;
   flex: none;

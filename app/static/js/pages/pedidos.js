@@ -7,7 +7,7 @@ import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
-import { agregarAlCarrito, celdaProducto, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -25,9 +25,15 @@ let clientes = null;
 const cotizador = crearCotizador({
   items,
   cliente: () => clientes?.cliente(),
-  alLinea: (f) => vista.fila(f.variante.id)?.querySelector(".precio-linea")?.replaceChildren(...precioDe(f)),
+  alLinea: (f) => {
+    const fila = vista.fila(f.variante.id);
+    fila?.querySelector(".precio-linea").replaceChildren(...precioDe(f));
+    fila?.querySelector(".subtotal-linea").replaceChildren(subtotalDe(f));
+  },
   alCambiar: pintarTotal,
 });
+
+const subtotalDe = (f) => (f.subtotal ? dinero(f.subtotal) : "…");
 
 function precioDe(f) {
   return [f.precio ? dinero(f.precio) : "…", f.origen === "lista" ? h("small", { text: `lista, desde ${f.escala} u.` }) : null,
@@ -51,6 +57,7 @@ function prepararAlta() {
     { titulo: "Producto", celda: celdaProducto },
     { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, cotizador.invalidar), numero: true },
     { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...precioDe(f)), numero: true },
+    { titulo: "Subtotal", celda: (f) => celdaSubtotal(subtotalDe(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`,
       onclick: () => { items.delete(f.variante.id); vista.quitar(f.variante.id); cotizador.invalidar(); } }) },
   ], { clave: (f) => f.variante.id, vacio: "Buscá los productos del pedido." });

@@ -15,12 +15,16 @@
       {% endif %}
       <button type="button" class="boton-icono cerrar-menu" id="cerrar-menu" aria-label="Cerrar menú">✕</button>
     </div>
-    <ul class="menu">
-      {% for item in menu %}
-      <li><a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ icono(item.icono) }}<span>{{ item.texto }}</span></a></li>
+    <div class="menu">
+      {% for grupo in menu %}
+      {% if grupo.titulo %}<p class="menu-grupo" id="menu-{{ loop.index }}">{{ grupo.titulo }}</p>{% endif %}
+      <ul{% if grupo.titulo %} aria-labelledby="menu-{{ loop.index }}"{% endif %}>
+        {% for item in grupo.opciones %}
+        <li><a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ icono(item.icono) }}<span>{{ item.texto }}</span></a></li>
+        {% endfor %}
+      </ul>
       {% endfor %}
-    </ul>
-    <div class="lateral-pie">{{ marca.NOMBRE }}<br>Tu negocio, siempre en control.</div>
+    </div>
   </nav>
   <div class="velo" id="velo" hidden></div>
   <div class="principal" id="principal">

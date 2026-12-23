@@ -134,7 +134,7 @@ a {
 }
 
 .boton-primario {
-  background: var(--gradiente-primario);
+  background: var(--color-primario);
   color: var(--color-sobre-primario);
 }
 
@@ -229,9 +229,14 @@ a {
 }
 
 /* ---- Logo del producto --------------------------------------------------- */
-.logo-claro { stop-color: var(--logo-claro); }
-.logo-fuerte { stop-color: var(--logo-fuerte); }
-.logo-medio { fill: var(--logo-medio); }
+.logo-fondo { fill: var(--color-primario); }
+
+.logo-caja {
+  fill: none;
+  stroke: var(--color-sobre-primario);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
 
 .sr-solo {
   position: absolute;

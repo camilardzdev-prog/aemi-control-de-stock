@@ -15,31 +15,40 @@ from app.pages import bp
 from app.security.permisos import puede
 from app.services.negocio import presentar
 
-# (endpoint, texto, icono, permisos: alcanza con uno; vacío = cualquier usuario con sesión)
-MENU = (
-    ("pages.inicio", "Inicio", "inicio", ("productos.ver",)),
-    ("pages.productos", "Productos", "productos", ("productos.ver",)),
-    ("pages.ventas", "Ventas", "ventas", ("ventas.ver", "ventas.registrar")),
-    ("pages.compras", "Compras", "compras", ("compras.ver", "compras.registrar")),
-    (
-        "pages.movimientos",
-        "Movimientos",
-        "movimientos",
-        ("movimientos.ver", "compras.registrar", "stock.ajustar"),
+# Grupo -> (endpoint, texto, icono, permisos: alcanza con uno; vacío = cualquier sesión).
+# Un grupo sin ninguna opción permitida para el rol no se muestra.
+MENU = {
+    "": (("pages.inicio", "Inicio", "inicio", ("productos.ver",)),),
+    "Vender": (
+        ("pages.ventas", "Ventas", "ventas", ("ventas.ver", "ventas.registrar")),
+        ("pages.pedidos", "Pedidos", "pedidos", ("pedidos.ver",)),
+        ("pages.clientes", "Clientes", "clientes", ("clientes.ver",)),
+        ("pages.listas", "Listas de precios", "listas", ("precios.editar",)),
     ),
-    ("pages.proveedores", "Proveedores", "proveedores", ("proveedores.ver",)),
-    ("pages.categorias", "Categorías", "categorias", ("categorias.editar",)),
-    ("pages.importacion", "Importación", "importacion", ("importacion.ejecutar",)),
-    ("pages.clientes", "Clientes", "clientes", ("clientes.ver",)),
-    ("pages.pedidos", "Pedidos", "pedidos", ("pedidos.ver",)),
-    ("pages.listas", "Listas de precios", "listas", ("precios.editar",)),
-    ("pages.informes", "Informes", "informes", ("informes.ver",)),
-    ("pages.analisis", "Análisis", "analisis", ("informes.ver",)),
-    ("pages.auditoria", "Auditoría", "auditoria", ("auditoria.ver",)),
-    ("pages.usuarios", "Usuarios", "usuarios", ("usuarios.administrar",)),
-    ("pages.configuracion", "Configuración", "configuracion", ("configuracion.administrar",)),
-    ("pages.cuenta", "Mi cuenta", "cuenta", ()),
-)
+    "Stock": (
+        ("pages.productos", "Productos", "productos", ("productos.ver",)),
+        ("pages.categorias", "Categorías", "categorias", ("categorias.editar",)),
+        ("pages.compras", "Compras", "compras", ("compras.ver", "compras.registrar")),
+        ("pages.proveedores", "Proveedores", "proveedores", ("proveedores.ver",)),
+        (
+            "pages.movimientos",
+            "Movimientos",
+            "movimientos",
+            ("movimientos.ver", "compras.registrar", "stock.ajustar"),
+        ),
+        ("pages.importacion", "Importación", "importacion", ("importacion.ejecutar",)),
+    ),
+    "Resultados": (
+        ("pages.informes", "Informes", "informes", ("informes.ver",)),
+        ("pages.analisis", "Análisis", "analisis", ("informes.ver",)),
+    ),
+    "Administración": (
+        ("pages.usuarios", "Usuarios", "usuarios", ("usuarios.administrar",)),
+        ("pages.auditoria", "Auditoría", "auditoria", ("auditoria.ver",)),
+        ("pages.configuracion", "Configuración", "configuracion", ("configuracion.administrar",)),
+    ),
+    "Cuenta": (("pages.cuenta", "Mi cuenta", "cuenta", ()),),
+}
 
 
 # Barra inferior del celular: los primeros cuatro que el rol pueda usar. El resto queda en "Más".
@@ -76,30 +85,44 @@ def _configuracion(clave: str) -> dict:
     return (registro.valor or {}) if registro else {}
 
 
-def _pagina(plantilla: str, endpoint: str):
-    entrada = next(e for e in MENU if e[0] == endpoint)
-    if not _permitido(entrada[3]):
-        raise PermisoDenegadoError()
-    menu = [
+def _menu(actual: str) -> list[dict]:
+    """Grupos del menú con las opciones que el usuario puede usar."""
+    grupos = [
         {
-            "endpoint": e[0],
-            "url": url_for(e[0]),
-            "texto": e[1],
-            "icono": e[2],
-            "activo": e[0] == endpoint,
+            "titulo": titulo,
+            "opciones": [
+                {
+                    "endpoint": endpoint,
+                    "url": url_for(endpoint),
+                    "texto": texto,
+                    "icono": icono,
+                    "activo": endpoint == actual,
+                }
+                for endpoint, texto, icono, permisos in entradas
+                if _permitido(permisos)
+            ],
         }
-        for e in MENU
-        if _permitido(e[3])
+        for titulo, entradas in MENU.items()
     ]
-    accesos = [m for a in ACCESOS_CELULAR for m in menu if m["endpoint"] == a][:4]
+    return [g for g in grupos if g["opciones"]]
+
+
+def _pagina(plantilla: str, endpoint: str):
+    _, titulo, _, permisos = next(
+        e for entradas in MENU.values() for e in entradas if e[0] == endpoint
+    )
+    if not _permitido(permisos):
+        raise PermisoDenegadoError()
+    menu = _menu(endpoint)
+    opciones = {o["endpoint"]: o for grupo in menu for o in grupo["opciones"]}
     return render_template(
         plantilla,
         menu=menu,
-        accesos=accesos,
+        accesos=[opciones[a] for a in ACCESOS_CELULAR if a in opciones][:4],
         usuario=current_user,
         moneda=_configuracion("moneda").get("codigo") or "ARS",
         negocio=presentar(_configuracion("negocio")),
-        titulo=entrada[1],
+        titulo=titulo,
     )
 
 

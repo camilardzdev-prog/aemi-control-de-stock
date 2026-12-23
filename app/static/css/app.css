@@ -43,7 +43,7 @@
   padding: 0 var(--espacio-2);
 }
 
-.lateral .logo-estrella {
+.lateral .logo {
   width: 36px;
   height: 36px;
 }
@@ -115,7 +115,7 @@
   cursor: pointer;
 }
 
-.menu {
+.menu ul {
   display: grid;
   gap: 2px;
   margin: 0;
@@ -123,11 +123,19 @@
   list-style: none;
 }
 
+.menu-grupo {
+  margin: var(--espacio-3) 0 2px;
+  padding: 0 var(--espacio-3);
+  color: var(--color-texto-tenue);
+  font-size: var(--texto-mini);
+  font-weight: 600;
+}
+
 .menu a {
   display: flex;
   align-items: center;
   gap: var(--espacio-3);
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 var(--espacio-3);
   border-radius: var(--radio-m);
   color: var(--color-texto-suave);
@@ -157,16 +165,6 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.lateral-pie {
-  margin-top: auto;
-  padding: var(--espacio-3);
-  border: 1px solid var(--color-borde);
-  border-radius: var(--radio-l);
-  background: var(--color-superficie);
-  font-size: var(--texto-chico);
-  color: var(--color-texto-suave);
 }
 
 /* Menú contraído en escritorio: solo iconos; el nombre aparece al pasar el mouse o con el foco. */
@@ -219,9 +217,22 @@
     clip-path: inset(50%);
   }
 
-  [data-menu="contraido"] .lateral .marca > div,
-  [data-menu="contraido"] .lateral-pie {
+  [data-menu="contraido"] .lateral .marca > div {
     display: none;
+  }
+
+  /* Sin lugar para el título, una línea separa los grupos. */
+  [data-menu="contraido"] .menu {
+    width: 48px;
+  }
+
+  [data-menu="contraido"] .menu-grupo {
+    height: 1px;
+    margin: var(--espacio-2) 0;
+    overflow: hidden;
+    background: var(--color-borde);
+    color: transparent;
+    white-space: nowrap;
   }
 }
 
@@ -271,7 +282,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--gradiente-primario);
+  background: var(--color-primario);
   color: var(--color-sobre-primario);
   font-weight: 700;
 }
@@ -985,6 +996,11 @@ dialog.dialogo::backdrop {
   text-decoration: underline;
 }
 
+.accion-discreta {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-chico);
+}
+
 .lista-resultados {
   display: grid;
   gap: var(--espacio-3);
@@ -1487,13 +1503,21 @@ input[type="file"].sr-solo:focus-visible + label.boton {
   color: var(--color-texto-suave);
 }
 
-/* Carrito angosto (celular o columna de escritorio): cada producto ocupa dos renglones,
-   el nombre con su botón de quitar y debajo la cantidad con el precio. */
+.subtotal-linea {
+  font-weight: 600;
+}
+
+/* Carrito angosto (celular o columna de escritorio): cada producto ocupa tres renglones, el
+   nombre con su botón de quitar, la cantidad con el precio y el subtotal. */
 .tabla-viva {
   container-type: inline-size;
 }
 
-@container (max-width: 480px) {
+.tabla-viva .producto-fila {
+  min-width: 11rem;
+}
+
+@container (max-width: 560px) {
   .tabla-viva .tabla thead {
     display: none;
   }
@@ -1525,6 +1549,12 @@ input[type="file"].sr-solo:focus-visible + label.boton {
 
   .tabla-viva .tabla td.numero:nth-child(2) {
     text-align: left;
+  }
+
+  .tabla-viva .tabla td.numero:nth-child(4) {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
   }
 
   .tabla-viva .tabla td:last-child {
@@ -1614,6 +1644,7 @@ input[type="file"].sr-solo:focus-visible + label.boton {
 
 /* Con el dedo, todo lo que se toca mide al menos 44 px. */
 @media (pointer: coarse) {
+  .menu a,
   .boton-chico,
   .boton-icono,
   .boton-enlace,

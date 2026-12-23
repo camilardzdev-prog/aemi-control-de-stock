@@ -63,6 +63,7 @@ try {
   assert.match(await texto(".unidad option:checked"), /x12/);
   assert.equal(await texto(".equivalencia"), "= 60 u.");
   await listo("#confirmar");
+  assert.equal(await texto(".subtotal-linea"), await texto("#total")); // una sola línea
   await page.click("#confirmar");
   await page.waitForSelector("#carrito .vacio");
   salida.ventaBultos = (await pedir("GET", "/api/v1/ventas?por_pagina=1")).data[0].id;
