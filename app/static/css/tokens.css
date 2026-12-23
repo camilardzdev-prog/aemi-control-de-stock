@@ -31,6 +31,7 @@
   --enfoque: 0 0 0 2px var(--color-fondo), 0 0 0 4px var(--color-primario);
 
   --alto-barra: 0px; /* barra inferior del celular */
+  --alto-cobro: 0px; /* total y botón fijos del celular, con productos cargados */
 
   --fuente: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --fuente-titulo: Georgia, "Times New Roman", serif;

@@ -4,7 +4,7 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { cerrarIntencion, claveDe, crearEnvio, mensajeDeError, yaRegistrada } from "../core/intenciones.js";
-import { agregarAlCarrito, controlCantidad, itemDe, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -83,6 +83,10 @@ function vaciarCarrito() {
   selectorDeCliente?.elegir(null);
 }
 
+// Lo que falta para confirmar. El botón queda activo y lleva hasta ahí: con la barra fija del
+// celular, el motivo puede estar fuera de la vista.
+let pendiente = null;
+
 function actualizarTotal() {
   const cotizacion = cotizador.estado();
   const { subtotal, total } = totalEstimado();
@@ -101,9 +105,11 @@ function actualizarTotal() {
   errorTotal.replaceChildren(mensaje, ...(cotizacion.error && !excedido
     ? [" ", h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizador.ahora })] : []));
   errorTotal.hidden = !mensaje;
-  const calculando = carrito.size > 0 && !cotizacion.vigente && !cotizacion.error;
-  document.getElementById("total").textContent = excedido ? "—" : `${dinero(total > 0n ? total : 0n)}${calculando ? " (calculando…)" : ""}`;
-  document.getElementById("confirmar").disabled = envio.bloqueado() || carrito.size === 0 || Boolean(mensajeDescuento) || excedido || sinCliente || !cotizacion.vigente;
+  resumirCarga(carrito.size, carrito.size > 0 && !cotizacion.vigente && !cotizacion.error);
+  document.getElementById("total").textContent = excedido ? "—" : dinero(total > 0n ? total : 0n);
+  pendiente = excedido ? "#carrito .cantidad" : cotizacion.error ? "#error-total button"
+    : sinCliente ? "#cliente-venta input" : mensajeDescuento ? "#v-descuento" : null;
+  document.getElementById("confirmar").disabled = envio.bloqueado() || !carrito.size || (!pendiente && !cotizacion.vigente);
 }
 
 function agregar(variante, producto) {
@@ -139,7 +145,9 @@ const envio = crearEnvio({
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (envio.bloqueado() || !carrito.size || !cotizador.estado().vigente) return;
+  if (envio.bloqueado() || !carrito.size) return;
+  if (pendiente) { form.querySelector(pendiente)?.focus(); return; }
+  if (!cotizador.estado().vigente) return;
   const { total, descuento } = totalEstimado();
   const cliente = selectorDeCliente?.cliente();
   const cuerpo = {

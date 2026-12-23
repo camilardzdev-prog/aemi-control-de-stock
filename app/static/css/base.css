@@ -195,7 +195,7 @@ a {
 .toasts {
   position: fixed;
   right: var(--espacio-4);
-  bottom: calc(var(--espacio-4) + var(--alto-barra) + env(safe-area-inset-bottom));
+  bottom: calc(var(--espacio-4) + var(--alto-barra) + var(--alto-cobro) + env(safe-area-inset-bottom));
   left: var(--espacio-4);
   display: grid;
   justify-items: end;

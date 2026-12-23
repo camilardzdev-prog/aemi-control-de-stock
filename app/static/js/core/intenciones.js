@@ -78,6 +78,13 @@ export function crearEnvio({ form, bloque, boton, cajaError, describir, vaciar, 
     cajaError.hidden = false;
   }
 
+  /** Lleva a lo que hay que corregir: el primer campo rechazado o, si no hay, el mensaje. */
+  function mostrarFalla() {
+    const rechazado = form.querySelector(".campo-error[data-error]:not([hidden])")?.closest(".campo")?.querySelector("input, select, textarea");
+    if (rechazado) rechazado.focus();
+    else if (!cajaError.hidden) cajaError.scrollIntoView({ block: "nearest" });
+  }
+
   async function enviar(peticion) {
     if (enviando || porResolver) return;
     enviando = true;
@@ -106,6 +113,7 @@ export function crearEnvio({ form, bloque, boton, cajaError, describir, vaciar, 
       bloque.inert = false;
       ocupado(boton, false);
       alCambiar();
+      mostrarFalla();
     }
   }
 

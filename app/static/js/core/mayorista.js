@@ -170,6 +170,12 @@ export function agregarAlCarrito(carrito, variante, producto, extra = {}) {
   return fila;
 }
 
+/** Al lado del total: cuántos productos hay cargados, o que el importe se está calculando. */
+export function resumirCarga(cantidad, calculando = false) {
+  document.getElementById("resumen-carga").textContent = calculando ? " · calculando…"
+    : cantidad ? ` · ${cantidad} ${cantidad === 1 ? "producto" : "productos"}` : "";
+}
+
 /** Avisa si quedó menos stock que lo reservado por pedidos (el movimiento ya se registró). */
 export function avisarReservas(data) {
   const faltan = data?.reservas_comprometidas || [];

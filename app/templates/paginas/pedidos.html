@@ -18,11 +18,12 @@
         <div class="campo"><label for="p-notas">Notas (opcional)</label><input id="p-notas" name="notas" maxlength="500"></div>
       </div>
       <label class="ayuda"><input type="checkbox" name="reservar"> Reservar el stock ahora</label>
-      <p class="ayuda">Subtotal cotizado</p>
-      <p class="total-grande" id="subtotal">$ 0,00</p>
       <p class="campo-error" id="error-cotizacion" role="alert" hidden></p>
       <p class="alerta alerta-error" id="error-pedido" role="alert" hidden></p>
-      <div class="acciones"><button type="submit" class="boton boton-primario" id="guardar-pedido" disabled><span class="boton-texto">Guardar pedido</span></button></div>
+      <div class="cobro">
+        <div><p class="ayuda">Subtotal cotizado<span id="resumen-carga"></span></p><p class="total-grande" id="subtotal">$ 0,00</p></div>
+        <button type="submit" class="boton boton-primario" id="guardar-pedido" disabled><span class="boton-texto">Guardar pedido</span></button>
+      </div>
     </form>
   </div>
 </section>

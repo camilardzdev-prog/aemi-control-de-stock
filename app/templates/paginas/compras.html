@@ -15,11 +15,12 @@
       <p class="campo-error" data-error="items" hidden></p>
       <div class="campo"><label for="c-notas">Notas (opcional)</label><input id="c-notas" name="notas" maxlength="500"></div>
       <label class="ayuda" id="bloque-costos" hidden><input type="checkbox" name="actualizar_costos"> Actualizar el precio de compra de los productos con estos costos</label>
-      <p class="ayuda">Total estimado</p>
-      <p class="total-grande" id="total">$ 0,00</p>
       <p class="campo-error" id="error-total" role="alert" hidden></p>
       <p class="alerta alerta-error" id="error-compra" role="alert" hidden></p>
-      <div class="acciones"><button type="submit" class="boton boton-primario" id="registrar" disabled><span class="boton-texto">Registrar compra</span></button></div>
+      <div class="cobro">
+        <div><p class="ayuda">Total estimado<span id="resumen-carga"></span></p><p class="total-grande" id="total">$ 0,00</p></div>
+        <button type="submit" class="boton boton-primario" id="registrar" disabled><span class="boton-texto">Registrar compra</span></button>
+      </div>
     </form>
   </div>
 </section>

@@ -18,7 +18,7 @@ from app.extensions import db
 from tests.mysql.ayudantes import Navegador, crear_app, preparar_cuentas
 from tests.mysql.test_navegador_db import PWD, RAIZ, pytestmark  # noqa: F401
 
-GUIONES = ("interfaz", "recuperacion")
+GUIONES = ("interfaz", "recuperacion", "cobro")
 
 
 def test_graficos_celular_y_desbordes(
@@ -39,7 +39,7 @@ def test_graficos_celular_y_desbordes(
             {"nombre": f"Prueba {rol}", "email": emails[rol], "rol": rol, "password": PWD},
         )
         assert r.status_code == 201, r.get_json()
-    for n in range(1, 9):
+    for n in range(1, 11):
         r = nav.post(
             "/api/v1/productos",
             {

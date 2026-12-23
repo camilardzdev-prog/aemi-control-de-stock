@@ -6,7 +6,7 @@ import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_M
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { agregarAlCarrito, avisarReservas, controlCantidad, itemDe } from "../core/mayorista.js";
+import { agregarAlCarrito, avisarReservas, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -27,15 +27,19 @@ function totalCentavos() {
   return sumarCentavos([...items.values()].map((f) => lineaCentavos(f.costo, f.cantidad) ?? 0n));
 }
 
+let pendiente = null; // dónde está lo que falta corregir para poder registrar
+
 function actualizarTotal() {
   const total = totalCentavos();
   const excedido = excedeMaximo(total);
-  const invalidos = [...items.values()].some((f) => errorImporte(f.costo, { obligatorio: true }));
+  const sinCosto = [...items.values()].find((f) => errorImporte(f.costo, { obligatorio: true }));
   const errorTotal = document.getElementById("error-total");
   errorTotal.textContent = excedido ? MENSAJE_MAXIMO : "";
   errorTotal.hidden = !excedido;
   document.getElementById("total").textContent = excedido ? "—" : dinero(total);
-  document.getElementById("registrar").disabled = envio.bloqueado() || items.size === 0 || excedido || invalidos;
+  resumirCarga(items.size);
+  pendiente = excedido ? "#items .cantidad" : sinCosto ? `#costo-${sinCosto.variante.id}` : null;
+  document.getElementById("registrar").disabled = envio.bloqueado() || !items.size;
 }
 
 function campoCosto(f) {
@@ -90,7 +94,8 @@ const envio = crearEnvio({
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (document.getElementById("registrar").disabled) return;
+  if (envio.bloqueado() || !items.size) return;
+  if (pendiente) { form.querySelector(pendiente)?.focus(); return; }
   const cuerpo = {
     proveedor_id: Number(form.proveedor_id.value) || null,
     nro_comprobante: form.nro_comprobante.value.trim() || null,

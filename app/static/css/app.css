@@ -530,6 +530,41 @@
   gap: var(--espacio-3);
 }
 
+/* En el celular, con productos cargados, el total y el botón quedan fijos sobre la barra de
+   navegación. Es el mismo bloque del formulario: con el teclado abierto vuelve a su lugar. */
+@media (max-width: 768px) {
+  :root:has(.cobro):has(.tabla-viva) {
+    --alto-cobro: 76px;
+  }
+
+  :root {
+    scroll-padding: 76px 0 calc(var(--alto-barra) + var(--alto-cobro) + env(safe-area-inset-bottom) + 12px);
+  }
+
+  .panel:not(.teclado-abierto) form:has(.tabla-viva) .cobro {
+    position: fixed;
+    inset: auto 0 calc(var(--alto-barra) + env(safe-area-inset-bottom));
+    z-index: 15;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: var(--alto-cobro);
+    padding: 0 max(var(--espacio-4), env(safe-area-inset-right)) 0 max(var(--espacio-4), env(safe-area-inset-left));
+    border-top: 1px solid var(--color-borde-campo);
+    background: var(--color-superficie-2);
+  }
+
+  form:has(.tabla-viva) .cobro .total-grande {
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .cobro .boton {
+    flex: none;
+    padding: 0 var(--espacio-4);
+  }
+}
+
 /* Ayuda al costado de la caja: solo donde sobra lugar y mientras no haya resultados. */
 .guia-venta {
   display: none;
@@ -725,7 +760,7 @@ dialog.dialogo::backdrop {
   }
 
   .contenido {
-    padding-bottom: calc(var(--espacio-4) + var(--alto-barra) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--espacio-4) + var(--alto-barra) + var(--alto-cobro) + env(safe-area-inset-bottom));
   }
 
   .lateral {

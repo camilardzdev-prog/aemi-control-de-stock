@@ -33,6 +33,9 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   completo, que se puede usar con teclado. Las tablas se muestran como fichas y los controles
   miden al menos 44 px. Los filtros se pliegan detrás de un botón que dice cuántos hay en uso y
   se abren solos si el servidor rechaza alguno.
+- **Cobro en el celular**: con productos cargados, la cantidad, el total y el botón de confirmar
+  quedan fijos sobre la barra de navegación en Ventas, Pedidos y Compras. Si falta un dato, el
+  botón lleva hasta el campo.
 
 ### Instalación
 - `flask stock migrar` e `instalar` comprueban antes de empezar que MySQL permita crear

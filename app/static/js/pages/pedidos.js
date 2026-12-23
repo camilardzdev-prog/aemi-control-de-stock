@@ -7,7 +7,7 @@ import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { atributosTexto, consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
-import { agregarAlCarrito, controlCantidad, itemDe, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -41,8 +41,9 @@ function pintarTotal() {
     h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizador.ahora })] : []));
   error.hidden = !cotizacion.error;
   document.getElementById("subtotal").textContent = cotizacion.vigente ? dinero(cotizacion.subtotal)
-    : cotizacion.error ? "—" : items.size ? "Calculando…" : dinero("0");
-  document.getElementById("guardar-pedido").disabled = envio.bloqueado() || !items.size || !cotizacion.vigente;
+    : cotizacion.error || items.size ? "—" : dinero("0");
+  resumirCarga(items.size, items.size > 0 && !cotizacion.vigente && !cotizacion.error);
+  document.getElementById("guardar-pedido").disabled = envio.bloqueado() || !items.size || (!cotizacion.vigente && !cotizacion.error);
 }
 
 function prepararAlta() {
@@ -85,7 +86,9 @@ const envio = crearEnvio({
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const cotizacion = cotizador.estado();
-  if (envio.bloqueado() || !items.size || !cotizacion.vigente) return;
+  if (envio.bloqueado() || !items.size) return;
+  if (cotizacion.error) { document.querySelector("#error-cotizacion button").focus(); return; }
+  if (!cotizacion.vigente) return;
   const cuerpo = {
     items: [...items.values()].map(itemDe),
     cliente_id: clientes.cliente()?.id ?? null,

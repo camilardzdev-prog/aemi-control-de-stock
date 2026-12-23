@@ -77,9 +77,9 @@ async function graficos() {
   for (let n = 1; n <= 8; n += 1) {
     await page.fill("#buscador input", `VARIOS-${n}`);
     await page.press("#buscador input", "Enter");
-    await page.locator("#buscador button").waitFor();
+    await page.locator("#buscador button").first().waitFor(); // lo exacto primero
     assert(await guia.isHidden()); // los resultados ocupan su lugar
-    await page.click("#buscador button");
+    await page.locator("#buscador button").first().click();
     assert(await page.locator("#buscador input").evaluate((el) => el === document.activeElement)); // lista para escanear
   }
   await page.waitForSelector("#confirmar:enabled");
