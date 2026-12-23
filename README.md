@@ -1,121 +1,57 @@
 # Aemi Control de Stock
 
-Sistema web de stock, ventas y cuentas corrientes para comercios pequeños y medianos. Se instala
-en el equipo del negocio, con su propia base de datos. No es una tienda online.
+Sistema web de stock, ventas y cuentas corrientes para comercios chicos y medianos. Se instala en
+el equipo del negocio, con su propia base de datos.
 
-> **Proyecto de referencia.** Este repositorio es parte de un portafolio: muestra cómo se diseñó
-> el sistema y cómo se resolvieron problemas técnicos concretos. Los datos, negocios y capturas
-> son ficticios, y todavía no se usa en un negocio real. El código se puede leer para evaluarlo;
-> usarlo requiere autorización ([LICENSE](LICENSE)).
+> **Proyecto de portafolio.** Los datos y las capturas son ficticios, y todavía no se usa en un
+> negocio real. Se puede leer, instalar y probar para evaluarlo; cualquier otro uso requiere
+> autorización ([LICENSE](LICENSE)). [Summary in English](#in-english).
 
-![Pantallas de escritorio](docs/capturas/resumen-escritorio.png)
+![Pantalla de Ventas con tres productos y el total](docs/capturas/ventas.png)
 
-Más capturas: [celular](docs/capturas/resumen-celular.png) y modo claro en
-[escritorio](docs/capturas/claro-resumen-escritorio.png) y
-[celular](docs/capturas/claro-resumen-celular.png).
+## El problema
 
-**Contenido:** [Qué resuelve](#qué-resuelve) · [Tecnologías](#tecnologías) ·
-[Problemas resueltos](#problemas-resueltos) · [Cómo se usa](#cómo-se-usa) ·
-[Instalación rápida](#instalación-rápida) · [Pruebas](#pruebas) · [English](#in-english)
+Cuando el stock se lleva en una planilla, el número no coincide con el estante, no se sabe quién lo
+cambió y las ventas a crédito se anotan aparte. Acá:
 
-## Qué resuelve
+- Cada unidad entra o sale con un movimiento que no se puede editar ni borrar.
+- Se vende al público y por mayor: listas de precios por cantidad, bultos, pedidos con reserva y
+  cuenta corriente con límite de crédito.
+- Cada rol ve solo lo que necesita. Los costos y márgenes requieren permiso.
+- Los informes muestran qué se vende, cuánto deja y qué hay que reponer.
 
-- **Stock confiable:** cada unidad entra o sale con un movimiento que no se puede editar. El
-  stock siempre es la suma de esos movimientos.
-- **Venta al público y mayorista:** listas de precios por cantidad, bultos, pedidos con
-  reserva y cuenta corriente con límite de crédito.
-- **Control por rol:** los costos y márgenes solo los ve quien tiene permiso.
-- **Decisiones:** alertas de stock bajo, reposición por proveedor, ventas, márgenes y
-  exportación a Excel o CSV.
+La [presentación](docs/PRESENTACION.md) recorre las tareas, los roles y las decisiones técnicas.
 
 ## Tecnologías
 
-### Servidor y datos
+| Parte | Tecnología | Por qué |
+|---|---|---|
+| Servidor | Python 3.12, Flask, SQLAlchemy | Rutas cortas que llaman a servicios con las reglas y transacciones |
+| Datos | MySQL 8, Alembic | Triggers y restricciones protegen el stock aunque falle la aplicación |
+| Pantallas | HTML, CSS y JavaScript sin framework | Nada que compilar al instalar y una política de contenido estricta |
+| Seguridad | Argon2, CSRF, permisos por rol | Tres cuentas de MySQL, cada una con lo mínimo que necesita |
+| Calidad | pytest, Playwright, Ruff | Pruebas contra un MySQL y un navegador reales |
 
-| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
-|---|---|---|---|
-| **Python 3.12** | Toda la lógica del servidor | `Decimal` calcula importes sin errores de coma flotante | [precision.py](app/precision.py) |
-| **Flask 3.1** | API REST y páginas | Las rutas quedan cortas: validan y llaman a un servicio | [ventas.py](app/api/v1/ventas.py) |
-| **MySQL 8** | Datos, restricciones y triggers | Protege el historial de stock aunque falle la aplicación | [0001_esquema_inicial.py](migrations/versions/0001_esquema_inicial.py) |
-| **SQLAlchemy 2.1** | Consultas, transacciones y bloqueos | Una venta se guarda completa o no se guarda | [transacciones.py](app/services/transacciones.py) |
-| **Alembic 1.20** | Cambios del esquema | La base se actualiza por pasos versionados | [0003_operativa_mayorista.py](migrations/versions/0003_operativa_mayorista.py) |
-| **Marshmallow 4.4** | Validación de cada solicitud | Rechaza datos inválidos antes de llegar a las reglas | [operaciones.py](app/schemas/operaciones.py) |
-| **Flask-Login, Flask-WTF, Flask-Limiter y Argon2** | Sesiones, CSRF, límite de intentos y contraseñas | Cubren el acceso con componentes conocidos | [auth.py](app/security/auth.py) |
-| **openpyxl y Pillow** | Planillas, fotos y logos | Los archivos subidos se validan antes de guardarse | [imagenes.py](app/services/imagenes.py) |
-| **Waitress 3** | Servidor web | Funciona igual en Windows y Linux | [wsgi.py](wsgi.py) |
+En [ARQUITECTURA](docs/ARQUITECTURA.md) están las capas, las carpetas y un archivo de ejemplo por
+tecnología. Los endpoints están en [API](docs/API.md).
 
-### Pantallas
+## Cuatro problemas resueltos
 
-| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
-|---|---|---|---|
-| **JavaScript con módulos ES** | Pantallas, carrito y gráficos, sin framework | No hay que compilar nada para instalarlo | [intenciones.js](app/static/js/core/intenciones.js) |
-| **HTML con Jinja** | Estructura de cada página | El menú se arma según los permisos | [layout.html](app/templates/layout.html) |
-| **CSS con variables** | Modo claro y oscuro, escritorio y celular | El tema cambia sin duplicar estilos | [tokens.css](app/static/css/tokens.css) |
+1. **Una venta repetida tras un corte de red.** Cada operación lleva una clave: reintentar devuelve
+   la venta original.
+2. **Vender, cobrar y anular a la vez se bloqueaban entre sí.** Las tres toman los datos en el
+   mismo orden.
+3. **El informe de un día recorría toda la historia.** Filtrar antes de agrupar lo bajó de 206 a
+   2 ms, con 60.000 ventas de prueba.
+4. **Un respaldo incompleto se daba por bueno.** Ahora se comprueba su contenido y se ensaya la
+   restauración.
 
-### Calidad
+[CASOS](docs/CASOS.md) explica la causa, el costo de cada solución y cómo se comprobó.
 
-| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
-|---|---|---|---|
-| **pytest 9** | Pruebas de reglas, API y base | Las de `tests/mysql` usan un MySQL real | [test_reintentos_db.py](tests/mysql/test_reintentos_db.py) |
-| **Playwright** | Recorridos en un navegador | Simula cortes de red y pantallas de celular | [sistema.e2e.mjs](tests/js/sistema.e2e.mjs) |
-| **Ruff** | Estilo y errores comunes | Un solo formato en todo el código Python | [pyproject.toml](pyproject.toml) |
-| **GitHub Actions** | Estilo y pruebas en cada cambio | Avisa si un cambio rompe algo | [pruebas.yml](.github/workflows/pruebas.yml) |
+## Instalación
 
-Las versiones exactas, con su hash, están en [requirements.lock](requirements.lock).
-
-## Problemas resueltos
-
-[Cuatro casos](docs/CASOS.md) con su causa, la solución, cómo se comprobó y una referencia
-pública. Se leen en unos minutos:
-
-1. Reintentar una venta después de un corte podía duplicarla.
-2. Vender, cobrar y anular a la vez se bloqueaban entre sí.
-3. El informe de un día recorría toda la historia: de 206 a 2 ms.
-4. Un respaldo sin los triggers que mueven el stock se daba por bueno.
-
-## Cómo se usa
-
-1. **Cargar productos** a mano o desde un Excel o CSV, con revisión previa de errores.
-2. **Registrar compras:** el stock sube en el momento.
-3. **Vender:** se busca o escanea el producto, el servidor calcula el precio y, al confirmar,
-   descuenta el stock.
-4. **Cobrar** las ventas a crédito desde la ficha del cliente.
-5. **Revisar** alertas, informes y márgenes para decidir qué reponer.
-
-| Rol | Qué hace |
-|---|---|
-| Administrador | Precios, compras, usuarios, configuración y márgenes |
-| Empleado | Vende, arma pedidos y recibe mercadería |
-| Caja | Vende y registra cobros |
-| Depósito | Recibe compras, ajusta stock y hace conteos |
-| Auditor | Consulta ventas, movimientos y auditoría, sin ver costos |
-
-La [presentación](docs/PRESENTACION.md) muestra cada tarea y explica las decisiones técnicas. La
-matriz completa de permisos está en [PERMISOS](docs/PERMISOS.md).
-
-## Estructura
-
-```
-app/
-  api/v1/      endpoints REST: validan la entrada y llaman a los servicios
-  services/    reglas de negocio y transacciones
-  models/      tablas (SQLAlchemy)
-  schemas/     validación de datos (Marshmallow)
-  security/    sesiones, permisos y headers
-  templates/   páginas HTML
-  static/js/   core/ (compartido) y pages/ (una por pantalla)
-migrations/    esquema versionado (Alembic)
-sql/           permisos de cada cuenta de MySQL
-tareas/        tareas programadas para Windows y Linux
-tests/         unit/, mysql/ y js/
-```
-
-Más detalle en [ARQUITECTURA](docs/ARQUITECTURA.md) y [API](docs/API.md).
-
-## Instalación rápida
-
-Para probarlo en Windows, con autorización de uso, hacen falta Python 3.12 y MySQL 8.4 en el
-mismo equipo. Desde la carpeta del proyecto, en PowerShell:
+Para probarlo en Windows hacen falta Python 3.12 y MySQL 8.4 en el mismo equipo. Desde la carpeta
+del proyecto, en PowerShell:
 
 ```powershell
 # 1. Entorno y dependencias
@@ -137,51 +73,37 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 .\.venv\Scripts\python.exe wsgi.py
 ```
 
-La verificación del paso 3 avisa que falta instalar y hacer el primer respaldo: es lo esperado.
-
-Para un negocio se sigue la [guía completa](docs/INSTALACION.md), y después
-[SERVICIO](docs/SERVICIO.md) (arranque y tareas), [BACKUPS](docs/BACKUPS.md),
-[ACTUALIZACION](docs/ACTUALIZACION.md) y [ENTREGA](docs/ENTREGA.md).
+La verificación del paso 3 avisa que faltan la instalación y el primer respaldo: es lo esperado. La
+[guía completa](docs/INSTALACION.md) incluye Linux y la puesta en marcha de un negocio.
 
 ## Pruebas
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock
 .\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m ruff check .
 ```
 
-Las pruebas de `tests/mysql` crean bases temporales `aemicode_stock_test_*` y las borran al
-terminar. Usan una cuenta limitada a ese prefijo, que crea el paso 3; sin ella se omiten. Las de
-navegador se activan con `PLAYWRIGHT_CORE` (la ruta de `playwright-core`) y usan Edge.
+- `tests/unit` y `tests/integration` no necesitan base de datos.
+- `tests/mysql` crea bases temporales y las borra al terminar, con una cuenta limitada a ellas. Cubre
+  también las ventas simultáneas, los permisos y la restauración de respaldos.
+- `tests/js` recorre el sistema en Edge. Se activa con `PLAYWRIGHT_CORE`, la ruta de
+  `playwright-core`.
 
-## Limitaciones
+Sin MySQL o sin navegador, esas pruebas figuran como omitidas.
 
-- No emite factura electrónica ni se integra con medios de pago.
-- Una instalación atiende a un solo negocio y no maneja varios depósitos.
-- El servidor corre en un solo proceso, porque el límite de intentos se guarda en memoria.
-- Para usarlo fuera de la red local hace falta un proxy con HTTPS.
+## Límites
 
-## Licencia
-
-Todos los derechos reservados. Se puede leer el código para evaluarlo; cualquier otro uso
-requiere autorización escrita. Ver [LICENSE](LICENSE).
-
----
+- No emite factura electrónica ni procesa pagos: registra el medio de pago.
+- Una instalación atiende a un negocio, sin varios depósitos.
+- El servidor corre en un solo proceso, porque parte del límite de intentos se guarda en memoria.
+- Fuera de la red local necesita un proxy con HTTPS.
 
 ## In English
 
-Inventory, sales and customer-credit system for small businesses, installed on their own
-computer.
+Inventory, sales and customer-credit system for small businesses, installed on their own computer.
+This is a portfolio project: all data is fictitious and no business uses it yet. You may read,
+install and run it to evaluate it; any other use needs written permission ([LICENSE](LICENSE)).
 
-> **Reference project.** This repository is part of a portfolio: it shows how the system was
-> designed and how specific technical problems were solved. All data, businesses and screenshots
-> are fictitious, and it is not yet used by a real business. You may read the code to evaluate
-> it; any other use requires written permission ([LICENSE](LICENSE)).
-
-- **Stack:** Python 3.12, Flask, SQLAlchemy 2, MySQL 8 and framework-free JavaScript.
-- **Stock** is an append-only ledger enforced by database triggers.
-- **Writes** are idempotent, so retrying a sale does not duplicate it.
-- **Money** is exact decimal, never floating point.
-- **Security:** least-privilege database accounts, CSRF protection, strict CSP and Argon2id.
-- **Tests** run against a real MySQL server and a real browser.
+Stock is an append-only ledger enforced by database triggers, writes are idempotent so retrying a
+sale never duplicates it, and money is exact decimal. Tests run against a real MySQL server and a
+real browser.

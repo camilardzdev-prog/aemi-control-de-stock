@@ -2,19 +2,68 @@
 
 ## Capas
 
+```mermaid
+flowchart TD
+    N["Navegador<br/>HTML, CSS y módulos ES"] -->|"JSON, sesión y CSRF"| A["API REST<br/>valida entrada y permisos"]
+    A --> S["Servicios<br/>reglas y transacciones"]
+    S --> M[("MySQL 8<br/>restricciones y triggers")]
+    T["Tareas programadas<br/>flask stock"] --> S
+    S --> C["Correo SMTP<br/>avisos y resumen"]
+    M --> R["Respaldo verificado"]
 ```
-Navegador (HTML + CSS + JS vanilla, módulos ES)
-  │  fetch JSON · cookie de sesión HttpOnly · header X-CSRFToken
-  ▼
-Flask
-  ├─ pages/      armazones HTML (Jinja solo para layout)
-  ├─ api/v1/     REST JSON, sin lógica de negocio
-  ├─ services/   reglas de negocio y transacciones
-  ├─ models/     SQLAlchemy 2.x (mapeo del esquema MySQL)
-  └─ security/   headers, autenticación, permisos
-  ▼
-MySQL 8 (InnoDB, utf8mb4, READ COMMITTED + bloqueos explícitos)
+
+La API no contiene reglas de negocio y los servicios no conocen HTTP. Así, una venta desde la
+pantalla y una tarea programada pasan por el mismo código.
+
 ```
+app/
+  api/v1/      endpoints REST: validan la entrada y llaman a los servicios
+  services/    reglas de negocio y transacciones
+  models/      tablas (SQLAlchemy)
+  schemas/     validación de datos (Marshmallow)
+  security/    sesiones, permisos y headers
+  templates/   páginas HTML
+  static/js/   core/ (compartido) y pages/ (una por pantalla)
+migrations/    esquema versionado (Alembic)
+sql/           permisos de cada cuenta de MySQL
+tareas/        tareas programadas para Windows y Linux
+tests/         unit/, mysql/ y js/
+```
+
+## Tecnologías
+
+### Servidor y datos
+
+| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
+|---|---|---|---|
+| **Python 3.12** | Toda la lógica del servidor | `Decimal` calcula importes sin errores de coma flotante | [precision.py](../app/precision.py) |
+| **Flask 3.1** | API REST y páginas | Las rutas quedan cortas: validan y llaman a un servicio | [ventas.py](../app/api/v1/ventas.py) |
+| **MySQL 8** | Datos, restricciones y triggers | Protege el historial de stock aunque falle la aplicación | [0001_esquema_inicial.py](../migrations/versions/0001_esquema_inicial.py) |
+| **SQLAlchemy 2.1** | Consultas, transacciones y bloqueos | Una venta se guarda completa o no se guarda | [transacciones.py](../app/services/transacciones.py) |
+| **Alembic 1.20** | Cambios del esquema | La base se actualiza por pasos versionados | [0003_operativa_mayorista.py](../migrations/versions/0003_operativa_mayorista.py) |
+| **Marshmallow 4.4** | Validación de cada solicitud | Rechaza datos inválidos antes de llegar a las reglas | [operaciones.py](../app/schemas/operaciones.py) |
+| **Flask-Login, Flask-WTF, Flask-Limiter y Argon2** | Sesiones, CSRF, límite de intentos y contraseñas | Cubren el acceso con componentes conocidos | [auth.py](../app/security/auth.py) |
+| **openpyxl y Pillow** | Planillas, fotos y logos | Los archivos subidos se validan antes de guardarse | [imagenes.py](../app/services/imagenes.py) |
+| **Waitress 3** | Servidor web | Funciona igual en Windows y Linux | [wsgi.py](../wsgi.py) |
+
+### Pantallas
+
+| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
+|---|---|---|---|
+| **JavaScript con módulos ES** | Pantallas, carrito y gráficos, sin framework | No hay que compilar nada para instalarlo | [intenciones.js](../app/static/js/core/intenciones.js) |
+| **HTML con Jinja** | Estructura de cada página | El menú se arma según los permisos | [layout.html](../app/templates/layout.html) |
+| **CSS con variables** | Modo claro y oscuro, escritorio y celular | El tema cambia sin duplicar estilos | [tokens.css](../app/static/css/tokens.css) |
+
+### Calidad
+
+| Tecnología | Para qué se usa acá | Qué aporta | Ejemplo |
+|---|---|---|---|
+| **pytest 9** | Pruebas de reglas, API y base | Las de `tests/mysql` usan un MySQL real | [test_reintentos_db.py](../tests/mysql/test_reintentos_db.py) |
+| **Playwright** | Recorridos en un navegador | Simula cortes de red y pantallas de celular | [sistema.e2e.mjs](../tests/js/sistema.e2e.mjs) |
+| **Ruff** | Estilo y errores comunes | Un solo formato en todo el código Python | [pyproject.toml](../pyproject.toml) |
+| **GitHub Actions** | Estilo y pruebas en cada cambio | Avisa si un cambio rompe algo | [pruebas.yml](../.github/workflows/pruebas.yml) |
+
+Las versiones exactas, con su hash, están en [requirements.lock](../requirements.lock).
 
 ## Modelo de instalación
 

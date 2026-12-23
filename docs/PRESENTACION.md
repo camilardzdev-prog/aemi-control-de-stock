@@ -24,7 +24,14 @@ al público, por mayor o de las dos formas.
 | **Analizar** | *Informes* y *Análisis*: ventas, márgenes, más vendidos, baja rotación y reposición por proveedor. Se exporta a Excel o CSV. |
 | **Respaldar** | `flask stock backup`, a mano o programado. Comprueba que el archivo esté completo antes de darlo por bueno. |
 
-![Venta con tres productos](capturas/escritorio-ventas.png)
+![Análisis de los últimos 30 días, en modo oscuro](capturas/analisis-oscuro.png)
+
+En el celular, cada producto del carrito ocupa una ficha y el total queda siempre a la vista:
+
+![Venta en el celular](capturas/ventas-celular.png)
+
+Los comercios, productos y ventas de las capturas son ficticios. Las imágenes de los productos son
+ilustraciones hechas para este proyecto.
 
 ### Según el rol
 
@@ -38,35 +45,8 @@ al público, por mayor o de las dos formas.
 
 La matriz completa está en [PERMISOS](PERMISOS.md).
 
-## Cómo se implementa
-
-1. **Preparar el equipo:** Windows 10/11 o Linux, con Python 3.12 y MySQL 8.
-2. **Instalar:** copiar el sistema y las dependencias, que tienen versión y hash fijos.
-3. **Crear la base:** una plantilla SQL crea tres cuentas de MySQL con permisos mínimos.
-4. **Configurar:** contraseñas y clave secreta en `instance/.env`, que nunca se comparte.
-5. **Crear el esquema y el primer administrador:** `flask stock migrar`, permisos de la
-   aplicación y `flask stock instalar`.
-6. **Comprobar:** `flask stock verificar` revisa conexión, esquema, triggers, permisos y stock.
-7. **Poner en marcha:** arranque automático, respaldo diario y, si se usa, correo.
-8. **Cargar los datos:** importar el catálogo, crear los usuarios y ensayar una restauración.
-
-Los comandos están en [INSTALACION](INSTALACION.md), y la lista de control para dar por
-terminada la puesta en marcha, en [ENTREGA](ENTREGA.md).
-
-## Arquitectura
-
-```mermaid
-flowchart TD
-    N["Navegador<br/>HTML, CSS y módulos ES"] -->|"JSON, sesión y CSRF"| A["API REST<br/>valida entrada y permisos"]
-    A --> S["Servicios<br/>reglas y transacciones"]
-    S --> M[("MySQL 8<br/>restricciones y triggers")]
-    T["Tareas programadas<br/>flask stock"] --> S
-    S --> C["Correo SMTP<br/>avisos y resumen"]
-    M --> R["Respaldo verificado"]
-```
-
-La API no contiene reglas de negocio y los servicios no conocen HTTP. Así, una venta desde la
-pantalla y una tarea programada pasan por el mismo código.
+La puesta en marcha está paso a paso en [INSTALACION](INSTALACION.md) y [ENTREGA](ENTREGA.md), y
+las capas del sistema, en [ARQUITECTURA](ARQUITECTURA.md).
 
 ## Decisiones técnicas
 
@@ -138,12 +118,6 @@ problemas concretos, con su causa y sus pruebas, están en [CASOS](CASOS.md).
 - **Alternativa:** una aplicación de una sola página con framework.
 - **Costo:** componentes como tablas y diálogos se mantienen en el proyecto.
 
-## Limitaciones
+## Límites
 
-- No emite factura electrónica ni procesa pagos con tarjeta: registra el medio de pago.
-- Un negocio por instalación, sin varios depósitos ni sucursales.
-- Pensado para una red local. Desde Internet requiere un proxy con HTTPS.
-- Un solo proceso de servidor: escalar a varios exige mover el límite de intentos a un
-  almacenamiento compartido.
-- En pantallas chicas, las tablas anchas se recorren con desplazamiento horizontal.
-- No hubo una auditoría de seguridad externa.
+Están en el [README](../README.md#límites). Además, no hubo una auditoría de seguridad externa.

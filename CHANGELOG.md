@@ -13,11 +13,13 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 ### Documentación
 - `docs/CASOS.md`: cuatro problemas del proyecto, con su causa, solución, prueba y una
   referencia pública.
-- El README explica para qué se usa cada tecnología, el uso por rol y una instalación rápida.
+- README más corto: problema, tecnologías, casos, instalación, pruebas y límites. El detalle pasó
+  a `docs/ARQUITECTURA.md`.
+- Capturas nuevas, con ventas ficticias de dos meses e ilustraciones hechas para el proyecto.
 
 ### Instalación y entrega
-- `LICENSE` permite leer el código para evaluarlo. El paquete para un negocio exige una licencia
-  comercial.
+- `LICENSE` permite leer, instalar y ejecutar el sistema para evaluarlo. El paquete para un
+  negocio exige una licencia comercial.
 - `flask stock verificar` distingue una tabla que falta de una que la cuenta de la aplicación
   no puede ver por falta de permisos, y sigue con el respaldo y los permisos en lugar de cortar.
 - Un respaldo hecho antes de una migración se informa como tal («es del esquema 0001») y pide
@@ -29,8 +31,13 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Las pruebas ya no toman la configuración de correo de `instance/.env`.
 
 ### Pantallas
+- El menú agrupa las pantallas por tarea: vender, stock, resultados y administración.
+- El carrito de Ventas, Pedidos y Compras muestra el subtotal de cada producto.
+- «Desactivar» deja de competir con las demás acciones de Productos.
+- Logo nuevo y superficies lisas, sin degradados. Un dato de correo que falta se muestra como «Sin
+  configurar».
 - El carrito de Ventas, Pedidos, Compras y Movimientos ya no obliga a desplazarse de costado:
-  en columnas angostas cada producto ocupa dos renglones, con el rótulo de cada dato.
+  en columnas angostas cada producto ocupa una ficha, con el rótulo de cada dato.
 - El selector de unidades y el costo de compra tienen el estilo de los demás campos, y los
   campos de una misma fila quedan alineados aunque solo uno tenga ayuda.
 - **Inicio, Análisis e Informes**: las tarjetas de resumen llenan la fila en cualquier ancho y
