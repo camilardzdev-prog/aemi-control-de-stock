@@ -19,6 +19,19 @@
       <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar moneda</span></button></div>
     </form>
   </div>
+  <form id="form-logo" class="logo-editor" novalidate>
+    <img class="logo-negocio" id="logo-vista" alt="Logo del negocio" hidden>
+    <div class="campo">
+      <label for="logo-archivo">Logo del negocio (opcional)</label>
+      <input type="file" id="logo-archivo" name="imagen" accept="image/jpeg,image/png,image/webp" aria-describedby="logo-ayuda">
+      <p class="ayuda" id="logo-ayuda">JPG, PNG o WEBP. Aparece en el menú, junto al nombre. Sin logo se ve el de {{ marca.NOMBRE }}.</p>
+      <p class="campo-error" data-error="imagen" role="alert" hidden></p>
+    </div>
+    <div class="acciones">
+      <button type="button" class="boton boton-peligro" id="logo-quitar" hidden>Quitar logo</button>
+      <button type="submit" class="boton boton-primario" disabled><span class="boton-texto">Guardar logo</span></button>
+    </div>
+  </form>
 </section>
 
 <section class="tarjeta" aria-labelledby="t-correo">

@@ -13,6 +13,7 @@ from app.extensions import db
 from app.models import Configuracion
 from app.pages import bp
 from app.security.permisos import puede
+from app.services.negocio import presentar
 
 # (endpoint, texto, icono, permisos: alcanza con uno; vacío = cualquier usuario con sesión)
 MENU = (
@@ -70,9 +71,9 @@ def _destino_seguro(valor: str | None) -> str:
     return url_for("pages.inicio")
 
 
-def _moneda() -> str:
-    registro = db.session.get(Configuracion, "moneda")
-    return ((registro.valor or {}).get("codigo") if registro else None) or "ARS"
+def _configuracion(clave: str) -> dict:
+    registro = db.session.get(Configuracion, clave)
+    return (registro.valor or {}) if registro else {}
 
 
 def _pagina(plantilla: str, endpoint: str):
@@ -96,7 +97,8 @@ def _pagina(plantilla: str, endpoint: str):
         menu=menu,
         accesos=accesos,
         usuario=current_user,
-        moneda=_moneda(),
+        moneda=_configuracion("moneda").get("codigo") or "ARS",
+        negocio=presentar(_configuracion("negocio")),
         titulo=entrada[1],
     )
 

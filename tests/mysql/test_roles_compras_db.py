@@ -4,7 +4,11 @@ entidad, anulación de compras con devoluciones compensatorias y pantallas por r
 
 from __future__ import annotations
 
+import io
+from pathlib import Path
+
 import pytest
+from PIL import Image
 from sqlalchemy import create_engine, text
 
 from app.config import engine_options
@@ -246,6 +250,92 @@ def test_datos_del_negocio_y_moneda_auditados(app_final, admin):
     empleado = _entrar(app_final, "empleado@example.com", PWD_EMPLEADO)
     assert empleado.put("/api/v1/configuracion/negocio", {"nombre": "X"}).status_code == 403
     admin.put("/api/v1/configuracion/moneda", {"codigo": "ARS", "simbolo": "$"})
+
+
+RUTA_LOGO = "/api/v1/configuracion/negocio/logo"
+
+
+def _logo(formato="PNG", tamano=(900, 300), **opciones) -> dict:
+    archivo = io.BytesIO()
+    Image.new("RGB", tamano, (120, 60, 180)).save(archivo, formato, **opciones)
+    archivo.seek(0)
+    return {"imagen": (archivo, "../../logo.png")}
+
+
+def _archivos_logo(app) -> set[Path]:
+    return set((Path(app.instance_path) / "uploads" / "negocio").glob("*"))
+
+
+def test_logo_del_negocio(app_final, admin):
+    exif = Image.Exif()
+    exif[0x010F] = "CamaraSecreta"
+    r = admin.subir(RUTA_LOGO, _logo("JPEG", exif=exif.tobytes()))
+    assert r.status_code == 200, r.get_json()
+    primero = r.get_json()["data"]["logo_url"]
+    assert primero.startswith("/api/v1/archivos/negocio/") and "logo" not in primero
+
+    # Lo ve cualquier rol con sesión, y nadie sin ella. Se guarda recodificado y sin metadatos.
+    caja = _como(app_final, "cajera")
+    servido = caja.get(primero)
+    assert servido.status_code == 200 and servido.mimetype == "image/webp"
+    datos = servido.data
+    servido.close()
+    with Image.open(io.BytesIO(datos)) as imagen:
+        assert imagen.format == "WEBP" and max(imagen.size) == 512 and not imagen.getexif()
+    assert app_final.test_client().get(primero).status_code == 401
+
+    # Encabeza el menú; el login, que es público, muestra solo la marca del producto
+    assert primero in caja.get("/ventas").get_data(as_text=True)
+    assert "archivos/negocio" not in app_final.test_client().get("/login").get_data(as_text=True)
+
+    # Cambiar el nombre no lo pierde, y la ruta interna no se expone
+    r = admin.put("/api/v1/configuracion/negocio", {"nombre": "Con <b>logo</b>", "cuit": None})
+    assert r.get_json()["data"] == {"nombre": "Con <b>logo</b>", "cuit": None, "logo_url": primero}
+    assert "Con &lt;b&gt;logo" in caja.get("/ventas").get_data(as_text=True)
+
+    # Reemplazarlo borra el anterior; quitarlo no deja archivos
+    segundo = admin.subir(RUTA_LOGO, _logo("WEBP")).get_json()["data"]["logo_url"]
+    assert segundo != primero and caja.get(primero).status_code == 404
+    assert len(_archivos_logo(app_final)) == 1
+    assert admin.delete(RUTA_LOGO).get_json()["data"] == {"logo_url": None}
+    assert not _archivos_logo(app_final)
+    assert "archivos/negocio" not in caja.get("/ventas").get_data(as_text=True)
+
+    registros = admin.get("/api/v1/auditoria?semanas=1&accion=configuracion.negocio").get_json()
+    con_logo = [a for a in registros["data"] if "logo" in (a["datos_despues"] or {})]
+    assert len(con_logo) == 3  # subir, renombrar conservándolo y reemplazar
+
+
+@pytest.mark.parametrize(
+    "contenido", [b"<svg xmlns='http://www.w3.org/2000/svg'/>", b"\x89PNG\r\n"]
+)
+def test_logo_invalido_no_deja_archivos(app_final, admin, contenido):
+    r = admin.subir(RUTA_LOGO, {"imagen": (io.BytesIO(contenido), "logo.png")})
+    assert r.status_code == 422 and "imagen" in r.get_json()["error"]["details"]["campos"]
+    assert admin.subir(RUTA_LOGO, {}).status_code == 422
+    assert not _archivos_logo(app_final)
+
+
+def test_logo_solo_con_permiso_de_configuracion(app_final, admin):
+    for nombre in ROL:
+        nav = _como(app_final, nombre)
+        assert nav.subir(RUTA_LOGO, _logo()).status_code == 403
+        assert nav.delete(RUTA_LOGO).status_code == 403
+    sin_csrf = admin.c.post(RUTA_LOGO, data=_logo(), content_type="multipart/form-data")
+    assert sin_csrf.status_code in (400, 403)
+    for ruta in ("..%2F..%2F.env", "../productos/" + "0" * 32 + ".webp", "0" * 32 + ".webp"):
+        assert admin.get(f"/api/v1/archivos/negocio/{ruta}").status_code == 404
+    assert not _archivos_logo(app_final)
+
+
+def test_logo_que_no_se_pudo_guardar_no_queda_huerfano(app_final, admin, monkeypatch):
+    def falla(*_args, **_kwargs):
+        raise RuntimeError("base caída")
+
+    monkeypatch.setattr("app.api.v1.administracion.negocio.asignar_logo", falla)
+    app_final.config["PROPAGATE_EXCEPTIONS"] = False
+    assert admin.subir(RUTA_LOGO, _logo()).status_code == 500
+    assert not _archivos_logo(app_final)
 
 
 # ------------------------------------------------------------------ filtros

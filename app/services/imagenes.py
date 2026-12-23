@@ -1,4 +1,4 @@
-"""Imágenes de productos: validación real del contenido, re-codificación y almacenamiento.
+"""Imágenes de productos y logo del negocio: validación real, re-codificación y guardado.
 
 Seguridad:
 - Se aceptan solo JPEG, PNG y WEBP, verificados por su contenido (firma + decodificación
@@ -7,7 +7,7 @@ Seguridad:
   datos de la cámara) y cualquier contenido ajeno incrustado (archivos "políglotas").
 - SVG no se acepta (puede contener scripts).
 - Límite de píxeles contra "bombas de descompresión"; se reduce a 1600 px de lado.
-- Se guardan en instance/uploads/productos/ con nombre aleatorio (no adivinable) y se
+- Se guardan en instance/uploads/<carpeta>/ con nombre aleatorio (no adivinable) y se
   sirven solo a usuarios con sesión (ver api/v1/archivos.py).
 """
 
@@ -27,7 +27,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.errors import AppError, NoEncontradoError, ValidacionError
 
 FORMATOS = frozenset({"JPEG", "PNG", "WEBP"})
+CARPETAS = frozenset({"productos", "negocio"})
 LADO_MAXIMO = 1600
+LADO_LOGO = 512
 PIXELES_MAXIMOS = 40_000_000
 CALIDAD_WEBP = 85
 _NOMBRE = re.compile(r"^[0-9a-f]{32}\.webp$")
@@ -56,8 +58,8 @@ def _invalida(mensaje: str = "El archivo no es una imagen JPEG, PNG o WEBP váli
     )
 
 
-def procesar(datos: bytes) -> bytes:
-    """Valida y re-codifica a WEBP. Devuelve los bytes finales a guardar."""
+def procesar(datos: bytes, *, lado: int = LADO_MAXIMO) -> bytes:
+    """Valida y re-codifica a WEBP de hasta ``lado`` píxeles. Devuelve los bytes a guardar."""
     limite = current_app.config["MAX_UPLOAD_MB"] * 1024 * 1024
     if len(datos) > limite:
         raise ArchivoDemasiadoGrandeError(
@@ -78,7 +80,7 @@ def procesar(datos: bytes) -> bytes:
                 imagen.load()  # decodificación completa (detecta datos truncados/corruptos)
                 imagen = ImageOps.exif_transpose(imagen)
                 imagen = imagen.convert("RGBA" if imagen.mode in ("RGBA", "LA", "P") else "RGB")
-                imagen.thumbnail((LADO_MAXIMO, LADO_MAXIMO))
+                imagen.thumbnail((lado, lado))
                 salida = BytesIO()
                 imagen.save(salida, "WEBP", quality=CALIDAD_WEBP, method=4)  # sin EXIF
                 return salida.getvalue()
@@ -95,28 +97,31 @@ def procesar(datos: bytes) -> bytes:
         raise _invalida() from None
 
 
-def _carpeta() -> Path:
-    carpeta = Path(current_app.instance_path) / "uploads" / "productos"
+def _ruta_carpeta(nombre: str) -> Path:
+    if nombre not in CARPETAS:
+        raise ValueError(f"Carpeta de imágenes desconocida: {nombre}")
+    carpeta = Path(current_app.instance_path) / "uploads" / nombre
     carpeta.mkdir(parents=True, exist_ok=True)
     return carpeta
 
 
-def guardar(contenido: bytes) -> str:
+def guardar(contenido: bytes, carpeta: str = "productos") -> str:
     """Escribe el archivo de forma atómica y devuelve su nombre relativo."""
     nombre = f"{secrets.token_hex(16)}.webp"
-    destino = _carpeta() / nombre
+    destino = _ruta_carpeta(carpeta) / nombre
     temporal = destino.with_suffix(".tmp")
     temporal.write_bytes(contenido)
     os.replace(temporal, destino)
-    return f"productos/{nombre}"
+    return f"{carpeta}/{nombre}"
 
 
-def ruta_segura(nombre: str) -> Path:
+def ruta_segura(nombre: str, carpeta: str = "productos") -> Path:
     """Ruta absoluta de una imagen existente; 404 ante cualquier nombre no válido."""
     if not _NOMBRE.fullmatch(nombre or ""):
         raise NoEncontradoError()
-    ruta = (_carpeta() / nombre).resolve()
-    if ruta.parent != _carpeta().resolve() or not ruta.is_file():
+    base = _ruta_carpeta(carpeta).resolve()
+    ruta = (base / nombre).resolve()
+    if ruta.parent != base or not ruta.is_file():
         raise NoEncontradoError()
     return ruta
 
@@ -125,11 +130,12 @@ def eliminar(relativo: str | None) -> bool:
     """Borra un archivo ya desvinculado de la base. Nunca hace fallar la operación:
     si el archivo está en uso (p. ej. en Windows mientras se descarga), queda huérfano
     y se informa en el log; no afecta datos ni seguridad (no está referenciado)."""
-    if not relativo or not relativo.startswith("productos/"):
+    carpeta, _, nombre = (relativo or "").partition("/")
+    if carpeta not in CARPETAS:
         return False
     with contextlib.suppress(NoEncontradoError):
         try:
-            ruta_segura(relativo.removeprefix("productos/")).unlink(missing_ok=True)
+            ruta_segura(nombre, carpeta).unlink(missing_ok=True)
             return True
         except OSError as exc:
             current_app.logger.warning(

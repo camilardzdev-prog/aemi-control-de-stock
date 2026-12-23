@@ -40,6 +40,9 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - **Menú lateral** que se contrae en computadora: quedan los iconos, con su nombre al pasar el
   mouse o llegar con el teclado, y el contenido usa el lugar.
 - Textos un punto más grandes, con una escala única en `tokens.css`, e iconos en los indicadores.
+- **Logo de cada negocio**: se sube desde Configuración y encabeza el menú, junto al nombre. Se
+  recodifica como las fotos de productos, se guarda en `instance/uploads/negocio` y cada cambio
+  queda en la auditoría.
 - El carrito de Ventas, Pedidos y Compras muestra la **foto** de cada producto, o un dibujo si no
   tiene.
 

@@ -4,6 +4,8 @@
   valores de antes y de después.
 - Cambiar la moneda cambia cómo se MUESTRAN los importes (código y símbolo). Los
   importes guardados no se convierten: el sistema no hace cambio de divisas.
+- El logo es un archivo de instance/uploads/negocio (``services/imagenes.py``); acá se guarda
+  solo su ruta, junto con los demás datos del negocio.
 - Se validan con las mismas reglas que la instalación (``services/instalacion.py``).
 """
 
@@ -13,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import ValidacionError
 from app.models import Configuracion
-from app.services import auditoria
+from app.services import auditoria, imagenes
 from app.validacion import moneda_valida, normalizar_cuit
 
 MONEDA_POR_DEFECTO = {
@@ -30,9 +32,15 @@ def _valor(session: Session, clave: str, defecto: dict) -> dict:
     return {**defecto, **((registro.valor or {}) if registro else {})}
 
 
+def presentar(negocio: dict) -> dict:
+    """Datos para mostrar: la URL del logo en lugar de la ruta interna del archivo."""
+    datos = {k: v for k, v in negocio.items() if k != "logo"}
+    return {**datos, "logo_url": imagenes.url_publica(negocio.get("logo"))}
+
+
 def obtener(session: Session) -> dict:
     return {
-        "negocio": _valor(session, "negocio", {"nombre": None, "cuit": None}),
+        "negocio": presentar(_valor(session, "negocio", {"nombre": None, "cuit": None})),
         "moneda": _valor(session, "moneda", MONEDA_POR_DEFECTO),
     }
 
@@ -58,6 +66,12 @@ def _guardar(session: Session, clave: str, nuevo: dict, *, actor_id: int) -> dic
     return nuevo
 
 
+def _negocio_bloqueado(session: Session) -> dict:
+    """Datos actuales, con la fila tomada: guardar el nombre y el logo a la vez no pisa ninguno."""
+    registro = session.get(Configuracion, "negocio", with_for_update=True, populate_existing=True)
+    return dict((registro.valor or {}) if registro else {})
+
+
 def actualizar_negocio(session: Session, datos: dict, *, actor_id: int) -> dict:
     errores: dict[str, list[str]] = {}
     nombre = (datos.get("nombre") or "").strip()
@@ -71,10 +85,25 @@ def actualizar_negocio(session: Session, datos: dict, *, actor_id: int) -> dict:
         cuit = normalizado
     if errores:
         raise ValidacionError(details={"campos": errores})
-    actual = _valor(session, "negocio", {})
-    return _guardar(
-        session, "negocio", {**actual, "nombre": nombre, "cuit": cuit or None}, actor_id=actor_id
+    actual = _negocio_bloqueado(session)
+    return presentar(
+        _guardar(
+            session,
+            "negocio",
+            {**actual, "nombre": nombre, "cuit": cuit or None},
+            actor_id=actor_id,
+        )
     )
+
+
+def asignar_logo(session: Session, relativo: str | None, *, actor_id: int) -> str | None:
+    """Asigna (o quita, con None) el logo. Devuelve la ruta anterior para borrar el archivo."""
+    actual = _negocio_bloqueado(session)
+    nuevo = {k: v for k, v in actual.items() if k != "logo"}
+    if relativo:
+        nuevo["logo"] = relativo
+    _guardar(session, "negocio", nuevo, actor_id=actor_id)
+    return actual.get("logo")
 
 
 def actualizar_moneda(session: Session, datos: dict, *, actor_id: int) -> dict:

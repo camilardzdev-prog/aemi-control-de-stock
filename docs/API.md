@@ -81,6 +81,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `POST /api/v1/productos/{id}/imagen` | `productos.editar` | `multipart/form-data`, campo `imagen` (JPEG/PNG/WEBP) |
 | `DELETE /api/v1/productos/{id}/imagen` | `productos.editar` | Quita la imagen |
 | `GET /api/v1/archivos/productos/{archivo}` | `productos.ver` | Imagen (solo con sesión) |
+| `GET /api/v1/archivos/negocio/{archivo}` | sesión | Logo del negocio |
 
 | `POST /api/v1/movimientos` | según el tipo¹ | Lote `{tipo, motivo, items: [{variante_id, cantidad}]}` (idempotente, todo o nada). `reservas_comprometidas`: variantes que quedaron con menos stock que lo reservado |
 | `POST /api/v1/movimientos/conteo` | `stock.ajustar` | `{variante_id, cantidad_contada, motivo}` → ajuste por la diferencia (también informa `reservas_comprometidas`) |
@@ -192,8 +193,10 @@ Todo en la zona horaria del negocio y solo con ventas confirmadas.
 | `GET` · `PUT /api/v1/configuracion/politicas` | `configuracion.administrar` | `descuento_maximo_porcentaje` (0 a 100 o `null` = sin tope) y `liberar_reservas_vencidas` |
 | `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, llega solo a quienes falta (ver «Reintentos de correo») |
 
-| `GET /api/v1/configuracion/negocio` | `configuracion.administrar` | `negocio` (`nombre`, `cuit`) y `moneda` (`codigo`, `simbolo`, separadores) |
+| `GET /api/v1/configuracion/negocio` | `configuracion.administrar` | `negocio` (`nombre`, `cuit`, `logo_url`) y `moneda` (`codigo`, `simbolo`, separadores) |
 | `PUT /api/v1/configuracion/negocio` | `configuracion.administrar` | `{nombre, cuit?}` (CUIT validado). Auditado con antes/después |
+| `POST /api/v1/configuracion/negocio/logo` | `configuracion.administrar` | `multipart/form-data`, campo `imagen` (JPEG/PNG/WEBP). Se recodifica a WEBP de hasta 512 px y reemplaza el anterior. Auditado |
+| `DELETE /api/v1/configuracion/negocio/logo` | `configuracion.administrar` | Quita el logo y borra el archivo. Auditado |
 | `PUT /api/v1/configuracion/moneda` | `configuracion.administrar` | `{codigo (ISO 4217), simbolo}`. Solo cambia cómo se muestran los importes. Auditado |
 | `GET /api/v1/auditoria` | `auditoria.ver` | `semanas` o `desde`/`hasta`, `accion` (prefijo), `entidad`, `entidad_id`, `usuario_id`. Sin `productos.ver_costos`, los costos aparecen como `[oculto: …]` |
 

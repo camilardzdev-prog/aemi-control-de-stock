@@ -6,7 +6,7 @@
 |---|---|---|
 | Base de datos | MySQL (`DB_NAME`) | `flask stock backup` |
 | Configuración y secretos | `instance/.env` | Copia manual a un lugar seguro (contiene contraseñas) |
-| Imágenes de productos | `instance/uploads/` | Copia de la carpeta |
+| Imágenes de productos y logo del negocio | `instance/uploads/` | Copia de la carpeta |
 
 ## Respaldo de la base
 
@@ -116,7 +116,9 @@ Por eso los usuarios de MySQL se crean **antes** de cargar el respaldo.
      FROM information_schema.TRIGGERS t WHERE t.TRIGGER_SCHEMA = 'aemicode_stock';
      ```
      Tiene que dar `existe = 1`.
-8. **Iniciá el sistema.**
+8. **Reponé las imágenes**, si se perdieron: copiá la carpeta `uploads` respaldada a
+   `instance/uploads`. Sin ellas el sistema funciona, pero no se ven las fotos ni el logo.
+9. **Iniciá el sistema.**
 
 ### Si cambió el host
 

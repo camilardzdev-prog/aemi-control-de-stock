@@ -1,4 +1,4 @@
-import { api, nuevaClave } from "../core/api.js";
+import { api, nuevaClave, subir } from "../core/api.js";
 import { cargarFormularios, compartir } from "../core/carga.js";
 import { aCentavos, aTexto } from "../core/decimal.js";
 import { h, mostrarErrores } from "../core/formato.js";
@@ -27,7 +27,58 @@ async function completarNegocio() {
   formNegocio.cuit.value = data.negocio.cuit || "";
   formMoneda.codigo.value = data.moneda.codigo || "";
   formMoneda.simbolo.value = data.moneda.simbolo || "";
+  mostrarLogo(data.negocio.logo_url);
 }
+
+// ------------------------------------------------------------------ logo
+const formLogo = document.getElementById("form-logo");
+const vistaLogo = document.getElementById("logo-vista");
+const quitarLogo = document.getElementById("logo-quitar");
+const guardarLogo = formLogo.querySelector("[type=submit]");
+let logoGuardado = null;
+
+/** Muestra el logo guardado o, si se eligió un archivo, cómo quedaría. */
+function mostrarLogo(guardado) {
+  logoGuardado = guardado;
+  if (vistaLogo.src.startsWith("blob:")) URL.revokeObjectURL(vistaLogo.src);
+  const [elegido] = formLogo.imagen.files;
+  const url = elegido ? URL.createObjectURL(elegido) : guardado;
+  if (url) vistaLogo.src = url;
+  else vistaLogo.removeAttribute("src");
+  vistaLogo.hidden = !url;
+  quitarLogo.hidden = !guardado;
+  guardarLogo.disabled = !elegido;
+}
+
+vistaLogo.addEventListener("error", () => { vistaLogo.hidden = true; }); // el archivo elegido no es una imagen
+formLogo.imagen.addEventListener("change", () => { mostrarErrores(formLogo, null); mostrarLogo(logoGuardado); });
+
+async function cambiarLogo(boton, texto, pedir, mensaje) {
+  ocupado(boton, true, texto);
+  try {
+    const { data } = await pedir();
+    ocupado(boton, false);
+    formLogo.reset();
+    mostrarErrores(formLogo, null);
+    mostrarLogo(data.logo_url);
+    aviso(mensaje);
+  } catch (error) {
+    ocupado(boton, false);
+    mostrarErrores(formLogo, error);
+    if (!error.campos?.imagen) aviso(error.message, "error");
+  }
+}
+
+formLogo.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (guardarLogo.disabled) return;
+  const datos = new FormData(formLogo);
+  cambiarLogo(guardarLogo, "Guardando…", () => subir("/api/v1/configuracion/negocio/logo", datos), "Logo guardado. Lo vas a ver en el menú al cambiar de pantalla.");
+});
+quitarLogo.addEventListener("click", () => {
+  if (!confirm("¿Quitar el logo del negocio? El archivo se borra.")) return;
+  cambiarLogo(quitarLogo, "Quitando…", () => api("DELETE", "/api/v1/configuracion/negocio/logo"), "Logo quitado.");
+});
 
 function guardarCon(formulario, ruta, armar, mensaje) {
   formulario.addEventListener("submit", async (e) => {
@@ -100,7 +151,7 @@ async function completarRetencion() {
 // Cada tarjeta carga por su cuenta: si una falla, las demás se pueden usar igual.
 function cargar() {
   const correo = compartir(() => api("GET", "/api/v1/configuracion/correo").then((r) => r.data));
-  cargarFormularios([formNegocio, formMoneda], completarNegocio);
+  cargarFormularios([formNegocio, formMoneda, formLogo], completarNegocio);
   cargarFormularios([formPrueba], async () => mostrarCorreo((await correo()).correo));
   cargarFormularios([formResumen], completarResumen);
   cargarFormularios([formAvisos], async () => completarAvisos((await correo()).avisos));

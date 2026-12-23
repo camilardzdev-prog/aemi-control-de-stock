@@ -78,8 +78,41 @@ async function iconos() {
   }
 }
 
+async function logo() {
+  const page = await entrar("admin", ESCRITORIO);
+  await page.goto("/configuracion");
+  await page.waitForFunction(() => !document.querySelector("form[inert]"));
+  const guardar = page.locator("#form-logo [type=submit]");
+  assert(await guardar.isDisabled());
+
+  // Un archivo que no es una imagen: no hay vista previa y el servidor explica por qué lo rechaza
+  await page.setInputFiles("#logo-archivo", { name: "logo.png", mimeType: "image/png", buffer: Buffer.from("no es una imagen") });
+  await page.locator("#logo-vista").waitFor({ state: "hidden" });
+  await guardar.click();
+  await page.locator('#form-logo [data-error="imagen"]').waitFor();
+
+  // Vista previa antes de guardar, y después encabeza el menú
+  const punto = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.setInputFiles("#logo-archivo", { name: "logo.png", mimeType: "image/png", buffer: punto });
+  await page.waitForFunction(() => document.getElementById("logo-vista").src.startsWith("blob:") && document.getElementById("logo-vista").naturalWidth);
+  await guardar.click();
+  await page.waitForFunction(() => document.getElementById("logo-vista").src.includes("/archivos/negocio/"));
+  assert(await guardar.isDisabled());
+  await page.goto("/ventas");
+  assert(await page.locator("#lateral .logo-negocio").evaluate((el) => el.complete && el.naturalWidth > 0));
+  assert.match(await page.locator("#lateral .marca").innerText(), /Comercio de Prueba\s+Aemi Control de Stock/);
+
+  await page.goto("/configuracion");
+  page.on("dialog", (d) => d.accept());
+  await page.click("#logo-quitar");
+  await page.locator("#logo-quitar").waitFor({ state: "hidden" });
+  await page.goto("/ventas");
+  assert.equal(await page.locator("#lateral .marca-nombre").innerText(), "Aemi");
+}
+
 try {
   await Promise.all([tema(ESCRITORIO), tema(CELULAR), menu(), iconos()]);
+  await logo(); // al final: cambia el menú de todos
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

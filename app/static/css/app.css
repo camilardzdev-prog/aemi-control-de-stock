@@ -58,6 +58,63 @@
   color: var(--color-texto-suave);
 }
 
+/* Logo de cada negocio, sobre blanco para que se lea en los dos temas. */
+.logo-negocio {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-m);
+  background: #fff;
+  object-fit: contain;
+}
+
+.marca-negocio {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.logo-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4);
+  margin-top: var(--espacio-5);
+  padding-top: var(--espacio-5);
+  border-top: 1px solid var(--color-borde);
+}
+
+.logo-editor .campo {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.logo-editor .logo-negocio {
+  width: 88px;
+  height: 88px;
+}
+
+.campo input[type="file"] {
+  padding: 8px var(--espacio-3);
+}
+
+.campo input[type="file"]::file-selector-button {
+  min-height: 28px;
+  margin-right: var(--espacio-3);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-s);
+  background: var(--color-superficie-2);
+  color: var(--color-texto);
+  font: inherit;
+  cursor: pointer;
+}
+
 .menu {
   display: grid;
   gap: 2px;
@@ -592,6 +649,10 @@
   max-width: 80ch;
   font-size: var(--texto-chico);
   color: var(--color-texto-suave);
+}
+
+.tarjeta > .ayuda:has(+ form, + .grilla-2) {
+  margin-bottom: var(--espacio-4);
 }
 
 .total-grande {

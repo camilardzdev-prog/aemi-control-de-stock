@@ -20,7 +20,16 @@ from app.models import Auditoria, Usuario
 from app.schemas import Dinero, EsquemaBase, cargar
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
-from app.services import avisos, correo, negocio, politicas, resumen_diario, retencion, stock
+from app.services import (
+    avisos,
+    correo,
+    imagenes,
+    negocio,
+    politicas,
+    resumen_diario,
+    retencion,
+    stock,
+)
 from app.services.catalogo import patron_like
 from app.services.transacciones import ejecutar_transaccion
 
@@ -284,6 +293,36 @@ def negocio_ver():
 def negocio_guardar(payload, session):
     datos = cargar(NegocioEsquema(), payload)
     return 200, negocio.actualizar_negocio(session, datos, actor_id=usuario_actual_id())
+
+
+def _cambiar_logo(relativo: str | None):
+    """Vincula el logo nuevo y recién después borra el anterior."""
+    try:
+        anterior = ejecutar_transaccion(
+            lambda s: negocio.asignar_logo(s, relativo, actor_id=usuario_actual_id())
+        )
+    except Exception:
+        imagenes.eliminar(relativo)  # la base no cambió: no debe quedar un archivo huérfano
+        raise
+    imagenes.eliminar(anterior)
+    return ok({"logo_url": imagenes.url_publica(relativo)})
+
+
+@bp.post("/configuracion/negocio/logo")
+@requiere_permiso("configuracion.administrar")
+def negocio_logo_subir():
+    """multipart/form-data con el campo ``imagen``. Reemplaza el logo anterior."""
+    archivo = request.files.get("imagen")
+    if archivo is None:
+        raise ValidacionError(details={"campos": {"imagen": ["Adjuntá una imagen."]}})
+    contenido = imagenes.procesar(archivo.read(), lado=imagenes.LADO_LOGO)
+    return _cambiar_logo(imagenes.guardar(contenido, "negocio"))
+
+
+@bp.delete("/configuracion/negocio/logo")
+@requiere_permiso("configuracion.administrar")
+def negocio_logo_quitar():
+    return _cambiar_logo(None)
 
 
 @bp.put("/configuracion/moneda")
