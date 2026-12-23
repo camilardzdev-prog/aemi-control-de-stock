@@ -1,11 +1,13 @@
 # Aemi Control de Stock
 
+**Español** · [English](README.en.md)
+
 Sistema web de stock, ventas y cuentas corrientes para comercios chicos y medianos. Se instala en
 el equipo del negocio, con su propia base de datos.
 
 > **Proyecto de portafolio.** Los datos y las capturas son ficticios, y todavía no se usa en un
 > negocio real. Se puede leer, instalar y probar para evaluarlo; cualquier otro uso requiere
-> autorización ([LICENSE](LICENSE)). [Summary in English](#in-english).
+> autorización ([LICENSE](LICENSE)).
 
 ![Pantalla de Ventas con tres productos y el total](docs/capturas/ventas.png)
 
@@ -21,6 +23,16 @@ cambió y las ventas a crédito se anotan aparte. Acá:
 - Los informes muestran qué se vende, cuánto deja y qué hay que reponer.
 
 La [presentación](docs/PRESENTACION.md) recorre las tareas, los roles y las decisiones técnicas.
+
+## Mi rol
+
+Donde vivo, muchos negocios necesitan un sistema de gestión seguro. De ahí salió la idea: que un comercio o un mayorista pueda llevar el stock, las ventas, los pedidos y las cuentas de sus clientes en un solo lugar.
+
+Yo definí qué tenía que hacer y qué iba primero. Para mí lo más importante era que una venta no se cobrara dos veces, que el stock siempre cerrara y que los respaldos sirvieran de verdad. Después me enfoqué en que fuera cómodo de usar, sobre todo para vender desde el celular.
+
+Probándolo encontré un error que las pruebas no detectaban: si se cortaba la conexión, el botón "Reintentar" recuperaba el gráfico, pero el resto del panel seguía con error. Ahora un solo reintento recupera todo.
+
+Busco trabajo como desarrolladora full stack junior, y este proyecto muestra cómo trabajo y cómo resuelvo problemas. Si tenés poco tiempo, empezá por los [casos resueltos](docs/CASOS.md) y después mirá la pantalla de Ventas.
 
 ## Tecnologías
 
@@ -98,12 +110,15 @@ Sin MySQL o sin navegador, esas pruebas figuran como omitidas.
 - El servidor corre en un solo proceso, porque parte del límite de intentos se guarda en memoria.
 - Fuera de la red local necesita un proxy con HTTPS.
 
-## In English
+## Licencia
 
-Inventory, sales and customer-credit system for small businesses, installed on their own computer.
-This is a portfolio project: all data is fictitious and no business uses it yet. You may read,
-install and run it to evaluate it; any other use needs written permission ([LICENSE](LICENSE)).
+Todos los derechos reservados. Se puede leer, instalar y ejecutar para evaluarlo. Ver
+[LICENSE](LICENSE).
 
-Stock is an append-only ledger enforced by database triggers, writes are idempotent so retrying a
-sale never duplicates it, and money is exact decimal. Tests run against a real MySQL server and a
-real browser.
+## Próximas mejoras
+
+Todavía no están hechas:
+
+- Interfaz en español e inglés, con selector de idioma. Hoy está solo en español.
+- Pruebas de navegador y medición de cobertura en GitHub Actions.
+- Un video corto con el recorrido de una venta.

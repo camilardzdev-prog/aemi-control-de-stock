@@ -15,6 +15,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   referencia pública.
 - README más corto: problema, tecnologías, casos, instalación, pruebas y límites. El detalle pasó
   a `docs/ARQUITECTURA.md`.
+- README y casos también en inglés: `README.en.md` y `docs/CASOS.en.md`.
 - Capturas nuevas, con ventas ficticias de dos meses e ilustraciones hechas para el proyecto.
 
 ### Instalación y entrega

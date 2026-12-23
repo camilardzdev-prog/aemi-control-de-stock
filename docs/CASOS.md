@@ -1,5 +1,7 @@
 # Cuatro problemas resueltos
 
+**Español** · [English](CASOS.en.md)
+
 Problemas que se detectaron en este proyecto durante su revisión y sus pruebas, no en un negocio
 en funcionamiento. Los ejemplos y las mediciones usan datos ficticios.
 
