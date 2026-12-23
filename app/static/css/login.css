@@ -1,7 +1,7 @@
 .pagina-login {
   background:
-    radial-gradient(900px 520px at 12% -10%, rgba(162, 115, 222, 0.22), transparent 60%),
-    radial-gradient(700px 480px at 110% 110%, rgba(199, 155, 240, 0.14), transparent 60%),
+    radial-gradient(900px 520px at 12% -10%, var(--brillo-login-1), transparent 60%),
+    radial-gradient(700px 480px at 110% 110%, var(--brillo-login-2), transparent 60%),
     var(--color-fondo);
 }
 
@@ -18,7 +18,7 @@
   padding: var(--espacio-6);
   border: 1px solid var(--color-borde);
   border-radius: var(--radio-xl);
-  background: linear-gradient(180deg, rgba(37, 30, 49, 0.92), rgba(29, 23, 39, 0.92));
+  background: var(--fondo-tarjeta);
   box-shadow: var(--sombra-tarjeta);
 }
 
@@ -42,7 +42,7 @@
 }
 
 .marca-sub {
-  font-size: 13px;
+  font-size: var(--texto-chico);
   color: var(--color-texto-suave);
 }
 
@@ -59,7 +59,7 @@
 
 .login-pie {
   text-align: center;
-  font-size: 13px;
+  font-size: var(--texto-chico);
   color: var(--color-texto-tenue);
 }
 

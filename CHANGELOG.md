@@ -24,8 +24,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   volver a pedir lo que sí cargó; antes cada bloque se recuperaba por separado. También repone
   las listas de categorías y proveedores, que quedaban vacías sin aviso. En Configuración los
   formularios esperan los datos guardados: ya no se pueden enviar vacíos después de un corte.
-- **Contraste**: textos de ayuda, bordes de campos y foco alcanzan WCAG 2.2 AA. La letra más
-  chica pasa a 13 px.
+- **Contraste**: textos de ayuda, bordes de campos y foco alcanzan WCAG 2.2 AA.
 - **Escritorio**: Ventas y Pedidos ponen el carrito y el cobro al lado del buscador; el total y
   el botón de confirmar quedan a la vista aunque haya muchos productos. Ventas suma una guía
   breve de uso, que deja su lugar a los resultados de la búsqueda.
@@ -36,6 +35,11 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - **Cobro en el celular**: con productos cargados, la cantidad, el total y el botón de confirmar
   quedan fijos sobre la barra de navegación en Ventas, Pedidos y Compras. Si falta un dato, el
   botón lleva hasta el campo.
+- **Modo claro** opcional, con el botón del encabezado. El oscuro violeta sigue siendo el
+  predeterminado; cada dispositivo recuerda el suyo. Los dos cumplen WCAG 2.2 AA.
+- **Menú lateral** que se contrae en computadora: quedan los iconos, con su nombre al pasar el
+  mouse o llegar con el teclado, y el contenido usa el lugar.
+- Textos un punto más grandes, con una escala única en `tokens.css`, e iconos en los indicadores.
 - El carrito de Ventas, Pedidos y Compras muestra la **foto** de cada producto, o un dibujo si no
   tiene.
 

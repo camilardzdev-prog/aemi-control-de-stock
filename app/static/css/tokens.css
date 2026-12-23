@@ -1,5 +1,8 @@
-/* Tokens de diseño de Aemi Control de Stock (tema oscuro violeta). */
+/* Tokens de diseño de Aemi Control de Stock. El tema oscuro violeta es el predeterminado; el
+   claro cambia solo los colores (al final). Lo elige cada dispositivo: js/apariencia.js. */
 :root {
+  color-scheme: dark;
+
   --color-fondo: #120e19;
   --color-fondo-2: #17121f;
   --color-superficie: #1d1727;
@@ -16,11 +19,28 @@
   --color-primario-fuerte: #9a66d6;
   --color-primario-suave: rgba(182, 138, 230, 0.16);
   --gradiente-primario: linear-gradient(135deg, #a273de 0%, #c79bf0 100%);
+  --color-sobre-primario: #1a1024;
 
   --color-exito: #63d6a0;
   --color-alerta: #f2c86b;
   --color-peligro: #ec6f8d;
-  --color-peligro-suave: rgba(236, 111, 141, 0.12);
+  --color-peligro-texto: #ffb3c4;
+  --color-peligro-borde: rgba(236, 111, 141, 0.5);
+  --color-peligro-suave: rgba(236, 111, 141, 0.16);
+  --color-alerta-suave: rgba(242, 200, 107, 0.16);
+  --color-exito-suave: rgba(99, 214, 160, 0.14);
+  --color-exito-borde: rgba(99, 214, 160, 0.5);
+
+  --fondo-tarjeta: linear-gradient(180deg, rgba(37, 30, 49, 0.9), rgba(29, 23, 39, 0.9));
+  --fondo-destacado: linear-gradient(135deg, rgba(182, 138, 230, 0.2), rgba(29, 23, 39, 0.9));
+  --fondo-lateral: linear-gradient(180deg, #17121f 0%, #120e19 100%);
+  --fondo-superior: rgba(18, 14, 25, 0.92);
+  --fondo-velo: rgba(6, 4, 10, 0.65);
+  --brillo-login-1: rgba(162, 115, 222, 0.22);
+  --brillo-login-2: rgba(199, 155, 240, 0.14);
+  --logo-claro: #f2e6ff;
+  --logo-medio: #d9c2f5;
+  --logo-fuerte: #b68ae6;
 
   --radio-s: 8px;
   --radio-m: 12px;
@@ -32,6 +52,12 @@
 
   --alto-barra: 0px; /* barra inferior del celular */
   --alto-cobro: 0px; /* total y botón fijos del celular, con productos cargados */
+
+  /* Escala de textos: ninguno baja de 13 px, reservado para rótulos cortos. */
+  --texto-mini: 13px; /* encabezados de tabla, barra inferior, ejes, contadores */
+  --texto-chico: 14px; /* ayudas, rótulos de campos, insignias */
+  --texto-medio: 15px; /* tablas y listas */
+  --texto-base: 16px;
 
   --fuente: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --fuente-titulo: Georgia, "Times New Roman", serif;
@@ -45,4 +71,49 @@
   --espacio-7: 48px;
 
   --transicion: 160ms ease;
+}
+
+:root[data-tema="claro"] {
+  color-scheme: light;
+
+  --color-fondo: #f5f1fa;
+  --color-fondo-2: #faf8fd;
+  --color-superficie: #ffffff;
+  --color-superficie-2: #eee8f6;
+  --color-borde: #dcd2ea;
+  --color-borde-campo: #83759a;
+  --color-borde-fuerte: #6a5c82;
+
+  --color-texto: #221932;
+  --color-texto-suave: #55486a;
+  --color-texto-tenue: #665a7a;
+
+  --color-primario: #7236b8;
+  --color-primario-fuerte: #8a4fd0;
+  --color-primario-suave: rgba(114, 54, 184, 0.12);
+  --gradiente-primario: linear-gradient(135deg, #6a30ae 0%, #8548cb 100%);
+  --color-sobre-primario: #ffffff;
+
+  --color-exito: #0f6b44;
+  --color-alerta: #7a5200;
+  --color-peligro: #ad2047;
+  --color-peligro-texto: #9c1a3e;
+  --color-peligro-borde: rgba(173, 32, 71, 0.55);
+  --color-peligro-suave: rgba(173, 32, 71, 0.1);
+  --color-alerta-suave: rgba(190, 130, 0, 0.16);
+  --color-exito-suave: rgba(15, 107, 68, 0.12);
+  --color-exito-borde: rgba(15, 107, 68, 0.5);
+
+  --fondo-tarjeta: linear-gradient(180deg, #ffffff, #fdfcff);
+  --fondo-destacado: linear-gradient(135deg, #e6d8f7, #ffffff);
+  --fondo-lateral: linear-gradient(180deg, #ffffff 0%, #faf7fd 100%);
+  --fondo-superior: rgba(255, 255, 255, 0.94);
+  --fondo-velo: rgba(34, 25, 50, 0.5);
+  --brillo-login-1: rgba(138, 79, 208, 0.2);
+  --brillo-login-2: rgba(138, 79, 208, 0.12);
+  --logo-claro: #a273de;
+  --logo-medio: #8a4fd0;
+  --logo-fuerte: #6a30ae;
+
+  --sombra-tarjeta: 0 18px 48px rgba(60, 35, 95, 0.18);
 }

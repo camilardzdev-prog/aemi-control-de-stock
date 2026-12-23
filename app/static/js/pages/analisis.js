@@ -30,11 +30,11 @@ function cargarVentas() {
   zonas.kpis(async (signal) => {
     const d = await datos(signal);
     const t = d.actual.totales;
-    return tablero(indicador(dinero(t.importe_total), "Ventas del período", variacion(d.variaciones.importe_pct)), [
-      indicador(numero(t.cantidad_ventas), "Ventas confirmadas", variacion(d.variaciones.ventas_pct)),
-      indicador(dinero(t.ticket_promedio), "Ticket promedio", variacion(d.variaciones.ticket_pct)),
+    return tablero(indicador("dinero", dinero(t.importe_total), "Ventas del período", variacion(d.variaciones.importe_pct)), [
+      indicador("ventas", numero(t.cantidad_ventas), "Ventas confirmadas", variacion(d.variaciones.ventas_pct)),
+      indicador("ticket", dinero(t.ticket_promedio), "Ticket promedio", variacion(d.variaciones.ticket_pct)),
       ...(verCostos && t.margen !== undefined
-        ? [indicador(dinero(t.margen), `Margen bruto${t.margen_porcentaje ? ` (${t.margen_porcentaje.replace(".", ",")} %)` : ""}`, variacion(d.variaciones.margen_pct))]
+        ? [indicador("margen", dinero(t.margen), `Margen bruto${t.margen_porcentaje ? ` (${t.margen_porcentaje.replace(".", ",")} %)` : ""}`, variacion(d.variaciones.margen_pct))]
         : []),
     ]);
   });

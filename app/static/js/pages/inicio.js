@@ -13,16 +13,16 @@ const zonas = Object.fromEntries(["kpis", "grafico", "vendidos", "alertas", "mov
   .map(([id, zona]) => [id, cargador(zona)]));
 
 function indicadores({ stock, ventas }) {
-  const unidades = indicador(numero(stock.unidades_disponibles), "Unidades disponibles");
-  const productos = indicador(numero(stock.productos_activos), "Productos activos");
+  const unidades = indicador("unidades", numero(stock.unidades_disponibles), "Unidades disponibles");
+  const productos = indicador("producto", numero(stock.productos_activos), "Productos activos");
   const secundarios = [
-    indicador(numero(stock.variantes_stock_bajo), "Con stock bajo"),
-    indicador(numero(stock.variantes_agotadas), "Agotados"),
+    indicador("alerta", numero(stock.variantes_stock_bajo), "Con stock bajo"),
+    indicador("agotado", numero(stock.variantes_agotadas), "Agotados"),
   ];
-  if (stock.valor_inventario_costo !== undefined) secundarios.push(indicador(dinero(stock.valor_inventario_costo), "Valor del inventario (costo)"));
+  if (stock.valor_inventario_costo !== undefined) secundarios.push(indicador("inventario", dinero(stock.valor_inventario_costo), "Valor del inventario (costo)"));
   if (!ventas) return tablero(unidades, [productos, ...secundarios]);
   return tablero(
-    indicador(dinero(ventas.importe_total), `Ventas · ${periodo.selectedOptions[0].text.toLowerCase()}`, [
+    indicador("dinero", dinero(ventas.importe_total), `Ventas · ${periodo.selectedOptions[0].text.toLowerCase()}`, [
       variacion(ventas.variacion_importe_pct),
       h("div", { class: "kpi-comparacion", text: `${numero(ventas.cantidad_ventas)} venta(s) · ticket promedio ${dinero(ventas.ticket_promedio)}` }),
     ]),

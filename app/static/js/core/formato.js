@@ -19,7 +19,8 @@ export const dinero = (valor) => {
 /** Importe abreviado ("$ 80 mil"): solo para los ejes de los gráficos. */
 export const dineroCorto = (valor) => formatoCorto.format(valor);
 export const numero = (valor) => (valor === null || valor === undefined ? "—" : formatoNumero.format(Number(valor)));
-export const fechaHora = (iso) => (iso ? formatoFecha.format(new Date(iso)) : "—");
+// Los espacios de "11:28 a. m." son duros: en una columna angosta se parte entre la fecha y la hora.
+export const fechaHora = (iso) => (iso ? formatoFecha.format(new Date(iso)).replace(/\s(?=[ap]\.)|(?<=[ap]\.)\s/g, "\u00a0") : "—");
 
 /** h("div", {class: "x", text: "hola"}, ...hijos) */
 export function h(etiqueta, atributos = {}, ...hijos) {

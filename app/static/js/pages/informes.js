@@ -36,11 +36,11 @@ function cargar() {
   cargarKpis(async (signal) => {
     const { data: ventas } = await api("GET", `/api/v1/informes/ventas?${consulta(p)}`, { signal });
     const t = ventas.totales;
-    return tablero(indicador(dinero(t.importe_total), "Importe total"), [
-      indicador(numero(t.cantidad_ventas), "Ventas confirmadas"),
-      indicador(dinero(t.ticket_promedio), "Ticket promedio"),
-      ...(t.margen !== undefined ? [indicador(dinero(t.margen), "Margen")] : []),
-      indicador(numero(ventas.anuladas.cantidad_ventas), "Anuladas"),
+    return tablero(indicador("dinero", dinero(t.importe_total), "Importe total"), [
+      indicador("ventas", numero(t.cantidad_ventas), "Ventas confirmadas"),
+      indicador("ticket", dinero(t.ticket_promedio), "Ticket promedio"),
+      ...(t.margen !== undefined ? [indicador("margen", dinero(t.margen), "Margen")] : []),
+      indicador("anulada", numero(ventas.anuladas.cantidad_ventas), "Anuladas"),
     ]);
   });
   cargarVendidos(async (signal) => {

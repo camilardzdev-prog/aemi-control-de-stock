@@ -21,10 +21,12 @@
   <div class="principal" id="principal">
     <header class="superior">
       <button type="button" class="boton-icono abrir-menu" id="abrir-menu" aria-controls="lateral" aria-expanded="false" aria-label="Abrir menú">{{ icono("menu") }}</button>
+      <button type="button" class="boton-icono contraer-menu" id="contraer-menu" aria-controls="lateral" aria-expanded="true" aria-label="Menú lateral" title="Contraer menú">{{ icono("menu") }}</button>
       <h1>{% block titulo_pagina %}{% endblock %}</h1>
       <div class="usuario">
         <div class="usuario-datos"><div>{{ usuario.nombre }}</div><div class="usuario-rol">{{ etiqueta_rol }}</div></div>
         <span class="avatar" aria-hidden="true">{{ usuario.nombre[:1]|upper }}</span>
+        <button type="button" class="boton-icono" id="boton-tema" aria-pressed="false" aria-label="Modo claro" title="Modo claro">{{ icono("sol") }}</button>
         <button type="button" class="boton-icono" id="boton-salir" aria-label="Cerrar sesión" title="Cerrar sesión">{{ icono("salir") }}</button>
       </div>
     </header>

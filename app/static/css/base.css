@@ -14,7 +14,7 @@ body {
   background: var(--color-fondo);
   color: var(--color-texto);
   font-family: var(--fuente);
-  font-size: 15px;
+  font-size: var(--texto-base);
   line-height: 1.5;
 }
 
@@ -55,7 +55,7 @@ a {
 }
 
 .campo label {
-  font-size: 13px;
+  font-size: var(--texto-chico);
   font-weight: 600;
   color: var(--color-texto-suave);
 }
@@ -92,7 +92,7 @@ a {
 }
 
 .campo-error {
-  font-size: 13px;
+  font-size: var(--texto-chico);
   color: var(--color-peligro);
 }
 
@@ -135,7 +135,7 @@ a {
 
 .boton-primario {
   background: var(--gradiente-primario);
-  color: #1a1024;
+  color: var(--color-sobre-primario);
 }
 
 .boton-primario:hover:not(:disabled) {
@@ -183,13 +183,13 @@ a {
 .alerta {
   padding: var(--espacio-3) var(--espacio-4);
   border-radius: var(--radio-m);
-  font-size: 14px;
+  font-size: var(--texto-medio);
 }
 
 .alerta-error {
   background: var(--color-peligro-suave);
-  border: 1px solid rgba(236, 111, 141, 0.35);
-  color: #ffc9d6;
+  border: 1px solid var(--color-peligro-borde);
+  color: var(--color-peligro-texto);
 }
 
 .toasts {
@@ -215,11 +215,11 @@ a {
 }
 
 .toast-exito {
-  border-color: rgba(99, 214, 160, 0.5);
+  border-color: var(--color-exito-borde);
 }
 
 .toast-error {
-  border-color: rgba(236, 111, 141, 0.5);
+  border-color: var(--color-peligro-borde);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -227,6 +227,11 @@ a {
     transition: none !important;
   }
 }
+
+/* ---- Logo del producto --------------------------------------------------- */
+.logo-claro { stop-color: var(--logo-claro); }
+.logo-fuerte { stop-color: var(--logo-fuerte); }
+.logo-medio { fill: var(--logo-medio); }
 
 .sr-solo {
   position: absolute;
