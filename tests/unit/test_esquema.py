@@ -18,7 +18,7 @@ from sqlalchemy.schema import CreateTable
 
 import app.models  # noqa: F401
 from app.extensions import db
-from app.services import esquema
+from app.services import esquema, verificacion
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -167,3 +167,23 @@ def test_secuencias_base(sql_migracion):
 def test_migracion_no_contiene_datos_de_prueba(sql_migracion):
     inserts = re.findall(r"INSERT INTO (\w+)", sql_migracion)
     assert set(inserts) <= {"secuencias", "alembic_version"}
+
+
+@pytest.mark.parametrize(
+    ("faltantes", "verificado"),
+    [(["cobros: falta SELECT", "ventas: falta INSERT"], False), (["ventas: falta INSERT"], True)],
+)
+def test_una_tabla_oculta_por_permisos_no_se_da_por_inexistente(monkeypatch, faltantes, verificado):
+    monkeypatch.setattr(esquema, "tablas_faltantes", lambda _conexion: ["cobros"])
+    chequeo = verificacion._chequear_tablas(None, faltantes)
+    assert not chequeo.ok and chequeo.verificado is verificado and "cobros" in chequeo.detalle
+
+
+@pytest.mark.parametrize("atributos", [{}, {"connection": object()}])
+def test_una_prueba_sin_base_propia_no_migra_la_instalacion(monkeypatch, atributos):
+    monkeypatch.setenv("APP_ENV", "testing")
+    monkeypatch.setattr("sqlalchemy.create_engine", lambda *_a, **_k: pytest.fail("se conectó"))
+    cfg = Config(str(RAIZ / "alembic.ini"))
+    cfg.attributes.update(configurar_logging=False, **atributos)
+    with pytest.raises(SystemExit, match="No se tocó la base"):
+        command.upgrade(cfg, "head")

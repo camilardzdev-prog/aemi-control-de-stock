@@ -170,6 +170,12 @@ def validar(archivo: Path) -> str:
         raise RespaldoError("Falta el cierre de mysqldump: está incompleto. No uses este respaldo.")
     faltan = sorted(TABLAS_ESPERADAS - tablas)
     if faltan:
+        actual = esquema.version_esperada()
+        if version and version != actual:
+            raise RespaldoError(
+                f"Es del esquema {version} y el sistema usa el {actual}: le faltan las tablas "
+                "que se agregaron después. Hacé uno nuevo con `flask stock backup`."
+            )
         raise RespaldoError("Faltan tablas en el respaldo: " + ", ".join(faltan))
     problemas = esquema.diferencias_de_triggers(triggers)
     if problemas:

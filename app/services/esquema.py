@@ -41,6 +41,16 @@ TRIGGERS: dict[str, tuple[str, str, str]] = {
 }
 
 
+def version_esperada() -> str | None:
+    """Última migración incluida en el código."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from app.config import PROJECT_ROOT
+
+    return ScriptDirectory.from_config(Config(str(PROJECT_ROOT / "alembic.ini"))).get_current_head()
+
+
 def tablas_faltantes(conexion: Connection) -> list[str]:
     presentes = conexion.scalars(
         text("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")

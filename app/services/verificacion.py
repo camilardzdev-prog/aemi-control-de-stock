@@ -43,15 +43,6 @@ class Chequeo:
         return "SIN VERIFICAR" if not self.verificado else "OK" if self.ok else "FALLA"
 
 
-def version_esperada() -> str | None:
-    from alembic.config import Config
-    from alembic.script import ScriptDirectory
-
-    from app.config import PROJECT_ROOT
-
-    return ScriptDirectory.from_config(Config(str(PROJECT_ROOT / "alembic.ini"))).get_current_head()
-
-
 def privilegios_excesivos(grants: list[str]) -> list[str]:
     """Privilegios de la cuenta de la app que exceden el mínimo esperado."""
     problemas = []
@@ -144,8 +135,20 @@ def permisos_faltantes_app(conexion) -> list[str]:
     return privilegios_faltantes(grants, base, permisos_esperados())
 
 
-def _chequear_tablas(conexion) -> Chequeo:
+def _chequear_tablas(conexion, faltantes: list[str]) -> Chequeo:
+    """MySQL oculta las tablas sobre las que la cuenta no tiene permisos: no verla no prueba
+    que falte."""
     faltan = esquema.tablas_faltantes(conexion)
+    sin_permiso = {problema.split(":")[0] for problema in faltantes}
+    if faltan and sin_permiso.issuperset(faltan):
+        return Chequeo(
+            "tablas",
+            False,
+            "la cuenta de la aplicación no tiene permisos para ver "
+            + ", ".join(faltan)
+            + " (ver permisos_app)",
+            verificado=False,
+        )
     return Chequeo(
         "tablas",
         not faltan,
@@ -243,7 +246,7 @@ def ejecutar_chequeos() -> list[Chequeo]:
     with conexion:
         chequeos.append(Chequeo("conexion", True, "MySQL responde"))
 
-        esperada = version_esperada()
+        esperada = esquema.version_esperada()
         try:
             aplicada = conexion.execute(text("SELECT version_num FROM alembic_version")).scalar()
         except SQLAlchemyError:
@@ -259,60 +262,68 @@ def ejecutar_chequeos() -> list[Chequeo]:
         if aplicada != esperada:
             return chequeos
 
-        tablas = _chequear_tablas(conexion)
+        faltantes = permisos_faltantes_app(conexion)
+        tablas = _chequear_tablas(conexion, faltantes)
         chequeos.append(tablas)
         chequeos.append(_chequear_triggers(conexion))
-        if not tablas.ok:
-            return chequeos
-
-        instalado = conexion.execute(
-            text("SELECT COUNT(*) FROM configuracion WHERE clave = 'instalacion'")
-        ).scalar()
-        admins = conexion.execute(
-            text("SELECT COUNT(*) FROM usuarios WHERE rol = 'admin' AND activo = 1")
-        ).scalar()
-        chequeos.append(
-            Chequeo(
-                "instalacion",
-                bool(instalado and admins),
-                f"{admins} administrador(es) activo(s)"
-                if instalado
-                else "no instalado -> ejecutar `flask stock instalar`",
-            )
-        )
-
-        resultado = conciliacion.verificar(conexion)
-        descuadres = len(resultado["saldos_descuadrados"]) + len(resultado["cadena_rota"])
-        chequeos.append(
-            Chequeo(
-                "conciliacion_stock",
-                descuadres == 0,
-                "stock = suma de movimientos en todas las variantes"
-                if descuadres == 0
-                else f"{descuadres} diferencia(s) detectada(s)",
-            )
-        )
-
+        if tablas.ok:
+            chequeos += _chequear_datos(conexion)
         chequeos.append(_chequear_respaldo())
+        chequeos += _chequear_permisos(conexion, faltantes)
+    return chequeos
 
-        grants = [fila[0] for fila in conexion.execute(text("SHOW GRANTS"))]
-        excesos = privilegios_excesivos(grants)
-        chequeos.append(
-            Chequeo(
-                "privilegios_app",
-                not excesos,
-                "mínimo privilegio" if not excesos else "; ".join(excesos),
-            )
+
+def _chequear_datos(conexion) -> list[Chequeo]:
+    chequeos = []
+    instalado = conexion.execute(
+        text("SELECT COUNT(*) FROM configuracion WHERE clave = 'instalacion'")
+    ).scalar()
+    admins = conexion.execute(
+        text("SELECT COUNT(*) FROM usuarios WHERE rol = 'admin' AND activo = 1")
+    ).scalar()
+    chequeos.append(
+        Chequeo(
+            "instalacion",
+            bool(instalado and admins),
+            f"{admins} administrador(es) activo(s)"
+            if instalado
+            else "no instalado -> ejecutar `flask stock instalar`",
         )
-        faltantes = permisos_faltantes_app(conexion)
-        chequeos.append(
-            Chequeo(
-                "permisos_app",
-                not faltantes,
-                "completos según sql/grants_app.sql.template"
-                if not faltantes
-                else "; ".join(faltantes)
-                + " -> ejecutar sql/grants_app.sql.template como administrador de MySQL",
-            )
+    )
+
+    resultado = conciliacion.verificar(conexion)
+    descuadres = len(resultado["saldos_descuadrados"]) + len(resultado["cadena_rota"])
+    chequeos.append(
+        Chequeo(
+            "conciliacion_stock",
+            descuadres == 0,
+            "stock = suma de movimientos en todas las variantes"
+            if descuadres == 0
+            else f"{descuadres} diferencia(s) detectada(s)",
         )
+    )
+    return chequeos
+
+
+def _chequear_permisos(conexion, faltantes: list[str]) -> list[Chequeo]:
+    chequeos = []
+    grants = [fila[0] for fila in conexion.execute(text("SHOW GRANTS"))]
+    excesos = privilegios_excesivos(grants)
+    chequeos.append(
+        Chequeo(
+            "privilegios_app",
+            not excesos,
+            "mínimo privilegio" if not excesos else "; ".join(excesos),
+        )
+    )
+    chequeos.append(
+        Chequeo(
+            "permisos_app",
+            not faltantes,
+            "completos según sql/grants_app.sql.template"
+            if not faltantes
+            else "; ".join(faltantes)
+            + " -> ejecutar sql/grants_app.sql.template como administrador de MySQL",
+        )
+    )
     return chequeos

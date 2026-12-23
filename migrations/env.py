@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -45,6 +46,13 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     url = config.attributes.get("url")
     if url is None:
+        # Un ``connection`` se ignoraría y se migraría la base de instance/.env. Lo mismo
+        # pasaría en una prueba que se olvidó de indicar su base temporal.
+        if "connection" in config.attributes or os.environ.get("APP_ENV") == "testing":
+            raise SystemExit(
+                "No se puede migrar: indicá la base en cfg.attributes['url']. "
+                "No se tocó la base de la instalación."
+            )
         try:
             url = build_db_url("migrator")
         except ConfigError as exc:

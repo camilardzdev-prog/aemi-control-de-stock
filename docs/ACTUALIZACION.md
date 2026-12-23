@@ -18,9 +18,11 @@ se conservan.
    ```
    Si el `CHANGELOG.md` indica tablas nuevas, volvé a ejecutar
    `sql/grants_app.sql.template` como administrador de MySQL (es seguro repetirlo).
-6. Verificá: `flask stock verificar` (todo en OK). El chequeo `permisos_app` falla si
+6. Verificá: `flask stock verificar` (todo en OK, salvo `ultimo_respaldo` si hubo migraciones). El chequeo `permisos_app` falla si
    quedó alguna tabla sin los permisos de `sql/grants_app.sql.template`.
-7. Iniciá el sistema y comprobá el inicio de sesión.
+7. Si hubo migraciones, hacé un respaldo nuevo (`flask stock backup`): el anterior corresponde
+   al esquema viejo y `flask stock verificar` lo marca como falla.
+8. Iniciá el sistema y comprobá el inicio de sesión.
 
 ## Volver atrás
 

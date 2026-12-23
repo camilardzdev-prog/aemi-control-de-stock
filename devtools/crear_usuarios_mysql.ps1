@@ -11,6 +11,7 @@ Pasos:
   -Paso usuarios    (antes de migrar) sql\grants.sql.template + devtools\cuenta_tests.sql.template
                     + sincroniza contraseñas con instance\.env + habilita triggers con binlog activo.
   -Paso grants_app  (despues de `flask stock migrar`) sql\grants_app.sql.template
+                    Es seguro repetirlo. Al terminar corre `flask stock verificar`.
 
 Uso:
   powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso usuarios
@@ -19,11 +20,13 @@ Uso:
 param(
     [Parameter(Mandatory = $true)][ValidateSet('usuarios', 'grants_app')][string]$Paso,
     [string]$AdminUser = 'root',
-    [string]$MysqlBin = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
+    [string]$MysqlBin = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe',
+    [string]$Flask
 )
 $ErrorActionPreference = 'Stop'
 
 $raiz = Split-Path -Parent $PSScriptRoot
+if (-not $Flask) { $Flask = Join-Path $raiz '.venv\Scripts\flask.exe' }
 $envFile = Join-Path $raiz 'instance\.env'
 if (-not (Test-Path $envFile)) { throw 'No existe instance\.env (ejecuta primero devtools\crear_env_local.ps1).' }
 if (-not (Test-Path $MysqlBin)) { throw "No se encontro mysql.exe en $MysqlBin" }
@@ -94,4 +97,11 @@ try {
 finally {
     Remove-Item $tmp -Force -ErrorAction SilentlyContinue
     if (Test-Path $tmp) { Write-Host "ATENCION: no se pudo borrar $tmp; borralo a mano." -ForegroundColor Red }
+}
+
+if ($Paso -eq 'grants_app') {
+    Write-Host 'Verificando la instalacion...' -ForegroundColor Cyan
+    Push-Location $raiz
+    try { & $Flask stock verificar } finally { Pop-Location }
+    exit $LASTEXITCODE
 }

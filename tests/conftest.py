@@ -11,6 +11,8 @@ PREFIJOS_ENTORNO = (
     "SECRET_KEY",
     "DEBUG",
     "SESSION_",
+    "LOGIN_",
+    "MAIL_",
     "RATELIMIT_",
     "TRUSTED_PROXY",
     "LOG_LEVEL",

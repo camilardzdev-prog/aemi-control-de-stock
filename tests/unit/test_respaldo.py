@@ -74,3 +74,14 @@ def test_publicacion(tmp_path, monkeypatch, modo):
         with pytest.raises(OSError if modo == "error" else respaldo.RespaldoError):
             respaldo.crear(str(tmp_path))
         assert not list(tmp_path.iterdir())
+
+
+def test_un_respaldo_de_un_esquema_anterior_dice_que_hay_que_renovarlo(tmp_path):
+    archivo = tmp_path / "viejo.sql"
+    archivo.write_text(
+        "CREATE TABLE `ventas` ();\n"
+        "INSERT INTO `alembic_version` VALUES ('0001');\n"
+        "-- Dump completed on 2026"
+    )
+    with pytest.raises(respaldo.RespaldoError, match="esquema 0001 y el sistema usa el .*backup"):
+        respaldo.validar(archivo)
