@@ -20,5 +20,6 @@ CHANGELOG.md
 LICENSE
 README.md
 README.en.md
+SECURITY.md
 !**/__pycache__/**
 !**/*.pyc

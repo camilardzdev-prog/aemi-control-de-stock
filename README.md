@@ -121,6 +121,8 @@ mypy revisa por ahora los módulos de ventas y stock. npm se usa solo para ESLin
 - El servidor corre en un solo proceso, porque parte del límite de intentos se guarda en memoria.
 - Fuera de la red local necesita un proxy con HTTPS.
 
+Para avisar de una vulnerabilidad: [SECURITY](SECURITY.md).
+
 ## Licencia
 
 Todos los derechos reservados. Se puede leer, instalar y ejecutar para evaluarlo. Ver

@@ -34,6 +34,7 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Las pruebas ya no toman la configuración de correo de `instance/.env`.
 
 ### Seguridad
+- `SECURITY.md` explica cómo avisar de una vulnerabilidad en privado.
 - Conocer el email de una persona ya no alcanza para dejarla afuera del sistema: el bloqueo por
   intentos fallidos no se aplica a los navegadores que ya ingresaron a esa cuenta. Los intentos
   desde cualquier otro navegador siguen limitados por cuenta. No requiere migración.

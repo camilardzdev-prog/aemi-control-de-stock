@@ -129,6 +129,8 @@ For now mypy checks the sales and stock modules. npm is only used for ESLint.
 - The server runs in a single process, because part of the attempt limit is kept in memory.
 - Outside the local network it needs a proxy with HTTPS.
 
+To report a vulnerability: [SECURITY](SECURITY.md).
+
 ## License
 
 All rights reserved. You may read, install and run it to evaluate it. See [LICENSE](LICENSE).
