@@ -209,7 +209,7 @@ def avisar_stock() -> None:
     Solo envía si los avisos están activados en la configuración y hay alertas.
     """
     from app.services import avisos
-    from app.services.transacciones import ejecutar_transaccion
+    from app.services.salida_correo import ejecutar_consola
 
     def _tx(session):
         if not avisos.obtener_configuracion(session)["activo"]:
@@ -222,7 +222,7 @@ def avisar_stock() -> None:
     from app.errors import AppError
 
     try:
-        resultado = ejecutar_transaccion(_tx)
+        resultado = ejecutar_consola(_tx)
     except AppError as exc:
         _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
     click.echo(", ".join(f"{k}: {v}" for k, v in resultado.items() if v is not None))
@@ -238,7 +238,7 @@ def probar_correo(para: str) -> None:
     """
     from app.errors import AppError
     from app.services import avisos, correo
-    from app.services.transacciones import ejecutar_transaccion
+    from app.services.salida_correo import ejecutar_consola
 
     estado = correo.estado()
     click.echo(
@@ -249,7 +249,7 @@ def probar_correo(para: str) -> None:
     for advertencia in estado["advertencias"]:
         click.secho(f"Atención: {advertencia}", fg="yellow")
     try:
-        resultado = ejecutar_transaccion(lambda s: avisos.enviar_prueba(s, para, usuario_id=None))
+        resultado = ejecutar_consola(lambda s: avisos.enviar_prueba(s, para, usuario_id=None))
     except AppError as exc:
         _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
     if resultado["enviado"]:
@@ -277,7 +277,7 @@ def resumen_diario_cmd(fecha, forzar: bool) -> None:
     """
     from app.errors import AppError
     from app.services import resumen_diario
-    from app.services.transacciones import ejecutar_transaccion
+    from app.services.salida_correo import ejecutar_consola
 
     def _tx(session):
         if not resumen_diario.obtener_configuracion(session)["activo"]:
@@ -286,7 +286,7 @@ def resumen_diario_cmd(fecha, forzar: bool) -> None:
         return resumen_diario.enviar(session, dia, forzar=forzar)
 
     try:
-        resultado = ejecutar_transaccion(_tx)
+        resultado = ejecutar_consola(_tx)
     except AppError as exc:
         _fallar(f"No se pudo enviar ({exc.code}): {exc.message}")
     if resultado.get("motivo"):

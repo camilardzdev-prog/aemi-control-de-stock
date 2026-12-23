@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.errors import NoEncontradoError, ValidacionError
 from app.models import Configuracion, ProductoProveedor, Proveedor, Usuario
 from app.services import auditoria, correo, informes
+from app.services.salida_correo import Lote
 from app.validacion import normalizar_email
 
 CLAVE = "avisos"
@@ -154,29 +155,32 @@ def vista_previa(mensaje: correo.Mensaje | None) -> dict:
 
 def enviar_y_auditar(
     session: Session, mensaje: correo.Mensaje, *, tipo: str, usuario_id: int | None
-) -> dict:
-    resultado = correo.enviar(mensaje)
-    auditoria.registrar(
-        session,
-        f"aviso.{tipo}",
-        "correo",
-        despues={
-            "asunto": mensaje.asunto,
-            "destinatarios": resultado.destinatarios,
+) -> Lote:
+    def finalizar(session, resultados):
+        [resultado] = resultados
+        auditoria.registrar(
+            session,
+            f"aviso.{tipo}",
+            "correo",
+            despues={
+                "asunto": mensaje.asunto,
+                "destinatarios": resultado.destinatarios,
+                "modo": resultado.modo,
+                "enviado": resultado.enviado,
+            },
+            usuario_id=usuario_id,
+        )
+        return {
             "modo": resultado.modo,
             "enviado": resultado.enviado,
-        },
-        usuario_id=usuario_id,
-    )
-    return {
-        "modo": resultado.modo,
-        "enviado": resultado.enviado,
-        "destinatarios": resultado.destinatarios,
-        "archivo": resultado.archivo,
-    }
+            "destinatarios": resultado.destinatarios,
+            "archivo": resultado.archivo,
+        }
+
+    return Lote([mensaje], finalizar)
 
 
-def enviar_prueba(session: Session, destinatario: str, *, usuario_id: int | None) -> dict:
+def enviar_prueba(session: Session, destinatario: str, *, usuario_id: int | None) -> Lote:
     """Correo de prueba de la configuración (respeta MAIL_MODO y queda en la auditoría)."""
     email = normalizar_email(destinatario)
     if email is None:

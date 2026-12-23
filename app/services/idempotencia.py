@@ -9,7 +9,8 @@ p. ej. un UUID creado al abrir el formulario) y la reenvía en cada reintento.
 - Dos pedidos simultáneos con la misma clave: el segundo espera al primero (bloqueo de
   la clave primaria en InnoDB), su transacción se revierte y devuelve la respuesta guardada.
 
-La operación y el registro de la clave se confirman en la MISMA transacción.
+La operación de base y su clave se confirman juntas. Para correo, se confirma
+primero la reserva y luego se despacha fuera de los reintentos de MySQL.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, ValidacionError
 from app.models import Idempotencia
+from app.services.salida_correo import Lote
 from app.services.transacciones import ejecutar_transaccion
 
 _PATRON_CLAVE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{7,79}$")
@@ -83,6 +85,11 @@ def _resolver_existente(
             "La clave de idempotencia ya se usó con otros datos. Generá una clave nueva.",
             code="clave_idempotencia_reutilizada",
         )
+    if existente.estado_http == 202 and (existente.respuesta or {}).get("reserva_correo"):
+        raise ConflictoError(
+            "Envío en curso o sin confirmación. Verificá la entrega antes de reenviar.",
+            code="correo_pendiente",
+        )
     return ResultadoIdempotente(existente.estado_http, existente.respuesta, repetida=True)
 
 
@@ -97,32 +104,60 @@ def ejecutar_idempotente(
     clave = validar_clave(clave)
     hash_ = hash_payload(payload)
 
-    def _tx(session: Session) -> ResultadoIdempotente:
+    def _tx(session: Session) -> ResultadoIdempotente | Lote:
         existente = session.get(Idempotencia, clave, populate_existing=True)
         if existente is not None:
             return _resolver_existente(
                 existente, usuario_id=usuario_id, endpoint=endpoint, hash_=hash_
             )
         estado_http, cuerpo = operacion(session)
-        cuerpo = _a_json(cuerpo)
+        lote = cuerpo if isinstance(cuerpo, Lote) else None
+        cuerpo = {"reserva_correo": True} if lote else _a_json(cuerpo)
         session.add(
             Idempotencia(
                 clave=clave,
                 usuario_id=usuario_id,
                 endpoint=endpoint,
                 hash_payload=hash_,
-                estado_http=estado_http,
+                estado_http=202 if lote else estado_http,
                 respuesta=cuerpo,
             )
         )
         session.flush()  # si otra transacción registró la misma clave, falla acá
-        return ResultadoIdempotente(estado_http, cuerpo, repetida=False)
+        return lote or ResultadoIdempotente(estado_http, cuerpo, repetida=False)
 
     try:
-        return ejecutar_transaccion(_tx)
+        resultado = ejecutar_transaccion(_tx)
     except ConflictoError as exc:
         restriccion = (exc.details or {}).get("restriccion") if exc.code == "duplicado" else None
         if restriccion != "idempotencia.PRIMARY":
             raise
-    # Carrera con un pedido simultáneo: ya confirmó la misma clave. Se devuelve lo guardado.
-    return ejecutar_transaccion(_tx)
+        resultado = ejecutar_transaccion(_tx)
+
+    if not isinstance(resultado, Lote):
+        return resultado
+
+    # Solo el ganador llega aquí, ya fuera del commit y de sus reintentos.
+    entregas = resultado.despachar()
+
+    def cerrar(session: Session) -> ResultadoIdempotente:
+        reserva = session.get(Idempotencia, clave, with_for_update=True, populate_existing=True)
+        if not reserva or reserva.estado_http != 202 or reserva.hash_payload != hash_:
+            raise ConflictoError("No se pudo confirmar el envío. Verificá la entrega.")
+        cuerpo = _a_json(resultado.finalizar(session, entregas))
+        # La cuenta de aplicación tiene INSERT y DELETE, no UPDATE en idempotencia.
+        session.delete(reserva)
+        session.flush()
+        session.add(
+            Idempotencia(
+                clave=clave,
+                usuario_id=usuario_id,
+                endpoint=endpoint,
+                hash_payload=hash_,
+                estado_http=200,
+                respuesta=cuerpo,
+            )
+        )
+        return ResultadoIdempotente(200, cuerpo, repetida=False)
+
+    return ejecutar_transaccion(cerrar)

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from flask import render_template
+from flask import current_app, render_template
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ from app.errors import ValidacionError
 from app.models import Auditoria, Configuracion, Usuario
 from app.security.permisos import permisos_de
 from app.services import auditoria, avisos, correo, informes, stock
+from app.services.salida_correo import Lote
 from app.validacion import normalizar_email
 
 CLAVE = "resumen_diario"
@@ -199,38 +200,54 @@ def vista_previa(session: Session, fecha: date) -> dict:
 
 def enviar(
     session: Session, fecha: date, *, forzar: bool = False, usuario_id: int | None = None
-) -> dict:
-    """Envía el resumen del día (una vez por día salvo ``forzar``)."""
+) -> Lote | dict:
+    """Serializar las reservas de un mismo día, incluso entre API y tarea programada."""
+    dia = int(fecha.strftime("%Y%m%d"))
+    session.get(Configuracion, CLAVE, with_for_update=True, populate_existing=True)
     if not forzar and ya_enviado(session, fecha):
         return {"enviado": False, "motivo": f"El resumen del {fecha:%d/%m/%Y} ya se envió."}
+    if not forzar and session.scalar(
+        select(Auditoria.id)
+        .where(
+            Auditoria.entidad == CLAVE,
+            Auditoria.entidad_id == dia,
+            Auditoria.accion == "aviso.reserva_resumen",
+        )
+        .limit(1)
+    ):
+        return {"enviado": False, "motivo": "Envío pendiente o incierto. Verificá antes de forzar."}
     mensajes = armar(session, fecha)
     if not mensajes:
         return {"enviado": False, "motivo": "No hay destinatarios activos configurados."}
-    resultados = []
-    for audiencia, mensaje in mensajes:
-        r = correo.enviar(mensaje)
-        resultados.append(
+    if current_app.config["MAIL_MODO"] != "desactivado":
+        auditoria.registrar(session, "aviso.reserva_resumen", CLAVE, dia, usuario_id=usuario_id)
+
+    def finalizar(session, entregas):
+        resultados = [
             {
                 "audiencia": audiencia,
                 "modo": r.modo,
                 "enviado": r.enviado,
                 "destinatarios": r.destinatarios,
             }
-        )
-    modo = resultados[0]["modo"]
-    if modo != "desactivado":  # con el correo desactivado no cuenta como enviado
-        auditoria.registrar(
-            session,
-            ACCION,
-            CLAVE,
-            int(fecha.strftime("%Y%m%d")),
-            despues={"fecha": fecha.isoformat(), "envios": resultados, "forzado": forzar},
-            usuario_id=usuario_id,
-        )
-    return {
-        "enviado": any(r["enviado"] for r in resultados),
-        "modo": modo,
-        "fecha": fecha,
-        "envios": resultados,
-        "motivo": "MAIL_MODO=desactivado: no se envió nada." if modo == "desactivado" else None,
-    }
+            for (audiencia, _), r in zip(mensajes, entregas, strict=True)
+        ]
+        modo = resultados[0]["modo"]
+        if modo != "desactivado":  # con el correo desactivado no cuenta como enviado
+            auditoria.registrar(
+                session,
+                ACCION,
+                CLAVE,
+                int(fecha.strftime("%Y%m%d")),
+                despues={"fecha": fecha.isoformat(), "envios": resultados, "forzado": forzar},
+                usuario_id=usuario_id,
+            )
+        return {
+            "enviado": any(r["enviado"] for r in resultados),
+            "modo": modo,
+            "fecha": fecha,
+            "envios": resultados,
+            "motivo": "MAIL_MODO=desactivado: no se envió nada." if modo == "desactivado" else None,
+        }
+
+    return Lote([m for _, m in mensajes], finalizar)

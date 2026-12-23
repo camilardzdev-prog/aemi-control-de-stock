@@ -134,3 +134,10 @@ antes qué haría):
 **Nunca se borran** movimientos de stock, ventas, compras ni auditoría: son el historial que
 garantiza que el stock cuadre y están protegidos por la base de datos. Para archivarlos,
 exportalos a Excel/CSV.
+
+## Control previo a la publicación
+
+El validador exige cada tabla de los modelos y alembic_version una sola vez.
+También comprueba el cierre de mysqldump. Usá la versión de la aplicación que
+corresponde al esquema de la base. Esta comprobación no prueba que los datos
+sean recuperables. Restaurá periódicamente en una base aislada y conciliá los saldos.

@@ -19,6 +19,8 @@ let selectorDeCliente = null;
 // llega, se muestra una estimación con el precio base y no se puede confirmar.
 let cotizacion = { subtotal: null, vigente: false, error: null };
 let cotizando = null;
+let registrando = false;
+const bloqueVenta = document.getElementById("bloque-nueva");
 
 function estimadoLocal() {
   return sumarCentavos([...carrito.values()].map((f) => lineaCentavos(f.precio ?? f.variante.precio_venta, f.cantidad) ?? 0n));
@@ -45,6 +47,7 @@ function pintarPrecio(f) {
 
 async function cotizar() {
   cotizando?.abort();
+  cotizando = null;
   cotizacion = { subtotal: null, vigente: false, error: null };
   if (!carrito.size) { actualizarTotal(); return; }
   const controlador = new AbortController();
@@ -69,7 +72,17 @@ async function cotizar() {
   }
   actualizarTotal();
 }
-const cotizarAlCambiar = esperar(cotizar, 250);
+const programarCotizacion = esperar(cotizar, 250);
+
+function cotizarAlCambiar() {
+  // Invalidar ahora, incluso si la solicitud anterior ya estaba resolviéndose.
+  cotizando?.abort();
+  cotizando = null;
+  cotizacion = { subtotal: null, vigente: false, error: null };
+  actualizarTotal();
+  programarCotizacion.cancelar();
+  if (carrito.size) programarCotizacion();
+}
 
 // El carrito se actualiza de a una fila: agregar o quitar un producto no redibuja los demás
 // ni pierde lo que se está escribiendo en otra cantidad.
@@ -77,7 +90,7 @@ let vistaCarrito = null;
 function columnasCarrito() {
   return [
     { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos)].filter(Boolean).join(" · ") })) },
-    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, () => { actualizarTotal(); cotizarAlCambiar(); }), numero: true },
+    { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, () => { cotizarAlCambiar(); }), numero: true },
     { titulo: "Precio", celda: (f) => h("span", { class: "precio-linea" }, ...contenidoPrecio(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", "aria-label": `Quitar ${f.producto.nombre}`, text: "✕", onclick: () => quitar(f.variante.id) }) },
   ];
@@ -95,13 +108,14 @@ function quitar(varianteId) {
   carrito.delete(varianteId);
   vistaCarrito.quitar(varianteId);
   cotizarAlCambiar();
-  actualizarTotal();
 }
 
 function vaciarCarrito() {
+  programarCotizacion.cancelar();
   carrito.clear();
   vistaCarrito.vaciar();
   cotizando?.abort();
+  cotizando = null;
   cotizacion = { subtotal: null, vigente: false, error: null };
 }
 
@@ -123,22 +137,20 @@ function actualizarTotal() {
   errorTotal.hidden = !mensaje;
   const calculando = carrito.size > 0 && !cotizacion.vigente && !cotizacion.error;
   document.getElementById("total").textContent = excedido ? "—" : `${dinero(total > 0n ? total : 0n)}${calculando ? " (calculando…)" : ""}`;
-  document.getElementById("confirmar").disabled = carrito.size === 0 || Boolean(mensajeDescuento) || excedido || sinCliente || !cotizacion.vigente;
+  document.getElementById("confirmar").disabled = registrando || carrito.size === 0 || Boolean(mensajeDescuento) || excedido || sinCliente || !cotizacion.vigente;
 }
 
 function agregar(variante, producto) {
+  if (registrando) return;
   vistaCarrito.poner(agregarAlCarrito(carrito, variante, producto)); // solo esa fila
-  actualizarTotal();
   cotizarAlCambiar();
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!carrito.size) return;
+  if (registrando || !carrito.size || !cotizacion.vigente) return;
   const boton = document.getElementById("confirmar");
   errorVenta.hidden = true;
-  if (!cotizacion.vigente) await cotizar(); // nunca se confirma con un total sin cotizar
-  if (!cotizacion.vigente) return;
   const { total, descuento } = totalEstimado();
   const cliente = selectorDeCliente?.cliente();
   const cuerpo = {
@@ -150,6 +162,8 @@ form.addEventListener("submit", async (e) => {
     total_esperado: aTexto(total > 0n ? total : 0n),
   };
   for (const k of ["descuento", "cliente_id", "cliente_nombre"]) if (cuerpo[k] === null) delete cuerpo[k];
+  registrando = true;
+  bloqueVenta.inert = true;
   ocupado(boton, true, "Registrando…");
   try {
     const { data } = await api("POST", "/api/v1/ventas", { cuerpo, clave });
@@ -176,6 +190,8 @@ form.addEventListener("submit", async (e) => {
       cotizar();
     }
   } finally {
+    registrando = false;
+    bloqueVenta.inert = false;
     ocupado(boton, false);
     actualizarTotal();
   }
@@ -249,7 +265,6 @@ if (puede("ventas.registrar")) {
       ayuda: "Con cliente se aplica su lista de precios. Sin cliente, precio base.",
       alCambiar: (cliente) => {
         document.getElementById("campo-cliente-nombre").hidden = Boolean(cliente);
-        actualizarTotal();
         cotizarAlCambiar();
       },
     });

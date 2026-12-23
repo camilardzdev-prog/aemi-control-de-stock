@@ -220,3 +220,18 @@ por prefijo. Un fragmento del medio de una palabra (`mera` dentro de "Remera") n
 Las transacciones que chocan con otras (deadlock o espera de bloqueo agotada) se
 reintentan automáticamente hasta 3 veces. Si aun así no se puede completar, la operación
 no se aplica y se informa el error; nunca queda a medias.
+
+## Reintentos de correo
+
+Conservá la misma Idempotency-Key ante una respuesta perdida. La aplicación confirma
+la reserva en MySQL antes de despachar, sin mantener la transacción abierta durante SMTP.
+Si el envío ya terminó se devuelve el resultado original. Si sigue pendiente o se perdió
+la confirmación, se devuelve 409 con el código correo_pendiente. Comprobá la entrega en el
+proveedor o en instance/correos antes de autorizar un nuevo envío con otra clave.
+La protección de la clave dura hasta la depuración configurada de idempotencia.
+
+La cola se procesa dentro de la petición. La reserva es persistente y el mensaje se
+mantiene en memoria. Si se interrumpe el proceso no se reenvía automáticamente.
+Un resumen diario reservado sin confirmación requiere verificar cada audiencia antes
+de usar --forzar, que vuelve a enviar a todas. La consola de avisos de stock y pruebas
+considera cada invocación independiente.

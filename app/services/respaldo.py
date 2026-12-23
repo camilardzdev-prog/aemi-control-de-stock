@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -19,8 +20,10 @@ from pathlib import Path
 from flask import current_app
 
 from app.config import ConfigError
+from app.models import Base
 
-TABLAS_ESPERADAS = 17  # 16 del sistema + alembic_version
+TABLAS_ESPERADAS = frozenset(Base.metadata.tables) | {"alembic_version"}
+_CREAR_TABLA = re.compile(rb"^CREATE TABLE `([^`]+)`")
 RUTAS_MYSQLDUMP = (
     r"C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe",
     r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe",
@@ -61,8 +64,15 @@ def crear(destino: str | None = None) -> Path:
     carpeta = Path(destino) if destino else Path(current_app.instance_path) / "backups"
     carpeta.mkdir(parents=True, exist_ok=True)
     base = _requerido("DB_NAME")
-    archivo = carpeta / f"{base}_{datetime.now():%Y%m%d_%H%M%S}.sql"
+    with tempfile.TemporaryDirectory(dir=carpeta, prefix=".respaldo-") as temporal:
+        archivo = Path(temporal) / "volcado.part"
+        _volcar(base, archivo)
+        _validar(archivo)
+        nombre = f"{base}_{datetime.now():%Y%m%d_%H%M%S_%f}_{Path(temporal).name[-8:]}.sql"
+        return archivo.replace(carpeta / nombre)
 
+
+def _volcar(base: str, archivo: Path) -> None:
     descriptor, opciones = tempfile.mkstemp(suffix=".cnf")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as f:
@@ -99,8 +109,25 @@ def crear(destino: str | None = None) -> Path:
         raise RespaldoError(
             f"mysqldump falló (código {resultado.returncode}). Revisá DB_BACKUP_USER."
         )
-    texto = archivo.read_text(encoding="utf-8", errors="ignore")
-    tablas = texto.count("CREATE TABLE `")
-    if "Dump completed" not in texto or tablas < TABLAS_ESPERADAS:
-        raise RespaldoError(f"El respaldo quedó incompleto ({tablas} tablas). No lo uses.")
-    return archivo
+
+
+def _validar(archivo: Path) -> None:
+    tablas = set()
+    final = b""
+    inicio = True
+    with archivo.open("rb") as flujo:
+        while bloque := flujo.readline(65536):
+            # Una fila INSERT larga puede ocupar varios bloques. Solo leer cabeceras.
+            if inicio and (match := _CREAR_TABLA.match(bloque)):
+                nombre = match[1].decode("utf-8", errors="replace")
+                if nombre in tablas:
+                    raise RespaldoError(f"Tabla repetida en el respaldo: {nombre}.")
+                tablas.add(nombre)
+            if bloque.strip():
+                final = bloque.strip() if inicio else b""
+            inicio = bloque.endswith(b"\n")
+    faltan = sorted(TABLAS_ESPERADAS - tablas)
+    if faltan:
+        raise RespaldoError("Faltan tablas en el respaldo: " + ", ".join(faltan))
+    if not final.startswith(b"-- Dump completed on "):
+        raise RespaldoError("Falta el cierre de mysqldump. No uses este respaldo.")

@@ -89,7 +89,7 @@ formPrueba.addEventListener("submit", async (e) => {
   const boton = formPrueba.querySelector("[type=submit]");
   ocupado(boton, true, "Enviando…");
   try {
-    const { data } = await api("POST", "/api/v1/configuracion/correo/prueba", { cuerpo: { para }, clave: nuevaClave() });
+    const { data } = await enviarCorreo("/api/v1/configuracion/correo/prueba", { para });
     mostrarErrores(formPrueba, null);
     resultado.className = "ayuda";
     resultado.textContent = data.enviado ? `Correo de prueba enviado a ${para}. Revisá la bandeja de entrada y la carpeta de spam.` : (MENSAJES_PRUEBA[data.modo]?.(data) || "No se envió.");
@@ -149,14 +149,15 @@ document.getElementById("resumen-previa").addEventListener("click", async () => 
 
 document.getElementById("resumen-enviar").addEventListener("click", async (e) => {
   if (!confirm("¿Enviar ahora el resumen de ventas de ayer a los destinatarios guardados?")) return;
-  ocupado(e.currentTarget, true, "Enviando…");
+  const boton = e.currentTarget;
+  ocupado(boton, true, "Enviando…");
   try {
-    const { data } = await api("POST", "/api/v1/resumen-diario/enviar", { cuerpo: { forzar: true }, clave: nuevaClave() });
+    const { data } = await enviarCorreo("/api/v1/resumen-diario/enviar", { forzar: true });
     aviso(data.motivo || (data.enviado ? "Resumen enviado." : `Resumen generado sin enviar (modo ${data.modo}).`));
   } catch (error) {
     aviso(error.message, "error");
   } finally {
-    ocupado(e.currentTarget, false);
+    ocupado(boton, false);
   }
 });
 
@@ -197,14 +198,15 @@ document.getElementById("vista-previa").addEventListener("click", async () => {
 
 document.getElementById("enviar-ahora").addEventListener("click", async (e) => {
   if (!confirm("¿Enviar ahora el aviso de stock a los destinatarios guardados?")) return;
-  ocupado(e.currentTarget, true, "Enviando…");
+  const boton = e.currentTarget;
+  ocupado(boton, true, "Enviando…");
   try {
-    const { data } = await api("POST", "/api/v1/avisos/stock/enviar", { cuerpo: {}, clave: nuevaClave() });
+    const { data } = await enviarCorreo("/api/v1/avisos/stock/enviar", {});
     aviso(data.motivo || (data.enviado ? "Aviso enviado." : `Aviso generado sin enviar (modo ${data.modo}).`));
   } catch (error) {
     aviso(error.message, "error");
   } finally {
-    ocupado(e.currentTarget, false);
+    ocupado(boton, false);
   }
 });
 
@@ -231,3 +233,27 @@ document.getElementById("simular").addEventListener("click", async () => {
 });
 
 cargar().catch((error) => aviso(error.message, "error"));
+
+
+// Un reintento tras un corte de red consulta la misma intención.
+const intentosCorreo = new Map();
+async function enviarCorreo(ruta, cuerpo) {
+  const id = JSON.stringify([ruta, cuerpo]);
+  const clave = intentosCorreo.get(id) || nuevaClave();
+  intentosCorreo.set(id, clave);
+  try {
+    const respuesta = await api("POST", ruta, { cuerpo, clave });
+    if (!respuesta?.data) throw new Error("Respuesta incompleta. Verificá el envío.");
+    intentosCorreo.delete(id);
+    return respuesta;
+  } catch (error) {
+    if (error.code === "correo_pendiente") {
+      if (confirm(error.message + " ¿Ya verificaste y querés habilitar un nuevo intento manual?")) {
+        intentosCorreo.delete(id);
+      }
+    } else if (error.status > 0 && error.status < 500 || error.code === "credenciales_invalidas") {
+      intentosCorreo.delete(id);
+    }
+    throw error;
+  }
+}

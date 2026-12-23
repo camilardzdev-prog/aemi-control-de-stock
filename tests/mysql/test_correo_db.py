@@ -308,3 +308,71 @@ def test_resumen_respeta_correo_desactivado(app_correo, admin):
     # No cuenta como enviado: cuando se active el correo, ese día se puede enviar.
     with app_correo.app_context():
         assert not resumen_diario.ya_enviado(db.session, _hoy(app_correo) - timedelta(days=1))
+
+
+def test_dos_envios_con_la_misma_clave_y_reintento_de_auditoria(app_correo, admin, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from sqlalchemy.exc import OperationalError
+
+    from app.services import auditoria, correo
+
+    otro = Navegador(app_correo)
+    assert otro.login("admin@example.com", PWD_ADMIN).status_code == 200
+    ruta = "/api/v1/configuracion/correo/prueba"
+    datos = {"para": "prueba@example.com"}
+    clave = "prueba-correo-concurrente"
+    iniciado, continuar = Event(), Event()
+    enviar, registrar = correo.enviar, auditoria.registrar
+    intentos = []
+
+    def lento(mensaje):
+        iniciado.set()
+        assert continuar.wait(10)
+        return enviar(mensaje)
+
+    def bloqueo(*args, **kwargs):
+        if args[1] == "aviso.prueba":
+            intentos.append(1)
+            if len(intentos) == 1:
+                raise OperationalError(None, None, Exception(1213, "deadlock simulado"))
+        return registrar(*args, **kwargs)
+
+    monkeypatch.setattr(correo, "enviar", lento)
+    monkeypatch.setattr(auditoria, "registrar", bloqueo)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        solicitud = pool.submit(admin.post, ruta, datos, clave=clave)
+        try:
+            assert iniciado.wait(10)
+            repetida = otro.post(ruta, datos, clave=clave)
+            assert repetida.status_code == 409
+            assert repetida.get_json()["error"]["code"] == "correo_pendiente"
+        finally:
+            continuar.set()
+        primera = solicitud.result(timeout=10)
+    assert primera.status_code == 200, primera.get_json()
+    final = otro.post(ruta, datos, clave=clave)
+    assert final.headers["Idempotent-Replayed"] == "true"
+    assert final.get_json() == primera.get_json()
+    assert len(intentos) == 2
+    assert len(_correos(app_correo)) == 1
+
+
+def test_smtp_incierto_no_repite(admin, monkeypatch):
+    from app.services import correo
+
+    llamadas = []
+
+    def incierto(mensaje):
+        llamadas.append(1)
+        raise correo.CorreoNoDisponibleError("Sin confirmación")
+
+    monkeypatch.setattr(correo, "enviar", incierto)
+    ruta = "/api/v1/configuracion/correo/prueba"
+    datos = {"para": "prueba@example.com"}
+    assert admin.post(ruta, datos, clave="incierto-001").status_code == 503
+    segunda = admin.post(ruta, datos, clave="incierto-001")
+    assert segunda.status_code == 409
+    assert segunda.get_json()["error"]["code"] == "correo_pendiente"
+    assert llamadas == [1]
