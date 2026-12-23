@@ -18,15 +18,17 @@ Stock final: R1 6, R2 1, P1 5, P2 8, P3 0, X 5.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import cast, create_engine, literal, select, text
+from sqlalchemy.dialects import mysql
 
 from app.config import engine_options
 from app.extensions import db
+from app.services import informes, stock
 from tests.mysql.ayudantes import Navegador, crear_app, preparar_cuentas
 
 pytestmark = pytest.mark.mysql
@@ -441,3 +443,28 @@ def test_empleado_no_accede_a_informes(empleado, url):
 )
 def test_parametros_invalidos(admin, query):
     assert admin.get(f"/api/v1/informes/ventas?{query}").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("zona", "desde", "hasta"),
+    [
+        ("America/Argentina/Buenos_Aires", date(2026, 11, 22), date(2026, 12, 2)),
+        ("Europe/Madrid", date(2026, 3, 27), date(2026, 3, 31)),  # un día de 23 horas
+        ("Europe/Madrid", date(2026, 10, 23), date(2026, 10, 27)),  # un día de 25 horas
+        ("Australia/Lord_Howe", date(2026, 4, 3), date(2026, 4, 7)),  # cambio de media hora
+    ],
+)
+def test_la_base_asigna_cada_fecha_a_su_dia_local(engine_directo, zona, desde, hasta):
+    """El día que calcula MySQL es el mismo que calcula Python, incluso al cambiar la hora."""
+    zona = ZoneInfo(zona)
+    inicio, fin = stock.rango_utc(desde, hasta, zona)
+    momentos = [
+        inicio + timedelta(minutes=n)
+        for n in range(0, int((fin - inicio).total_seconds() // 60), 30)
+    ]
+    momentos += [m - timedelta(seconds=1) for m in momentos[1:]] + [fin - timedelta(seconds=1)]
+    with engine_directo.connect() as conexion:
+        for utc in momentos:
+            fecha = cast(literal(utc), mysql.DATETIME(fsp=6))
+            dia = conexion.scalar(select(informes.dia_local(fecha, desde, hasta, zona)))
+            assert str(dia) == informes.a_local(utc, zona).date().isoformat(), utc

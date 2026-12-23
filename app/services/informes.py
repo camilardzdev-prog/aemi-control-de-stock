@@ -16,12 +16,11 @@ ese día, valorizadas a los costos actuales.
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, distinct, func, select
+from sqlalchemy import and_, case, distinct, func, literal, select, text
 from sqlalchemy.orm import Session
 
 from app import precision
@@ -62,11 +61,6 @@ def variacion_porcentual(actual: Decimal | int, anterior: Decimal | int) -> Deci
 # ------------------------------------------------------------------ períodos y fechas
 def a_local(fecha_utc: datetime, zona: ZoneInfo) -> datetime:
     return fecha_utc.replace(tzinfo=UTC).astimezone(zona)
-
-
-def clave_grupo(fecha_utc: datetime, zona: ZoneInfo, agrupar: str) -> str:
-    local = a_local(fecha_utc, zona)
-    return local.strftime("%Y-%m") if agrupar == "mes" else local.date().isoformat()
 
 
 def hoy_local(zona: ZoneInfo) -> date:
@@ -175,9 +169,104 @@ def serializar_alerta(
 
 
 # ------------------------------------------------------------------ ventas
-def _rango(zona: ZoneInfo, desde: date, hasta: date) -> tuple[datetime, datetime]:
-    inicio, fin = stock.rango_utc(desde, hasta, zona)
-    return inicio, fin
+def _ventas_del_periodo(inicio: datetime, fin: datetime, categoria_id: int | None):
+    """Una fila por venta con su importe, descuento, unidades y costo."""
+    unidades = func.sum(DetalleVenta.cantidad).label("unidades")
+    costo = func.sum(DetalleVenta.costo_unitario * DetalleVenta.cantidad).label("costo")
+    # El período se filtra acá: si no, MySQL agrupa los ítems de TODA la historia.
+    por_venta = (
+        select(DetalleVenta.venta_id, unidades, costo)
+        .join(Venta, Venta.id == DetalleVenta.venta_id)
+        .where(Venta.fecha >= inicio, Venta.fecha < fin)
+        .group_by(DetalleVenta.venta_id)
+    )
+    if categoria_id is None:
+        items = por_venta.subquery()
+        importe, descuento = Venta.total, Venta.descuento
+    else:
+        items = (
+            por_venta.add_columns(func.sum(DetalleVenta.subtotal).label("importe"))
+            .join(Variante, Variante.id == DetalleVenta.variante_id)
+            .join(Producto, Producto.id == Variante.producto_id)
+            .where(Producto.categoria_id == categoria_id)
+            .subquery()
+        )
+        importe, descuento = items.c.importe, literal(CERO)
+    return (
+        select(
+            Venta.id,
+            Venta.fecha,
+            Venta.estado,
+            Venta.metodo_pago,
+            Venta.usuario_id,
+            importe.label("importe"),
+            descuento.label("descuento"),
+            items.c.unidades,
+            items.c.costo,
+        )
+        .join(items, items.c.venta_id == Venta.id)
+        .subquery()
+    )
+
+
+def _dias(desde: date, hasta: date) -> list[date]:
+    return [desde + timedelta(days=n) for n in range((hasta - desde).days + 1)]
+
+
+def dia_local(fecha, desde: date, hasta: date, zona: ZoneInfo):
+    """Expresión SQL: día del negocio al que pertenece una fecha guardada en UTC.
+
+    No usa CONVERT_TZ porque MySQL suele venir sin las zonas horarias cargadas. Los días
+    seguidos de 24 horas se cuentan desde el primero; los de 23 o 25 (cambio de horario) van
+    cada uno por su cuenta.
+    """
+    tramos: list[dict] = []
+    for dia in _dias(desde, hasta):
+        inicio, fin = stock.rango_utc(dia, dia, zona)
+        normal = fin - inicio == timedelta(days=1)
+        if tramos and normal and tramos[-1]["normal"]:
+            tramos[-1]["fin"] = fin
+        else:
+            tramos.append({"dia": dia, "inicio": inicio, "fin": fin, "normal": normal})
+    return case(
+        *(
+            (
+                fecha < t["fin"],
+                func.adddate(
+                    t["dia"],
+                    func.timestampdiff(text("DAY"), t["inicio"], fecha) if t["normal"] else 0,
+                ),
+            )
+            for t in tramos
+        )
+    )
+
+
+def _totales(filas, *, ver_costos: bool) -> dict:
+    """Suma los subtotales que devolvió la base para un mismo grupo."""
+    cantidad = sum(f.ventas for f in filas)
+    importe = sum((f.importe for f in filas), CERO)
+    datos = {
+        "cantidad_ventas": cantidad,
+        "unidades": sum(_entero(f.unidades) for f in filas),
+        "importe_total": _dinero(importe),
+        "descuentos": _dinero(sum((f.descuento for f in filas), CERO)),
+        "ticket_promedio": precision.promedio(importe, cantidad),
+    }
+    if ver_costos:
+        costo = sum((f.costo for f in filas), CERO)
+        datos["costo_total"] = _dinero(costo)
+        datos["margen"] = _dinero(importe - costo)
+    return datos
+
+
+def _etiquetas(session: Session, agrupar: str, claves) -> dict[str, str]:
+    if agrupar != "usuario":
+        return {}
+    filas = session.execute(
+        select(Usuario.id, Usuario.nombre).where(Usuario.id.in_([int(c) for c in claves]))
+    )
+    return {str(id_): nombre for id_, nombre in filas}
 
 
 def resumen_ventas(
@@ -195,139 +284,54 @@ def resumen_ventas(
     Sin categoría: importes por venta (incluyen descuentos). Con categoría: importes por
     ítem de esa categoría, antes de descuentos (el descuento es de la venta completa).
     """
-    inicio, fin = _rango(zona, desde, hasta)
-    costo_items = func.sum(DetalleVenta.costo_unitario * DetalleVenta.cantidad)
-
-    if categoria_id is None:
-        detalle = (
-            select(
-                DetalleVenta.venta_id,
-                func.sum(DetalleVenta.cantidad).label("unidades"),
-                costo_items.label("costo"),
-            )
-            # El período también acá: si no, MySQL agrupa los ítems de TODA la historia.
-            .join(Venta, Venta.id == DetalleVenta.venta_id)
-            .where(Venta.fecha >= inicio, Venta.fecha < fin)
-            .group_by(DetalleVenta.venta_id)
-            .subquery()
+    ventas = _ventas_del_periodo(*stock.rango_utc(desde, hasta, zona), categoria_id)
+    grupo = {
+        "dia": lambda: dia_local(ventas.c.fecha, desde, hasta, zona),
+        "mes": lambda: func.date_format(dia_local(ventas.c.fecha, desde, hasta, zona), "%Y-%m"),
+        "metodo_pago": lambda: ventas.c.metodo_pago,
+        "usuario": lambda: ventas.c.usuario_id,
+    }[agrupar]()
+    filas = session.execute(
+        select(
+            grupo.label("grupo"),
+            ventas.c.estado,
+            func.count().label("ventas"),
+            func.sum(ventas.c.importe).label("importe"),
+            func.sum(ventas.c.descuento).label("descuento"),
+            func.sum(ventas.c.unidades).label("unidades"),
+            func.sum(ventas.c.costo).label("costo"),
         )
-        filas = session.execute(
-            select(
-                Venta.id,
-                Venta.fecha,
-                Venta.estado,
-                Venta.metodo_pago,
-                Venta.usuario_id,
-                Venta.subtotal,
-                Venta.descuento,
-                Venta.total,
-                detalle.c.unidades,
-                detalle.c.costo,
-            )
-            .join(detalle, detalle.c.venta_id == Venta.id)
-            .where(Venta.fecha >= inicio, Venta.fecha < fin)
-        ).all()
-        registros = [
-            {
-                "venta_id": f.id,
-                "fecha": f.fecha,
-                "estado": f.estado,
-                "metodo_pago": f.metodo_pago,
-                "usuario_id": f.usuario_id,
-                "importe": f.total,
-                "descuento": f.descuento,
-                "unidades": _entero(f.unidades),
-                "costo": _dinero(f.costo),
-            }
-            for f in filas
-        ]
-    else:
-        filas = session.execute(
-            select(
-                Venta.id,
-                Venta.fecha,
-                Venta.estado,
-                Venta.metodo_pago,
-                Venta.usuario_id,
-                func.sum(DetalleVenta.subtotal),
-                func.sum(DetalleVenta.cantidad),
-                costo_items,
-            )
-            .join(DetalleVenta, DetalleVenta.venta_id == Venta.id)
-            .join(Variante, Variante.id == DetalleVenta.variante_id)
-            .join(Producto, Producto.id == Variante.producto_id)
-            .where(Venta.fecha >= inicio, Venta.fecha < fin, Producto.categoria_id == categoria_id)
-            .group_by(Venta.id, Venta.fecha, Venta.estado, Venta.metodo_pago, Venta.usuario_id)
-        ).all()
-        registros = [
-            {
-                "venta_id": f[0],
-                "fecha": f[1],
-                "estado": f[2],
-                "metodo_pago": f[3],
-                "usuario_id": f[4],
-                "importe": _dinero(f[5]),
-                "descuento": CERO,
-                "unidades": _entero(f[6]),
-                "costo": _dinero(f[7]),
-            }
-            for f in filas
-        ]
+        .group_by(text("grupo"), ventas.c.estado)
+        .order_by(func.min(ventas.c.id))
+    ).all()
+    confirmadas = [f for f in filas if f.estado == "confirmada"]
+    anuladas = [f for f in filas if f.estado == "anulada"]
 
-    confirmadas = [r for r in registros if r["estado"] == "confirmada"]
-    anuladas = [r for r in registros if r["estado"] == "anulada"]
-
-    def acumular(lista):
-        total = sum((r["importe"] for r in lista), CERO)
-        datos = {
-            "cantidad_ventas": len(lista),
-            "unidades": sum(r["unidades"] for r in lista),
-            "importe_total": _dinero(total),
-            "descuentos": _dinero(sum((r["descuento"] for r in lista), CERO)),
-            "ticket_promedio": precision.promedio(total, len(lista)),
-        }
-        if ver_costos:
-            costo = sum((r["costo"] for r in lista), CERO)
-            datos["costo_total"] = _dinero(costo)
-            datos["margen"] = _dinero(total - costo)
-        return datos
-
-    grupos: OrderedDict[str, list] = OrderedDict()
-    if agrupar in ("dia", "mes"):
-        actual = desde
-        while actual <= hasta:  # períodos sin ventas aparecen en cero (serie continua)
-            clave = actual.strftime("%Y-%m") if agrupar == "mes" else actual.isoformat()
-            grupos.setdefault(clave, [])
-            actual += timedelta(days=1)
-        for r in confirmadas:
-            grupos.setdefault(clave_grupo(r["fecha"], zona, agrupar), []).append(r)
-    else:
-        campo = {"metodo_pago": "metodo_pago", "usuario": "usuario_id"}[agrupar]
-        for r in confirmadas:
-            grupos.setdefault(str(r[campo]), []).append(r)
-
-    nombres_usuarios = {}
-    if agrupar == "usuario" and grupos:
-        nombres_usuarios = dict(
-            session.execute(
-                select(Usuario.id, Usuario.nombre).where(Usuario.id.in_([int(k) for k in grupos]))
-            ).all()
-        )
-    serie = []
-    for clave, lista in grupos.items():
-        etiqueta = nombres_usuarios.get(int(clave), clave) if agrupar == "usuario" else clave
-        serie.append({"grupo": clave, "etiqueta": etiqueta, **acumular(lista)})
+    por_grupo: dict[str, list] = {}
+    if agrupar in ("dia", "mes"):  # los períodos sin ventas aparecen en cero
+        for dia in _dias(desde, hasta):
+            por_grupo[dia.isoformat() if agrupar == "dia" else f"{dia:%Y-%m}"] = []
+    for fila in confirmadas:
+        por_grupo.setdefault(str(fila.grupo), []).append(fila)
+    etiquetas = _etiquetas(session, agrupar, por_grupo)
 
     return {
         "periodo": {"desde": desde, "hasta": hasta, "zona_horaria": zona.key},
         "categoria_id": categoria_id,
         "agrupado_por": agrupar,
-        "totales": acumular(confirmadas),
+        "totales": _totales(confirmadas, ver_costos=ver_costos),
         "anuladas": {
-            "cantidad_ventas": len(anuladas),
-            "importe_total": _dinero(sum((r["importe"] for r in anuladas), CERO)),
+            "cantidad_ventas": sum(f.ventas for f in anuladas),
+            "importe_total": _dinero(sum((f.importe for f in anuladas), CERO)),
         },
-        "serie": serie,
+        "serie": [
+            {
+                "grupo": clave,
+                "etiqueta": etiquetas.get(clave, clave),
+                **_totales(del_grupo, ver_costos=ver_costos),
+            }
+            for clave, del_grupo in por_grupo.items()
+        ],
     }
 
 
@@ -342,7 +346,7 @@ def mas_vendidos(
     por: str = "unidades",
     ver_costos: bool = False,
 ) -> list[dict]:
-    inicio, fin = _rango(zona, desde, hasta)
+    inicio, fin = stock.rango_utc(desde, hasta, zona)
     unidades = func.sum(DetalleVenta.cantidad).label("unidades")
     importe = func.sum(DetalleVenta.subtotal).label("importe")
     costo = func.sum(DetalleVenta.costo_unitario * DetalleVenta.cantidad).label("costo")
@@ -390,7 +394,7 @@ def mas_vendidos(
 def resumen_movimientos(
     session: Session, *, desde: date, hasta: date, zona: ZoneInfo, categoria_id: int | None = None
 ) -> dict:
-    inicio, fin = _rango(zona, desde, hasta)
+    inicio, fin = stock.rango_utc(desde, hasta, zona)
     filtro = [MovimientoStock.fecha >= inicio, MovimientoStock.fecha < fin]
     base = (
         select(
