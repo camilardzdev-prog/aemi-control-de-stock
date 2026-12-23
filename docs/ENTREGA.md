@@ -91,8 +91,8 @@ Lo que conviene que el negocio revise en `LICENSE` antes de instalar:
 
 Garantías técnicas del paquete, independientes de la licencia:
 
-- Cada paquete se genera solo cuando `LICENSE` tiene su texto definitivo: el empaquetado
-  se niega mientras diga «PENDIENTE».
+- Cada paquete se genera solo con una licencia comercial: el empaquetado se niega si `LICENSE`
+  no tiene la línea «Tipo de licencia: comercial».
 - El paquete viene con su suma SHA-256, que el titular entrega por un canal separado.
   Comprobala antes de instalar (ver `ACTUALIZACION.md`, «Verificar la integridad del
   paquete»). Si no coincide, no instales y pedí un paquete nuevo.

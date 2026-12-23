@@ -1097,7 +1097,7 @@ form[inert] {
   margin-top: 4px;
 }
 
-/* ---- Pantallas de administración (Etapa final) ------------------------- */
+/* ---- Pantallas de administración --------------------------------------- */
 .definiciones {
   display: grid;
   grid-template-columns: minmax(8rem, max-content) 1fr;

@@ -10,12 +10,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 
 
-def _modulo():
-    spec = importlib.util.spec_from_file_location(
-        "release_check", RAIZ / "scripts" / "release_check.py"
-    )
+def _modulo(nombre="release_check"):
+    spec = importlib.util.spec_from_file_location(nombre, RAIZ / "scripts" / f"{nombre}.py")
     modulo = importlib.util.module_from_spec(spec)
-    sys.modules["release_check"] = modulo  # requerido por @dataclass
+    sys.modules[nombre] = modulo  # requerido por @dataclass
     spec.loader.exec_module(modulo)
     return modulo
 
@@ -64,8 +62,9 @@ def test_el_paquete_trae_solo_las_capturas_que_enlaza():
         for destino in re.findall(r"\]\(([^)#:]+)\)", (RAIZ / relativo).read_text("utf-8")):
             assert (carpeta / destino).exists(), f"{relativo}: enlace roto a {destino}"
             enlazados.add((carpeta / destino).resolve().relative_to(RAIZ).as_posix())
-    # docs/CASOS.md enlaza pruebas y aclara que están solo en el repositorio.
-    faltan = {e for e in enlazados - archivos if not e.startswith("tests/")}
+    # Las pruebas y la configuración de desarrollo se enlazan, pero están solo en el repositorio.
+    solo_repositorio = ("tests/", ".github/", "devtools/", "pyproject.toml")
+    faltan = {e for e in enlazados - archivos if not e.startswith(solo_repositorio)}
     assert not faltan, faltan
     assert {a for a in archivos if a.startswith("docs/capturas/")} <= enlazados
 
@@ -73,3 +72,16 @@ def test_el_paquete_trae_solo_las_capturas_que_enlaza():
 def test_la_documentacion_entregada_no_bloquea_el_paquete():
     for relativo in (a for a in _modulo().archivos_de_entrega() if a.endswith(".md")):
         assert "[a completar" not in (RAIZ / relativo).read_text("utf-8").lower(), relativo
+
+
+def test_sin_licencia_comercial_no_hay_paquete(monkeypatch, capsys):
+    entrega = _modulo("build_release")
+    actual = (RAIZ / "LICENSE").read_text("utf-8")
+    assert entrega.problema_de_licencia("") is not None
+    assert entrega.problema_de_licencia("No es Tipo de licencia: comercial") is not None
+    assert entrega.problema_de_licencia(f"Texto\n{entrega.LICENCIA_COMERCIAL}\n") is None
+
+    if entrega.problema_de_licencia(actual):  # con la licencia de solo lectura se niega
+        monkeypatch.setattr(sys, "argv", ["build_release.py", "--saltear-tests"])
+        assert entrega.main() == 1
+        assert "falta la licencia comercial" in capsys.readouterr().out

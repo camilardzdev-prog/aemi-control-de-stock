@@ -3,7 +3,7 @@
 Uso:  python scripts/build_release.py [--saltear-tests]
 
 1. Controla la selección (lista blanca) y busca datos sensibles (scripts/release_check.py).
-2. Exige que LICENSE esté definida (sin "PENDIENTE").
+2. Exige que LICENSE sea la licencia comercial: tiene que decir "Tipo de licencia: comercial".
 3. Corre la batería de tests (salvo --saltear-tests).
 4. Genera dist/aemicode-stock-<versión>.zip con solo los archivos de la lista blanca,
    más un SHA-256 del paquete para verificar su integridad al entregarlo.
@@ -25,6 +25,15 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 
 import release_check  # noqa: E402
 
+LICENCIA_COMERCIAL = "Tipo de licencia: comercial"
+
+
+def problema_de_licencia(texto: str) -> str | None:
+    """El código publicado lleva una licencia de solo lectura: con esa no se entrega nada."""
+    if LICENCIA_COMERCIAL in texto.splitlines():
+        return None
+    return f"LICENSE: falta la licencia comercial (una línea que diga «{LICENCIA_COMERCIAL}»)."
+
 
 def main() -> int:
     saltear_tests = "--saltear-tests" in sys.argv
@@ -32,9 +41,8 @@ def main() -> int:
     problemas = release_check.problemas_de_seleccion(archivos) + [
         str(h) for h in release_check.escanear(archivos)
     ]
-    licencia = (RAIZ / "LICENSE").read_text(encoding="utf-8")
-    if "PENDIENTE" in licencia:
-        problemas.append("LICENSE: la licencia comercial está pendiente de definir.")
+    if problema := problema_de_licencia((RAIZ / "LICENSE").read_text(encoding="utf-8")):
+        problemas.append(problema)
     for relativo in archivos:  # documentación con marcadores sin completar
         if (
             relativo.endswith(".md")

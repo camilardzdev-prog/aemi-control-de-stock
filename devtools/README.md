@@ -12,7 +12,7 @@ plantillas de `sql/`.
   MySQL, tomando nombres y contraseñas de `instance\.env`. La contraseña del administrador
   la pide el cliente `mysql` en la consola; el SQL completado se escribe en un temporal
   con permisos solo para tu usuario y se borra siempre al terminar.
-- `licencia-borrador.md`: datos y decisiones que faltan para redactar `LICENSE`.
+- `licencia-borrador.md`: datos y decisiones que faltan para la licencia comercial.
 - `cuenta_tests.sql.template`: cuenta MySQL `stock_test`, limitada a las bases
   `aemicode_stock_test_%`, para ejecutar `tests/mysql/`.
 
@@ -40,8 +40,8 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 
 ## Armar el paquete de entrega (lo hace el titular, no el comprador)
 
-1. Completá `LICENSE` con el texto legal definitivo: mientras diga «PENDIENTE», el
-   empaquetado se niega.
+1. Reemplazá `LICENSE`, que solo permite leer el código, por la licencia comercial definitiva.
+   Sin la línea `Tipo de licencia: comercial`, el empaquetado se niega.
 2. Antes de cada entrega, actualizá `VERSION` y pasá el apartado «Sin publicar» de
    `CHANGELOG.md` a esa versión.
 3. Desde la raíz del proyecto:

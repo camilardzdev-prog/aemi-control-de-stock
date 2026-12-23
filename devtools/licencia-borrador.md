@@ -1,10 +1,11 @@
-# BORRADOR de licencia: sin validez
+# BORRADOR de licencia comercial: sin validez
 
-Lista de decisiones para redactar `LICENSE`. **No es una licencia, no otorga derechos y no se
+Lista de decisiones para redactar la licencia que recibe un negocio. **No es una licencia, no otorga derechos y no se
 entrega con el sistema.** Las opciones son puntos de partida, no recomendaciones legales: el
 texto definitivo lo decide el titular y conviene que lo revise un profesional del derecho.
 
-Mientras `LICENSE` diga «PENDIENTE», `scripts/build_release.py` se niega a armar el paquete.
+Hoy `LICENSE` solo permite leer el código para evaluarlo. `scripts/build_release.py` se niega a
+armar el paquete mientras no tenga la línea `Tipo de licencia: comercial`.
 
 ## Datos que faltan
 
@@ -26,13 +27,13 @@ Mientras `LICENSE` diga «PENDIENTE», `scripts/build_release.py` se niega a arm
 | Garantía y responsabilidad | ¿Qué se garantiza y hasta qué monto se responde? |
 | Datos y respaldos | Son del negocio y quedan en su equipo (`docs/ENTREGA.md`). ¿Se deja por escrito? |
 | Finalización | ¿Cuándo termina la licencia y qué debe hacer el comprador? |
-| Repositorio público | Publicar el código no obliga a permitir su uso. ¿Qué puede hacer quien lo lea? |
 
 Los componentes de terceros (`requirements.lock`) conservan sus propias licencias: hay que
 revisarlas y mencionarlas.
 
 ## Al terminar
 
-1. Reemplazá todo el contenido de `LICENSE` por el texto definitivo.
+1. En la copia que se entrega, reemplazá `LICENSE` por el texto definitivo, con la línea
+   `Tipo de licencia: comercial`, y quitá del `README.md` la nota de proyecto de referencia.
 2. Actualizá `VERSION` y el apartado «Sin publicar» de `CHANGELOG.md`.
 3. Corré `scripts/build_release.py` (ver `devtools/README.md`).
