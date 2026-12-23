@@ -111,6 +111,13 @@ páginas, y HSTS en producción bajo HTTPS.
   con tabla de datos accesible y sin animaciones si el sistema pide reducir el movimiento.
   Los valores exactos se consultan con mouse, toque o flechas del teclado. Un dato que no
   existe corta la línea: no se dibuja como cero.
+- **Apariencia** (`static/js/apariencia.js`): el tema y el menú contraído se guardan en
+  `localStorage` y se aplican en `<html>` antes de dibujar la página, sin destello. Los colores
+  y los tamaños de texto son variables de `static/css/tokens.css`; el modo claro solo redefine
+  los colores.
+- **Logo del negocio**: la ruta va en la clave `negocio` de `configuracion` y el archivo en
+  `instance/uploads/negocio`. No aparece en el login (es público) ni en los correos, porque
+  exigiría adjuntarlo o enlazarlo.
 - **Navegación en celular**: la barra inferior muestra las primeras cuatro pantallas de
   `ACCESOS_CELULAR` (`pages/routes.py`) que el rol tiene permitidas. Es solo un atajo: el
   permiso lo sigue controlando cada ruta.

@@ -9,7 +9,7 @@ import { consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tabla
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
 import { agregarAlCarrito, celdaProducto, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
-import { aviso, esperar, ocupado } from "../core/ui.js";
+import { aviso, esperar } from "../core/ui.js";
 
 const ESTADOS = { abierto: "Abierto", reservado: "Reservado", convertido: "Convertido en venta", cancelado: "Cancelado" };
 const PAGOS = [["efectivo", "Efectivo"], ["transferencia", "Transferencia"], ["debito", "Débito"], ["credito", "Crédito"], ["otro", "Otro"]];

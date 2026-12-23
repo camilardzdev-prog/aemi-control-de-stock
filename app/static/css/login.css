@@ -60,7 +60,7 @@
 .login-pie {
   text-align: center;
   font-size: var(--texto-chico);
-  color: var(--color-texto-tenue);
+  color: var(--color-texto-suave);
 }
 
 @media (max-width: 480px) {

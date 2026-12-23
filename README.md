@@ -8,7 +8,9 @@ datos. No es una tienda online ni tiene catálogo público.
 
 ![Pantallas de escritorio](docs/capturas/resumen-escritorio.png)
 
-Las capturas usan datos ficticios. También hay de [celular](docs/capturas/resumen-celular.png).
+Las capturas usan datos ficticios. También hay de [celular](docs/capturas/resumen-celular.png)
+y del modo claro, en [escritorio](docs/capturas/claro-resumen-escritorio.png) y
+[celular](docs/capturas/claro-resumen-celular.png).
 
 ## Qué resuelve
 
