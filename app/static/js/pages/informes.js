@@ -2,16 +2,13 @@ import { api } from "../core/api.js";
 import { consulta, dinero, h, numero, puede, tabla } from "../core/formato.js";
 import { categorias } from "../core/cache.js";
 import { cargador } from "../core/carga.js";
+import { indicador, tablero } from "../core/indicadores.js";
 
 const filtros = document.getElementById("filtros");
 
 function parametros() {
   const { desde, hasta, categoria_id } = Object.fromEntries(new FormData(filtros));
   return { desde, hasta, categoria_id };
-}
-
-function kpi(valor, etiqueta) {
-  return h("div", { class: "tarjeta kpi" }, h("div", {}, h("div", { class: "kpi-valor", text: valor }), h("div", { class: "kpi-etiqueta", text: etiqueta })));
 }
 
 function actualizarExportaciones() {
@@ -30,7 +27,8 @@ function actualizarExportaciones() {
 // demás, y cambiar un filtro cancela las consultas anteriores que sigan en vuelo.
 const cargarKpis = cargador(document.getElementById("kpis"));
 const cargarVendidos = cargador(document.getElementById("vendidos"));
-const cargarValor = cargador(document.getElementById("valor"));
+const zonaValor = document.getElementById("valor"); // solo está si el rol ve costos
+const cargarValor = zonaValor && cargador(zonaValor);
 
 function cargar() {
   actualizarExportaciones();
@@ -38,13 +36,12 @@ function cargar() {
   cargarKpis(async (signal) => {
     const { data: ventas } = await api("GET", `/api/v1/informes/ventas?${consulta(p)}`, { signal });
     const t = ventas.totales;
-    return [
-      kpi(numero(t.cantidad_ventas), "Ventas confirmadas"),
-      kpi(dinero(t.importe_total), "Importe total"),
-      kpi(dinero(t.ticket_promedio), "Ticket promedio"),
-      ...(t.margen !== undefined ? [kpi(dinero(t.margen), "Margen")] : []),
-      kpi(numero(ventas.anuladas.cantidad_ventas), "Anuladas"),
-    ];
+    return tablero(indicador(dinero(t.importe_total), "Importe total"), [
+      indicador(numero(t.cantidad_ventas), "Ventas confirmadas"),
+      indicador(dinero(t.ticket_promedio), "Ticket promedio"),
+      ...(t.margen !== undefined ? [indicador(dinero(t.margen), "Margen")] : []),
+      indicador(numero(ventas.anuladas.cantidad_ventas), "Anuladas"),
+    ]);
   });
   cargarVendidos(async (signal) => {
     const { data: vendidos } = await api("GET", `/api/v1/informes/mas-vendidos?${consulta({ ...p, limite: 10 })}`, { signal });
@@ -59,7 +56,7 @@ function cargar() {
       { vacio: "Sin ventas en el período." },
     );
   });
-  if (puede("productos.ver_costos")) {
+  if (cargarValor) {
     cargarValor(async (signal) => {
       const { data: valor } = await api("GET", `/api/v1/informes/valor-inventario?${consulta({ categoria_id: p.categoria_id })}`, { signal });
       return tabla(

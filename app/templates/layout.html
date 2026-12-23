@@ -8,6 +8,7 @@
     <div class="marca">
       {% include "_logo.html" %}
       <div><p class="marca-nombre">{{ marca.NOMBRE_CORTO }}</p><p class="marca-sub">{{ marca.RUBRO }}</p></div>
+      <button type="button" class="boton-icono cerrar-menu" id="cerrar-menu" aria-label="Cerrar menú">✕</button>
     </div>
     <ul class="menu">
       {% for item in menu %}
@@ -17,7 +18,7 @@
     <div class="lateral-pie">{{ marca.NOMBRE }}<br>Tu negocio, siempre en control.</div>
   </nav>
   <div class="velo" id="velo" hidden></div>
-  <div class="principal">
+  <div class="principal" id="principal">
     <header class="superior">
       <button type="button" class="boton-icono abrir-menu" id="abrir-menu" aria-controls="lateral" aria-expanded="false" aria-label="Abrir menú">{{ icono("menu") }}</button>
       <h1>{% block titulo_pagina %}{% endblock %}</h1>
@@ -31,6 +32,13 @@
       {% block contenido %}{% endblock %}
     </main>
   </div>
+  <nav class="barra-celular" id="barra-celular" aria-label="Accesos principales">
+    {% for item in accesos %}
+    <a href="{{ item.url }}"{% if item.activo %} aria-current="page"{% endif %}>{{ icono(item.icono) }}<span>{{ item.texto }}</span></a>
+    {% endfor %}
+    {% set en_barra = accesos|selectattr("activo")|list %}
+    <button type="button" id="mas-opciones"{% if not en_barra %} class="activo"{% endif %} aria-controls="lateral" aria-expanded="false">{{ icono("menu") }}<span>Más</span>{% if not en_barra %}<span class="sr-solo"> (estás en {{ titulo }})</span>{% endif %}</button>
+  </nav>
 </div>
 {% endblock %}
 {% block scripts %}

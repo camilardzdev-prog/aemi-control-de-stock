@@ -4,9 +4,9 @@
 {% block contenido %}
 <section class="tarjeta" aria-labelledby="t-nueva" id="bloque-nueva" hidden>
   <div class="tarjeta-titulo"><h2 id="t-nueva">Nueva venta</h2></div>
-  <div class="grilla-2">
+  <div class="grilla-2 grilla-operacion">
     <div id="buscador"></div>
-    <form id="form-venta" novalidate>
+    <form id="form-venta" class="caja-venta" novalidate>
       <div id="carrito" aria-live="polite"></div>
       <div class="fila-form">
         <div class="campo"><label for="v-metodo">Medio de pago</label>
@@ -16,14 +16,17 @@
           </select></div>
         <div class="campo"><label for="v-descuento">Descuento</label><input id="v-descuento" name="descuento" inputmode="decimal" placeholder="0,00"><p class="campo-error" data-error="descuento" hidden></p></div>
       </div>
-      <div id="cliente-venta"></div>
-      <div class="campo" id="campo-cliente-nombre"><label for="v-cliente">Nombre del cliente (opcional, sin ficha)</label><input id="v-cliente" name="cliente_nombre" maxlength="120"></div>
-      <p class="ayuda">Total estimado</p>
-      <p class="total-grande" id="total">$ 0,00</p>
+      <div class="fila-form">
+        <div id="cliente-venta"></div>
+        <div class="campo" id="campo-cliente-nombre"><label for="v-cliente">Nombre del cliente (opcional, sin ficha)</label><input id="v-cliente" name="cliente_nombre" maxlength="120"></div>
+      </div>
       <p class="campo-error" id="error-total" role="alert" hidden></p>
       <p class="ayuda">El total final lo calcula el sistema con los precios vigentes; si cambiaron, te avisa antes de cobrar.</p>
       <p class="alerta alerta-error" id="error-venta" role="alert" hidden></p>
-      <div class="acciones"><button type="submit" class="boton boton-primario" id="confirmar"><span class="boton-texto">Confirmar venta</span></button></div>
+      <div class="cobro">
+        <div><p class="ayuda">Total estimado</p><p class="total-grande" id="total">$ 0,00</p></div>
+        <button type="submit" class="boton boton-primario" id="confirmar"><span class="boton-texto">Confirmar venta</span></button>
+      </div>
     </form>
   </div>
 </section>

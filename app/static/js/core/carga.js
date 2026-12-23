@@ -21,6 +21,15 @@ export function estadoError(mensaje, alReintentar) {
 }
 
 /**
+ * Un mismo pedido para varias zonas. Si falla se olvida, así "Reintentar" vuelve a pedirlo.
+ * @param {(signal: AbortSignal) => Promise<object>} pedir
+ */
+export function compartir(pedir) {
+  let pedido = null;
+  return (signal) => (pedido ??= pedir(signal).catch((error) => { pedido = null; throw error; }));
+}
+
+/**
  * @param {HTMLElement} zona  contenedor que se reemplaza con el resultado
  * @returns {(tarea: (signal: AbortSignal) => Promise<Node|Node[]>) => Promise<boolean>}
  *   Ejecuta la tarea y dibuja lo que devuelve. Resuelve true si dibujó, false si fue

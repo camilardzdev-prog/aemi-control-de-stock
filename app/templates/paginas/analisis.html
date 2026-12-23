@@ -27,15 +27,19 @@
   <div class="grilla-kpi" id="kpis" aria-live="polite"></div>
 </section>
 
+<div class="grilla-2 grilla-pareja grilla-ancha">
 <section class="tarjeta" aria-labelledby="t-evolucion">
   <div class="tarjeta-titulo"><h2 id="t-evolucion">Evolución de ventas</h2></div>
   <div id="evolucion" aria-live="polite"></div>
 </section>
 
-<section class="tarjeta" aria-labelledby="t-rentabilidad" id="bloque-rentabilidad" hidden>
+{% if "productos.ver_costos" in permisos_usuario %}
+<section class="tarjeta" aria-labelledby="t-rentabilidad">
   <div class="tarjeta-titulo"><h2 id="t-rentabilidad">Ventas, costo y margen bruto</h2></div>
   <div id="rentabilidad" aria-live="polite"></div>
 </section>
+{% endif %}
+</div>
 
 <div class="grilla-2">
   <section class="tarjeta" aria-labelledby="t-categorias">

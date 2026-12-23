@@ -5,11 +5,12 @@
   --color-superficie: #1d1727;
   --color-superficie-2: #251e31;
   --color-borde: #2f2640;
-  --color-borde-fuerte: #463a5c;
+  --color-borde-campo: #766a90; /* campos y botones: 3:1 contra cualquier fondo */
+  --color-borde-fuerte: #8a7da6;
 
   --color-texto: #efeaf6;
   --color-texto-suave: #b3a9c4;
-  --color-texto-tenue: #857a98;
+  --color-texto-tenue: #9a8fae;
 
   --color-primario: #b68ae6;
   --color-primario-fuerte: #9a66d6;
@@ -27,7 +28,9 @@
   --radio-xl: 24px;
 
   --sombra-tarjeta: 0 18px 48px rgba(0, 0, 0, 0.45);
-  --enfoque: 0 0 0 3px rgba(182, 138, 230, 0.45);
+  --enfoque: 0 0 0 2px var(--color-fondo), 0 0 0 4px var(--color-primario);
+
+  --alto-barra: 0px; /* barra inferior del celular */
 
   --fuente: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --fuente-titulo: Georgia, "Times New Roman", serif;

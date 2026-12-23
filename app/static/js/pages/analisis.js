@@ -1,15 +1,18 @@
 // Panel de análisis: cada bloque se carga por separado (cancelable) y respeta permisos:
 // costos y márgenes solo llegan del servidor a quien puede verlos.
 import { api } from "../core/api.js";
-import { cargador } from "../core/carga.js";
-import { consulta, dinero, h, insignia, numero, puede, tabla } from "../core/formato.js";
+import { cargador, compartir } from "../core/carga.js";
+import { consulta, dinero, dineroCorto, h, insignia, numero, puede, tabla } from "../core/formato.js";
 import { barrasAgrupadas, barrasHorizontales, lineas } from "../core/graficos.js";
+import { indicador, tablero, variacion } from "../core/indicadores.js";
 
 const filtros = document.getElementById("filtros");
 const verCostos = puede("productos.ver_costos");
 const PAGOS = { efectivo: "Efectivo", debito: "Débito", credito: "Crédito", transferencia: "Transferencia", otro: "Otro", cuenta_corriente: "Cuenta corriente" };
 const zonas = Object.fromEntries(["kpis", "evolucion", "rentabilidad", "categorias", "pagos", "ranking", "rotacion", "inventario", "reposicion"]
-  .map((id) => [id, cargador(document.getElementById(id))]));
+  .map((id) => [id, document.getElementById(id)])
+  .filter(([, zona]) => zona) // la rentabilidad no está en la página de quien no ve costos
+  .map(([id, zona]) => [id, cargador(zona)]));
 
 function periodo() {
   const dias = Number(filtros.periodo.value);
@@ -19,57 +22,47 @@ function periodo() {
   return { desde: iso(desde), hasta: iso(hoy) };
 }
 
-function variacion(pct) {
-  if (pct === null || pct === undefined) return h("div", { class: "kpi-comparacion", text: "Sin datos del período anterior" });
-  const n = Number(pct);
-  const signo = n > 0 ? "▲" : n < 0 ? "▼" : "＝";
-  return h("div", { class: `kpi-comparacion ${n > 0 ? "sube" : n < 0 ? "baja" : ""}`, text: `${signo} ${pct.replace(".", ",")} % vs. período anterior` });
-}
-
-function kpi(valor, etiqueta, extra) {
-  return h("div", { class: "tarjeta kpi" }, h("div", {}, h("div", { class: "kpi-valor", text: valor }), h("div", { class: "kpi-etiqueta", text: etiqueta }), extra || null));
-}
-
 function cargarVentas() {
   const p = { ...periodo(), agrupar: filtros.agrupar.value };
   // La serie alimenta tres bloques: se pide una vez y los tres esperan la misma promesa.
-  const pedido = (signal) => api("GET", `/api/v1/analisis/ventas?${consulta(p)}`, { signal }).then((r) => r.data);
-  let compartido = null;
-  const datos = (signal) => (compartido ??= pedido(signal));
+  const datos = compartir((signal) => api("GET", `/api/v1/analisis/ventas?${consulta(p)}`, { signal }).then((r) => r.data));
 
   zonas.kpis(async (signal) => {
     const d = await datos(signal);
     const t = d.actual.totales;
-    return [
-      kpi(dinero(t.importe_total), "Ventas del período", variacion(d.variaciones.importe_pct)),
-      kpi(numero(t.cantidad_ventas), "Ventas confirmadas", variacion(d.variaciones.ventas_pct)),
-      kpi(dinero(t.ticket_promedio), "Ticket promedio", variacion(d.variaciones.ticket_pct)),
+    return tablero(indicador(dinero(t.importe_total), "Ventas del período", variacion(d.variaciones.importe_pct)), [
+      indicador(numero(t.cantidad_ventas), "Ventas confirmadas", variacion(d.variaciones.ventas_pct)),
+      indicador(dinero(t.ticket_promedio), "Ticket promedio", variacion(d.variaciones.ticket_pct)),
       ...(verCostos && t.margen !== undefined
-        ? [kpi(dinero(t.margen), `Margen bruto${t.margen_porcentaje ? ` (${t.margen_porcentaje.replace(".", ",")} %)` : ""}`, variacion(d.variaciones.margen_pct))]
+        ? [indicador(dinero(t.margen), `Margen bruto${t.margen_porcentaje ? ` (${t.margen_porcentaje.replace(".", ",")} %)` : ""}`, variacion(d.variaciones.margen_pct))]
         : []),
-    ];
+    ]);
   });
 
   zonas.evolucion(async (signal) => {
     const d = await datos(signal);
     const puntos = d.actual.puntos;
-    if (!puntos.some((x) => Number(x.importe) > 0) && !d.anterior.puntos.some((x) => Number(x.importe) > 0)) {
+    const previos = d.anterior.puntos;
+    if (!puntos.some((x) => Number(x.importe) > 0) && !previos.some((x) => Number(x.importe) > 0)) {
       return h("p", { class: "vacio", text: "No hubo ventas en estos períodos." });
     }
+    // Por semana o por mes los dos períodos pueden no tener la misma cantidad de puntos: donde
+    // falta uno no se inventa un cero, y si el anterior tiene más se muestran igual.
+    const posiciones = Array.from({ length: Math.max(puntos.length, previos.length) }, (_, i) => i);
     return lineas({
       titulo: "Importe vendido",
       descripcion: `Período actual (línea llena) y anterior (línea punteada), por ${filtros.agrupar.selectedOptions[0].text.toLowerCase()}.`,
-      etiquetas: puntos.map((x) => x.etiqueta),
+      etiquetas: posiciones.map((i) => puntos[i]?.etiqueta ?? `Ant. ${previos[i].etiqueta}`),
       series: [
-        { nombre: "Período actual", valores: puntos.map((x) => x.importe) },
-        { nombre: "Período anterior", valores: puntos.map((_, i) => d.anterior.puntos[i]?.importe ?? "0") },
+        { nombre: "Período actual", valores: posiciones.map((i) => puntos[i]?.importe ?? null) },
+        { nombre: "Período anterior", valores: posiciones.map((i) => previos[i]?.importe ?? null), etiquetas: previos.map((x) => x.etiqueta) },
       ],
       formato: dinero,
+      formatoEje: dineroCorto,
     });
   });
 
   if (verCostos) {
-    document.getElementById("bloque-rentabilidad").hidden = false;
     zonas.rentabilidad(async (signal) => {
       const d = await datos(signal);
       const puntos = d.actual.puntos;
@@ -84,6 +77,7 @@ function cargarVentas() {
           { nombre: "Margen bruto", valores: puntos.map((x) => x.margen), color: 3 },
         ],
         formato: dinero,
+        formatoEje: dineroCorto,
       });
     });
   }
@@ -91,8 +85,7 @@ function cargarVentas() {
 
 function cargarParticipacion() {
   const p = periodo();
-  let compartido = null;
-  const datos = (signal) => (compartido ??= api("GET", `/api/v1/analisis/participacion?${consulta(p)}`, { signal }).then((r) => r.data));
+  const datos = compartir((signal) => api("GET", `/api/v1/analisis/participacion?${consulta(p)}`, { signal }).then((r) => r.data));
   const pct = (v) => (v === null || v === undefined ? "" : `${v.replace(".", ",")} %`);
   zonas.categorias(async (signal) => {
     const d = await datos(signal);

@@ -15,6 +15,19 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   en columnas angostas cada producto ocupa dos renglones, con el rótulo de cada dato.
 - El selector de unidades y el costo de compra tienen el estilo de los demás campos, y los
   campos de una misma fila quedan alineados aunque solo uno tenga ayuda.
+- **Inicio, Análisis e Informes**: las tarjetas de resumen llenan la fila en cualquier ancho y
+  con cualquier rol, sin huecos.
+- **Gráficos**: muestran el importe exacto con mouse, toque o teclado; la leyenda oculta y
+  muestra series, y cada serie se distingue también por el trazo o el relleno. Inicio permite
+  elegir 7, 30 o 90 días.
+- «Reintentar» en Análisis vuelve a pedir los datos; antes repetía el error anterior.
+- **Contraste**: textos de ayuda, bordes de campos y foco alcanzan WCAG 2.2 AA. La letra más
+  chica pasa a 13 px.
+- **Escritorio**: Ventas y Pedidos ponen el carrito y el cobro al lado del buscador; el total y
+  el botón de confirmar quedan a la vista aunque haya muchos productos.
+- **Celular**: barra inferior con las pantallas permitidas para cada rol y «Más» para el menú
+  completo, que se puede usar con teclado. Las tablas se muestran como fichas y los controles
+  miden al menos 44 px.
 
 ### Instalación
 - `flask stock migrar` e `instalar` comprueban antes de empezar que MySQL permita crear

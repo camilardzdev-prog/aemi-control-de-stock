@@ -7,6 +7,7 @@ export const PERMISOS = new Set((panel?.dataset.permisos || "").split(" ").filte
 export const puede = (permiso) => PERMISOS.has(permiso);
 
 const formatoDinero = new Intl.NumberFormat("es-AR", { style: "currency", currency: MONEDA });
+const formatoCorto = new Intl.NumberFormat("es-AR", { style: "currency", currency: MONEDA, currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 });
 const formatoNumero = new Intl.NumberFormat("es-AR");
 const formatoFecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
@@ -15,6 +16,8 @@ export const dinero = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "—";
   return formatoDinero.format(typeof valor === "bigint" ? aTexto(valor) : String(valor));
 };
+/** Importe abreviado ("$ 80 mil"): solo para los ejes de los gráficos. */
+export const dineroCorto = (valor) => formatoCorto.format(valor);
 export const numero = (valor) => (valor === null || valor === undefined ? "—" : formatoNumero.format(Number(valor)));
 export const fechaHora = (iso) => (iso ? formatoFecha.format(new Date(iso)) : "—");
 
@@ -46,13 +49,14 @@ export function atributosTexto(atributos) {
 
 /** Fila de tabla. Con `clave` queda marcada (data-clave) para reemplazarla sola después. */
 export function filaTabla(columnas, fila, clave) {
-  return h("tr", { "data-clave": clave ? clave(fila) : null },
-    columnas.map((c) => h("td", { class: c.numero ? "numero" : null, "data-titulo": c.titulo || null }, c.celda(fila))));
+  return h("tr", { role: "row", "data-clave": clave ? clave(fila) : null },
+    columnas.map((c) => h("td", { role: "cell", class: c.numero ? "numero" : null, "data-titulo": c.titulo || null }, c.celda(fila))));
 }
 
-function armazonTabla(columnas, cuerpo, clase = "") {
-  return h("div", { class: `tabla-contenedor ${clase}`.trim() },
-    h("table", { class: "tabla" },
+// Los roles se declaran porque en pantallas angostas las filas dejan de ser display: table-row.
+function armazonTabla(columnas, cuerpo, clase) {
+  return h("div", { class: `tabla-contenedor ${clase}` },
+    h("table", { class: "tabla", role: "table" },
       h("thead", {}, h("tr", {}, columnas.map((c) => h("th", { scope: "col", class: c.numero ? "numero" : null, text: c.titulo })))),
       cuerpo));
 }
@@ -63,7 +67,7 @@ function armazonTabla(columnas, cuerpo, clase = "") {
  */
 export function tabla(columnas, filas, { vacio = "Sin resultados.", clave } = {}) {
   if (!filas.length) return h("p", { class: "vacio", text: vacio });
-  return armazonTabla(columnas, h("tbody", {}, filas.map((f) => filaTabla(columnas, f, clave))));
+  return armazonTabla(columnas, h("tbody", {}, filas.map((f) => filaTabla(columnas, f, clave))), "tabla-fichas");
 }
 
 /** Reemplaza solo la fila con esa clave (por ejemplo, una venta recién anulada). */

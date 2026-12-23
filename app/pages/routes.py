@@ -41,6 +41,18 @@ MENU = (
 )
 
 
+# Barra inferior del celular: los primeros cuatro que el rol pueda usar. El resto queda en "Más".
+ACCESOS_CELULAR = (
+    "pages.inicio",
+    "pages.ventas",
+    "pages.productos",
+    "pages.pedidos",
+    "pages.compras",
+    "pages.clientes",
+    "pages.movimientos",
+)
+
+
 def _permitido(permisos: tuple[str, ...]) -> bool:
     return not permisos or any(puede(p) for p in permisos)
 
@@ -68,12 +80,24 @@ def _pagina(plantilla: str, endpoint: str):
     if not _permitido(entrada[3]):
         raise PermisoDenegadoError()
     menu = [
-        {"url": url_for(e[0]), "texto": e[1], "icono": e[2], "activo": e[0] == endpoint}
+        {
+            "endpoint": e[0],
+            "url": url_for(e[0]),
+            "texto": e[1],
+            "icono": e[2],
+            "activo": e[0] == endpoint,
+        }
         for e in MENU
         if _permitido(e[3])
     ]
+    accesos = [m for a in ACCESOS_CELULAR for m in menu if m["endpoint"] == a][:4]
     return render_template(
-        plantilla, menu=menu, usuario=current_user, moneda=_moneda(), titulo=entrada[1]
+        plantilla,
+        menu=menu,
+        accesos=accesos,
+        usuario=current_user,
+        moneda=_moneda(),
+        titulo=entrada[1],
     )
 
 

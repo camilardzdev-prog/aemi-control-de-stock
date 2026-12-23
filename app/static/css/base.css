@@ -64,12 +64,17 @@ a {
   width: 100%;
   min-height: 46px;
   padding: 0 var(--espacio-4);
-  border: 1px solid var(--color-borde);
+  border: 1px solid var(--color-borde-campo);
   border-radius: var(--radio-m);
   background: var(--color-fondo-2);
   color: var(--color-texto);
   font: inherit;
   transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+
+::placeholder {
+  color: var(--color-texto-tenue);
+  opacity: 1;
 }
 
 .campo input:hover {
@@ -118,6 +123,7 @@ a {
   border-radius: var(--radio-m);
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   transition: filter var(--transicion), background var(--transicion), border-color var(--transicion);
 }
@@ -138,7 +144,7 @@ a {
 
 .boton-secundario {
   background: transparent;
-  border-color: var(--color-borde-fuerte);
+  border-color: var(--color-borde-campo);
   color: var(--color-texto);
 }
 
@@ -189,7 +195,7 @@ a {
 .toasts {
   position: fixed;
   right: var(--espacio-4);
-  bottom: var(--espacio-4);
+  bottom: calc(var(--espacio-4) + var(--alto-barra) + env(safe-area-inset-bottom));
   left: var(--espacio-4);
   display: grid;
   justify-items: end;

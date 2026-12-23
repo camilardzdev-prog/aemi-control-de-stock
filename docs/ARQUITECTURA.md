@@ -108,3 +108,8 @@ páginas, y HSTS en producción bajo HTTPS.
 - **Análisis** (`services/analisis.py`): reutiliza `services/informes`. Gráficos SVG/HTML
   propios en `static/js/core/graficos.js`, sin librerías externas: compatibles con la CSP,
   con tabla de datos accesible y sin animaciones si el sistema pide reducir el movimiento.
+  Los valores exactos se consultan con mouse, toque o flechas del teclado. Un dato que no
+  existe corta la línea: no se dibuja como cero.
+- **Navegación en celular**: la barra inferior muestra las primeras cuatro pantallas de
+  `ACCESOS_CELULAR` (`pages/routes.py`) que el rol tiene permitidas. Es solo un atajo: el
+  permiso lo sigue controlando cada ruta.
