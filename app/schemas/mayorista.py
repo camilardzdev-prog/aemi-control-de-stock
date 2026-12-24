@@ -137,5 +137,7 @@ class CobroEsquema(EsquemaBase):
     notas = _texto(500)
     # Sin imputaciones: se aplica a las ventas más antiguas primero.
     imputaciones = fields.List(
-        fields.Nested(ImputacionEsquema), load_default=None, validate=validate.Length(max=100, error="Máximo 100 ventas.")
+        fields.Nested(ImputacionEsquema),
+        load_default=None,
+        validate=validate.Length(max=100, error="Máximo 100 ventas."),
     )

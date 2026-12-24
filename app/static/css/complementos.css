@@ -9,6 +9,11 @@
   cursor: pointer;
 }
 
+/* Los números de comprobante (V-00000001) no se cortan en el guion. */
+.tabla .boton-enlace.comprobante {
+  white-space: nowrap;
+}
+
 .boton-enlace:hover {
   text-decoration: underline;
 }

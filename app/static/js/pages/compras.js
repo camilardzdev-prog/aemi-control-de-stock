@@ -117,7 +117,7 @@ const cargarLista = cargador(lista, { filtros: document.getElementById("filtros"
 const claveCompra = (c) => c.id;
 const anular = puede("compras.anular");
 const COLUMNAS = [
-  { titulo: "Compra", celda: (c) => h("button", { type: "button", class: "boton-enlace", text: `C-${String(c.numero).padStart(8, "0")}`, onclick: () => verDetalle(c.id) }) },
+  { titulo: "Compra", celda: (c) => h("button", { type: "button", class: "boton-enlace comprobante", text: `C-${String(c.numero).padStart(8, "0")}`, onclick: () => verDetalle(c.id) }) },
   { titulo: "Fecha", celda: (c) => fechaHora(c.fecha) },
   { titulo: "Proveedor", celda: (c) => c.proveedor.nombre_comercial },
   { titulo: "Factura", celda: (c) => c.nro_comprobante || "—" },

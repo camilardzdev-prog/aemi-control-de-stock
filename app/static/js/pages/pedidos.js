@@ -117,7 +117,7 @@ function cargar() {
   return cargarLista(async (signal) => {
     const r = await api("GET", `/api/v1/pedidos?${consulta({ ...filtros, pagina, por_pagina: 15 })}`, { signal });
     return [tabla([
-      { titulo: "Pedido", celda: (p) => h("button", { type: "button", class: "boton-enlace", text: p.comprobante, onclick: () => verDetalle(p.id) }) },
+      { titulo: "Pedido", celda: (p) => h("button", { type: "button", class: "boton-enlace comprobante", text: p.comprobante, onclick: () => verDetalle(p.id) }) },
       { titulo: "Fecha", celda: (p) => fechaHora(p.fecha) },
       { titulo: "Cliente", celda: (p) => p.cliente?.nombre || "—" },
       { titulo: "Válido hasta", celda: (p) => (p.valido_hasta ? p.valido_hasta.split("-").reverse().join("/") + (p.vencido && ["abierto", "reservado"].includes(p.estado) ? " (vencido)" : "") : "—") },
