@@ -3,6 +3,7 @@ anulación compensatoria), proveedores y compras con entradas de stock."""
 
 from __future__ import annotations
 
+import re
 import threading
 import uuid
 
@@ -420,7 +421,9 @@ def test_comprobante_no_se_carga_dos_veces(admin, engine_directo):
         "items": [{"variante_id": V["VEN-A"], "cantidad": 1, "costo_unitario": 1}],
     }
     r = admin.post("/api/v1/compras", cuerpo)
-    assert r.status_code == 422 and "nro_comprobante" in r.get_json()["error"]["details"]["campos"]
+    assert r.status_code == 422
+    aviso = r.get_json()["error"]["details"]["campos"]["nro_comprobante"][0]
+    assert re.search(r"en la compra C-\d{8}\.$", aviso), aviso
     r = admin.post(
         "/api/v1/compras", {**cuerpo, "proveedor_id": P["Textil Sur"]}
     )  # otro proveedor: válido
@@ -503,3 +506,22 @@ def test_conciliacion_y_numeracion_final(admin, engine_directo):
         ]
     assert compras_numeros == list(range(1, len(compras_numeros) + 1))
     assert admin.get("/api/v1/stock/conciliacion").get_json()["data"]["ok"] is True
+
+
+def test_comprobante_de_una_compra_anulada_explica_como_volver_a_cargarlo(admin):
+    cuerpo = {
+        "proveedor_id": P["ModaMax"],
+        "nro_comprobante": "A-0009",
+        "items": [{"variante_id": V["VEN-A"], "cantidad": 1, "costo_unitario": 1}],
+    }
+    compra = admin.post("/api/v1/compras", cuerpo).get_json()["data"]["id"]
+    assert (
+        admin.post(f"/api/v1/compras/{compra}/anular", {"motivo": "Mal cargada"}).status_code == 200
+    )
+    r = admin.post("/api/v1/compras", cuerpo)
+    assert r.status_code == 422
+    assert "«A-0009 bis»" in r.get_json()["error"]["details"]["campos"]["nro_comprobante"][0]
+    r = admin.post("/api/v1/compras", {**cuerpo, "nro_comprobante": "A-0009 bis"})
+    assert r.status_code == 201
+    anular = f"/api/v1/compras/{r.get_json()['data']['id']}/anular"
+    assert admin.post(anular, {"motivo": "Fin de la prueba"}).status_code == 200

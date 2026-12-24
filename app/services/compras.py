@@ -244,18 +244,22 @@ def _proveedor_activo(session: Session, proveedor_id: int) -> Proveedor:
 
 
 def _exigir_comprobante_nuevo(session: Session, proveedor_id: int, comprobante: str | None) -> None:
-    if comprobante and session.scalar(
-        select(Compra.id).where(
+    if not comprobante:
+        return
+    anterior = session.scalar(
+        select(Compra).where(
             Compra.proveedor_id == proveedor_id, Compra.nro_comprobante == comprobante
         )
-    ):
-        raise ValidacionError(
-            details={
-                "campos": {
-                    "nro_comprobante": ["Ese comprobante ya fue cargado para este proveedor."]
-                }
-            }
-        )
+    )
+    if anterior is None:
+        return
+    aviso = (
+        "Ese comprobante ya fue cargado para este proveedor en la compra "
+        f"{numeracion.formatear('C', anterior.numero)}."
+    )
+    if anterior.estado == "anulada":
+        aviso += f" Está anulada: para cargarlo de nuevo, escribilo como «{comprobante[:46]} bis»."
+    raise ValidacionError(details={"campos": {"nro_comprobante": [aviso]}})
 
 
 def _ingresar_linea(
