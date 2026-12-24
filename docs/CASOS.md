@@ -81,15 +81,19 @@ totales por día, obliga a mantenerlos sincronizados. El costo es repetir la con
 la consulta.
 
 **Cómo se comprobó.** Se comparó el plan de ejecución y el tiempo de las dos versiones con los
-mismos datos: 60.000 ventas ficticias, mediana de cinco ejecuciones, en una computadora de
-escritorio. Los totales fueron idénticos.
+mismos datos: 60.000 ventas ficticias, en MySQL 8.4.9 y una computadora de escritorio (Ryzen 7
+5700G, Windows 11). Los resultados fueron idénticos. Mediana de 15 ejecuciones y, entre paréntesis,
+el mínimo y el máximo:
 
 | Período | Antes | Después |
 |---|---:|---:|
-| 1 día | 206 ms | 2 ms |
-| 30 días | 230 ms | 37 ms |
+| 1 día | 195 ms (194 a 201) | 1,1 ms (1,1 a 1,3) |
+| 30 días | 204 ms (203 a 208) | 14 ms (14 a 15) |
 
-Las pruebas automáticas controlan los importes, no el tiempo.
+Es el tiempo de la consulta, no el de la pantalla completa. Se repite con
+`python devtools/medir_informe.py`, que crea una base temporal, la carga siempre con los mismos datos
+y la borra al terminar. En otro equipo los tiempos cambian. Las pruebas automáticas controlan los
+importes, no el tiempo.
 
 **Código:** [informes.py](../app/services/informes.py).
 **Prueba:** [test_informes_db.py](../tests/mysql/test_informes_db.py).

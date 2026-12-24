@@ -53,8 +53,8 @@ tecnología. Los endpoints están en [API](docs/API.md).
    la venta original.
 2. **Vender, cobrar y anular a la vez se bloqueaban entre sí.** Las tres toman los datos en el
    mismo orden.
-3. **El informe de un día recorría toda la historia.** Filtrar antes de agrupar lo bajó de 206 a
-   2 ms, con 60.000 ventas de prueba.
+3. **El informe de un día recorría toda la historia.** Filtrar antes de agrupar lo bajó de 195 a
+   1 ms, con 60.000 ventas de prueba.
 4. **Un respaldo incompleto se daba por bueno.** Ahora se comprueba su contenido y se ensaya la
    restauración.
 

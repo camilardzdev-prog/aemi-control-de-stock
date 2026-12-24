@@ -42,6 +42,8 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 ### Informes y API
 - El resumen de ventas suma en la base: con 60.000 ventas de prueba, un año pasa de 472 a 170 ms,
   con los mismos importes.
+- La mejora del informe de un día se puede volver a medir con `devtools/medir_informe.py`. Los
+  tiempos publicados (195 a 1 ms) salen de ese programa y reemplazan a los anteriores.
 
 ### Código
 - El registro de ventas y de compras se divide en pasos y recibe sus datos agrupados. El

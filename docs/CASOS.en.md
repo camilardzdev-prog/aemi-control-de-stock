@@ -78,14 +78,18 @@ another table, so MySQL could not apply that filter inside the subquery.
 totals, means keeping them in sync. The cost is repeating the date condition in the query.
 
 **How it was checked.** The execution plan and time of both versions were compared with the same data:
-60,000 fictitious sales, median of five runs, on a desktop computer. The totals were identical.
+60,000 fictitious sales, on MySQL 8.4.9 and a desktop computer (Ryzen 7 5700G, Windows 11). The
+results were identical. Median of 15 runs, with the minimum and maximum in parentheses:
 
 | Period | Before | After |
 |---|---:|---:|
-| 1 day | 206 ms | 2 ms |
-| 30 days | 230 ms | 37 ms |
+| 1 day | 195 ms (194 to 201) | 1.1 ms (1.1 to 1.3) |
+| 30 days | 204 ms (203 to 208) | 14 ms (14 to 15) |
 
-The automated tests check the amounts, not the time.
+This is the time of the query, not of the whole screen. It can be repeated with
+`python devtools/medir_informe.py`, which creates a temporary database, always loads the same data
+and deletes it when done. Times will differ on another computer. The automated tests check the
+amounts, not the time.
 
 **Code:** [informes.py](../app/services/informes.py).
 **Test:** [test_informes_db.py](../tests/mysql/test_informes_db.py).

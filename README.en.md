@@ -61,8 +61,8 @@ technology. The endpoints are in [API](docs/API.md). Both are in Spanish.
    original sale.
 2. **Selling, collecting and cancelling at the same time blocked each other.** All three now take the
    data in the same order.
-3. **A one-day report scanned the whole history.** Filtering before grouping took it from 206 to
-   2 ms, with 60,000 test sales.
+3. **A one-day report scanned the whole history.** Filtering before grouping took it from 195 to
+   1 ms, with 60,000 test sales.
 4. **An incomplete backup was accepted as good.** Its content is now checked and the restore is
    rehearsed.
 

@@ -12,6 +12,10 @@ plantillas de `sql/`.
   MySQL, tomando nombres y contraseñas de `instance\.env`. La contraseña del administrador
   la pide el cliente `mysql` en la consola; el SQL completado se escribe en un temporal
   con permisos solo para tu usuario y se borra siempre al terminar.
+- `medir_informe.py`: compara la consulta anterior y la actual del informe de ventas con 60.000
+  ventas ficticias en una base temporal propia, que borra al terminar. Usa la cuenta
+  `stock_test` y tarda menos de un minuto:
+  `.\.venv\Scripts\python.exe devtools\medir_informe.py`.
 - `licencia-borrador.md`: datos y decisiones que faltan para la licencia comercial.
 - `cuenta_tests.sql.template`: cuenta MySQL `stock_test`, limitada a las bases
   `aemicode_stock_test_%`, para ejecutar `tests/mysql/`.
