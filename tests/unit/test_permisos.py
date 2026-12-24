@@ -37,7 +37,6 @@ def test_empleado_tiene_exactamente_los_permisos_acordados():
         "importacion.ejecutar",
         "usuarios.administrar",
         "configuracion.administrar",
-        "backups.administrar",
     ],
 )
 def test_empleado_no_tiene_permisos_restringidos(permiso):

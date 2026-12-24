@@ -20,7 +20,7 @@ al público, por mayor o de las dos formas.
 | **Vender** | *Ventas*: se busca por nombre o SKU, o se escanea el código. El servidor cotiza según el cliente y la cantidad. Al confirmar, descuenta stock y numera el comprobante. |
 | **Tomar un pedido** | *Pedidos*: un presupuesto no mueve stock. Si se reserva, esas unidades dejan de estar disponibles para otras ventas. Después se convierte en venta o se cancela. |
 | **Cobrar una cuenta corriente** | *Clientes → ficha del cliente*: muestra saldo, crédito disponible y ventas pendientes. El cobro se aplica a las más antiguas o a las que se elijan. |
-| **Corregir el stock** | *Movimientos*: ajustes, pérdidas y conteo físico. Nada se borra: una corrección es otro movimiento. |
+| **Corregir el stock** | *Movimientos*: ajustes, pérdidas y devoluciones. Nada se borra: una corrección es otro movimiento. |
 | **Analizar** | *Informes* y *Análisis*: ventas, márgenes, más vendidos, baja rotación y reposición por proveedor. Se exporta a Excel o CSV. |
 | **Respaldar** | `flask stock backup`, a mano o programado. Comprueba que el archivo esté completo antes de darlo por bueno. |
 
@@ -42,7 +42,7 @@ ilustraciones hechas para este proyecto.
 | **Administrador** | Precios, compras, usuarios, configuración y márgenes. |
 | **Empleado** | Vende, arma pedidos y recibe mercadería. No ve costos históricos. |
 | **Caja** | Vende y registra cobros de cuenta corriente. |
-| **Depósito** | Recibe compras, ajusta stock, hace conteos y consulta pedidos para prepararlos. |
+| **Depósito** | Recibe compras, ajusta stock y consulta pedidos para prepararlos. |
 | **Auditor** | Consulta ventas, movimientos, informes y auditoría, sin costos ni márgenes. |
 
 La matriz completa está en [PERMISOS](PERMISOS.md).

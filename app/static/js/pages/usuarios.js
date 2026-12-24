@@ -11,7 +11,7 @@ const ROLES = [
   ["admin", "Administrador", "Todo, incluidos costos, usuarios y configuración."],
   ["empleado", "Empleado", "Vende, consulta productos y ventas, registra entradas de mercadería."],
   ["caja", "Caja", "Vende, consulta ventas, clientes y saldos, y registra cobros de cuenta corriente."],
-  ["deposito", "Depósito", "Compras, ajustes, conteos y movimientos de stock. Sin costos históricos ni márgenes."],
+  ["deposito", "Depósito", "Compras, ajustes y movimientos de stock. Sin costos históricos ni márgenes."],
   ["auditor", "Auditor", "Solo lectura: ventas, movimientos, informes y auditoría. Nunca ve costos ni márgenes."],
 ];
 const etiqueta = Object.fromEntries(ROLES.map(([r, e]) => [r, e]));

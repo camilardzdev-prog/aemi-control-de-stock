@@ -9,7 +9,7 @@ se hace en el servidor; ocultar un botón en pantalla no es lo que protege los d
 | **Administrador** | Dueño o responsable: todo, incluidos costos, usuarios y configuración |
 | **Empleado** | Atención general: vende, consulta y registra entradas de mercadería |
 | **Caja** | Vende y consulta ventas; ve clientes y saldos, y registra cobros de cuenta corriente |
-| **Depósito** | Mercadería: compras, ajustes, conteos y movimientos (sin costos históricos ni márgenes) |
+| **Depósito** | Mercadería: compras, ajustes y movimientos (sin costos históricos ni márgenes) |
 | **Auditor** | Solo lectura para control: ventas, movimientos, informes y auditoría, **nunca** costos ni márgenes |
 
 Solo quien tiene `productos.ver_costos` ve precios de compra, márgenes, valor del
@@ -39,7 +39,6 @@ y en la auditoría aparecen como "[oculto: requiere permiso para ver costos]".
 | `importacion.ejecutar` | Importar productos desde Excel/CSV | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `usuarios.administrar` | Crear, editar, desactivar usuarios y restablecer contraseñas | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `configuracion.administrar` | Datos del negocio, moneda y preferencias | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `backups.administrar` | Crear y descargar copias de seguridad | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `auditoria.ver` | Consultar el registro de auditoría | ✅ | ❌ | ❌ | ❌ | ✅ |
 | `clientes.ver` | Ver clientes y su historial de ventas y pedidos | ✅ | ✅ | ✅ | ❌ | ✅ |
 | `clientes.editar` | Crear y editar clientes (condición comercial y límite de crédito) | ✅ | ❌ | ❌ | ❌ | ❌ |

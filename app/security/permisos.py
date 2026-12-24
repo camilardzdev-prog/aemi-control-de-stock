@@ -35,7 +35,6 @@ PERMISOS: dict[str, str] = {
     "importacion.ejecutar": "Importar productos desde Excel/CSV",
     "usuarios.administrar": "Crear, editar, desactivar usuarios y restablecer contraseñas",
     "configuracion.administrar": "Datos del negocio, moneda y preferencias",
-    "backups.administrar": "Crear y descargar copias de seguridad",
     "auditoria.ver": "Consultar el registro de auditoría",
     # Operativa mayorista (migración 0003)
     "clientes.ver": "Ver clientes y su historial de ventas y pedidos",
