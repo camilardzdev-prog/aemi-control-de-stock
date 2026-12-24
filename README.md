@@ -91,6 +91,9 @@ La verificación del paso 3 avisa que faltan la instalación y el primer respald
 También hay un [instalador para Windows](docs/INSTALADOR.md), que se abre con doble clic. Está probado
 en carpetas aisladas; falta probarlo en una computadora limpia.
 
+La [guía para una prueba piloto](docs/PILOTO.md) explica cómo probarlo en un comercio sin dejar su
+método actual. Todavía no se hizo ninguna.
+
 ## Pruebas
 
 ```powershell

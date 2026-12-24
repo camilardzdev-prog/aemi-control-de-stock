@@ -11,6 +11,8 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Las planillas exportadas se descargan como `aemi_<informe>_<fecha>`.
 
 ### Documentación
+- `docs/PILOTO.md`: cómo preparar una prueba en un comercio, con una planilla de seguimiento. Todavía
+  no se hizo ninguna.
 - `docs/CASOS.md`: cuatro problemas del proyecto, con su causa, solución, prueba y una
   referencia pública.
 - README más corto: problema, tecnologías, casos, instalación, pruebas y límites. El detalle pasó

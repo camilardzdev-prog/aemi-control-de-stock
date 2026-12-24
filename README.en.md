@@ -99,6 +99,9 @@ The check in step 3 warns that the installation and the first backup are missing
 There is also a [Windows installer](docs/INSTALADOR.md) (guide in Spanish), opened with a double click.
 It has been tested in isolated folders, not yet on a clean computer.
 
+The [pilot guide](docs/PILOTO.md) (in Spanish) explains how to try it in a shop alongside its current
+method. No pilot has been run yet.
+
 ## Tests
 
 ```powershell
