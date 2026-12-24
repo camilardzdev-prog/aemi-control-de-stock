@@ -21,6 +21,17 @@ export async function entrar(rol, opciones) {
 export const desborda = (page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".tabla-viva")]
   .some((el) => el.scrollWidth > el.clientWidth + 1));
 
+/**
+ * Deja la sesión vencida: sin la cookie, el servidor responde lo mismo. Una respuesta en camino
+ * vuelve a dejarla, así que se insiste hasta que no reaparece.
+ */
+export async function vencerSesion(page) {
+  do {
+    await page.context().clearCookies();
+    await page.waitForTimeout(500);
+  } while ((await page.context().cookies()).length);
+}
+
 /** Completa la pantalla de ingreso, también cuando la sesión venció a mitad de un recorrido. */
 export async function ingresar(page, rol) {
   await page.fill("[name=email]", ROLES[rol]);

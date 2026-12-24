@@ -1,7 +1,7 @@
 // Conteo físico en el celular: por búsqueda y con lector, con una venta en el medio.
 import assert from "node:assert/strict";
 
-import { CELULAR, desborda, entrar, errores, ingresar, navegador } from "./navegador.mjs";
+import { CELULAR, desborda, entrar, errores, ingresar, navegador, vencerSesion } from "./navegador.mjs";
 
 const CODIGO = "7790000000017";
 const BULTO = "7790000000024";
@@ -13,9 +13,13 @@ try {
     const { api: llamar, nuevaClave } = await import(document.querySelector('script[src*="/js/"]').src.replace(/js\/.*/, "js/core/api.js"));
     return (await llamar(m, r, { cuerpo: c, clave: nuevaClave() })).data;
   }, [metodo, ruta, cuerpo]);
-  const uno = await buscar("VARIOS-1");
-  const dos = await buscar("VARIOS-2");
-  await api("PATCH", `/api/v1/variantes/${uno.id}`, { codigo_barras: CODIGO });
+  // Productos propios: los otros guiones venden los demás mientras corre este.
+  for (const [sku, codigo_barras] of [["CONTEO-1", CODIGO], ["CONTEO-2", null]]) {
+    await api("POST", "/api/v1/productos", { nombre: `Producto con un nombre largo para contar ${sku}`,
+      variantes: [{ sku, codigo_barras, precio_compra: "50", precio_venta: "100", stock_inicial: 50 }] });
+  }
+  const uno = await buscar("CONTEO-1");
+  const dos = await buscar("CONTEO-2");
   await api("POST", `/api/v1/variantes/${uno.id}/presentaciones`, { nombre: "Caja", factor: 6, codigo_barras: BULTO });
 
   const page = await entrar("deposito", CELULAR);
@@ -31,7 +35,7 @@ try {
   assert.equal(await page.inputValue(`#cantidad-${uno.id}`), "8");
 
   // Por búsqueda empieza vacío: agregarlo no es haberlo contado.
-  await page.fill("#buscador input", "VARIOS-2");
+  await page.fill("#buscador input", "CONTEO-2");
   await page.press("#buscador input", "Enter");
   await page.locator("#buscador .resultado button").first().click();
   const campo = page.locator(`#cantidad-${dos.id}`);
@@ -55,12 +59,11 @@ try {
   assert(!(await desborda(page)), "el aviso ensancha la tabla a 390 px");
   assert.equal(await page.inputValue(`#cantidad-${dos.id}`), "");
   assert.equal(await page.inputValue(`#cantidad-${uno.id}`), "8");
-  assert.equal((await buscar("VARIOS-1")).stock_actual, uno.stock_actual);
+  assert.equal((await buscar("CONTEO-1")).stock_actual, uno.stock_actual);
 
   // Vence la sesión a mitad de camino: el conteo sigue ahí.
   await page.fill(`#cantidad-${dos.id}`, String(dos.stock_actual - 1));
-  await page.waitForLoadState("networkidle");
-  await page.context().clearCookies();
+  await vencerSesion(page);
   await page.click("#confirmar");
   await page.waitForURL(/\/login/);
   await ingresar(page, "deposito");
@@ -70,8 +73,8 @@ try {
   await page.click("#confirmar:enabled");
   await page.getByText("Conteo registrado").waitFor();
   assert.match(await page.innerText("#resultado"), /Se contaron 2 productos/);
-  assert.equal((await buscar("VARIOS-1")).stock_actual, 8);
-  assert.equal((await buscar("VARIOS-2")).stock_actual, dos.stock_actual - 1);
+  assert.equal((await buscar("CONTEO-1")).stock_actual, 8);
+  assert.equal((await buscar("CONTEO-2")).stock_actual, dos.stock_actual - 1);
   await page.getByRole("link", { name: "Ver en Movimientos" }).click();
   await page.getByText("Conteo físico: Inventario de prueba").first().waitFor();
 

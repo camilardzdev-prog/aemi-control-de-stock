@@ -1,7 +1,7 @@
 // La sesión vence con algo a medio cargar: se ingresa de nuevo y se continúa donde estaba.
 import assert from "node:assert/strict";
 
-import { CELULAR, entrar, errores, ingresar, navegador } from "./navegador.mjs";
+import { CELULAR, entrar, errores, ingresar, navegador, vencerSesion } from "./navegador.mjs";
 
 const COMPLETA = { waitUntil: "networkidle" };
 const guardados = (page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes("borrador")));
@@ -12,13 +12,11 @@ async function agregar(page, sku) {
   await page.locator("#buscador .resultado button").first().click();
 }
 
-/** Sin la cookie, el servidor responde lo mismo que con la sesión vencida. */
 async function vencer(page, accion) {
   const avisos = [];
   const anotar = (d) => { avisos.push(d.type()); d.accept(); };
   page.on("dialog", anotar);
-  await page.waitForLoadState("networkidle"); // una respuesta en camino volvería a dejar la cookie
-  await page.context().clearCookies();
+  await vencerSesion(page);
   await accion();
   await page.waitForURL(/\/login\?siguiente=/);
   page.off("dialog", anotar);
@@ -80,7 +78,7 @@ async function otraPersona() {
   const page = await entrar("caja", {});
   await page.goto("/ventas");
   await agregar(page, "VARIOS-4");
-  await page.locator("#carrito .cantidad").waitFor();
+  await page.waitForSelector("#confirmar:enabled"); // con la cotización terminada
   await vencer(page, () => page.fill("#carrito .cantidad", "2"));
   await ingresar(page, "admin");
   await page.goto("/ventas", COMPLETA);
