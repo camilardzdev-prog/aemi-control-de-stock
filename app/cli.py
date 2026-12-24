@@ -6,13 +6,27 @@ Ninguno recibe contraseñas por argumento (quedarían en el historial de la cons
 
 from __future__ import annotations
 
+import ctypes
+import sys
+
 import click
 from flask import Flask, current_app
 from flask.cli import AppGroup
 
 from app.marca import NOMBRE
 
-stock_cli = AppGroup("stock", help=f"Administración de {NOMBRE}.")
+
+def _activar_colores() -> None:
+    """Sin esto, la consola de Windows muestra los códigos de color como texto."""
+    if sys.platform != "win32":
+        return
+    consola = ctypes.windll.kernel32
+    salida, modo = consola.GetStdHandle(-11), ctypes.c_uint32()
+    if consola.GetConsoleMode(salida, ctypes.byref(modo)):
+        consola.SetConsoleMode(salida, modo.value | 4)  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+
+
+stock_cli = AppGroup("stock", help=f"Administración de {NOMBRE}.", callback=_activar_colores)
 
 
 @stock_cli.command("verificar-config")
@@ -128,6 +142,34 @@ def sql_migracion(salida: str | None) -> None:
         click.echo(buffer.getvalue())
 
 
+# Dato de la instalación -> (texto de la pregunta, valor sugerido)
+PREGUNTAS_NEGOCIO: dict[str, tuple[str, str | None]] = {
+    "negocio_nombre": ("Nombre del negocio", None),
+    "negocio_cuit": ("CUIT (opcional, Enter para omitir)", ""),
+    "moneda_codigo": ("Moneda (código ISO 4217)", "ARS"),
+    "moneda_simbolo": ("Símbolo de la moneda", "$"),
+}
+PREGUNTAS_ADMIN: dict[str, tuple[str, str | None]] = {
+    "admin_nombre": ("Nombre y apellido", None),
+    "admin_email": ("Email (se usa para iniciar sesión)", None),
+}
+
+
+def _preguntar(preguntas: dict[str, tuple[str, str | None]]) -> dict[str, str]:
+    return {
+        campo: click.prompt(f"  {texto}", default=sugerido, show_default=bool(sugerido))
+        for campo, (texto, sugerido) in preguntas.items()
+    }
+
+
+def _pedir_password() -> str:
+    while True:
+        password = click.prompt("  Contraseña", hide_input=True)
+        if click.prompt("  Repetila", hide_input=True) == password:
+            return password
+        click.secho("  Las contraseñas no coinciden. Escribila de nuevo.", fg="red")
+
+
 @stock_cli.command("instalar")
 @click.option("--sin-migrar", is_flag=True, help="No aplicar migraciones (ya están aplicadas).")
 def instalar(sin_migrar: bool) -> None:
@@ -168,42 +210,36 @@ def instalar(sin_migrar: bool) -> None:
         _fallar("El sistema ya está instalado. No se modificó ningún dato.")
 
     click.echo("3/4 Datos del negocio")
-    negocio = click.prompt("  Nombre del negocio")
-    cuit = click.prompt("  CUIT (opcional, Enter para omitir)", default="", show_default=False)
-    moneda = click.prompt("  Moneda (código ISO 4217)", default="ARS")
-    simbolo = click.prompt("  Símbolo de la moneda", default="$")
-    zona = click.prompt("  Zona horaria", default=cfg["APP_TIMEZONE"])
+    preguntas_zona = {"zona_horaria": ("Zona horaria", cfg["APP_TIMEZONE"])}
+    respuestas = _preguntar(PREGUNTAS_NEGOCIO | preguntas_zona)
 
     click.echo("4/4 Primer administrador")
-    nombre = click.prompt("  Nombre y apellido")
-    email = click.prompt("  Email (se usa para iniciar sesión)")
+    respuestas |= _preguntar(PREGUNTAS_ADMIN)
     click.echo("  Contraseña: mínimo 12 caracteres; no se muestra al escribir.")
-    password = click.prompt("  Contraseña", hide_input=True, confirmation_prompt="  Repetila")
+    respuestas["admin_password"] = _pedir_password()
 
-    datos = instalacion.DatosInstalacion(
-        negocio_nombre=negocio,
-        negocio_cuit=cuit,
-        moneda_codigo=moneda,
-        moneda_simbolo=simbolo,
-        zona_horaria=zona,
-        admin_nombre=nombre,
-        admin_email=email,
-        admin_password=password,
-    )
     from app.errors import AppError
 
-    try:
-        admin = ejecutar_transaccion(
-            lambda s: instalacion.instalar(s, datos, version=cfg["APP_VERSION"])
-        )
-    except AppError as exc:
-        click.secho(f"No se instaló: {exc.message}", fg="red")
-        campos = (exc.details or {}).get("campos", {})
-        for campo, problema in campos.items():
-            problemas = problema if isinstance(problema, list) else [problema]
-            for p in problemas:
-                click.secho(f"  - {campo}: {p}", fg="red")
-        raise SystemExit(1) from None
+    preguntas = PREGUNTAS_NEGOCIO | preguntas_zona | PREGUNTAS_ADMIN
+    while True:
+        datos = instalacion.DatosInstalacion(**respuestas)
+        try:
+            admin = ejecutar_transaccion(
+                lambda s, d=datos: instalacion.instalar(s, d, version=cfg["APP_VERSION"])
+            )
+            break
+        except AppError as exc:
+            click.secho(f"No se instaló: {exc.message}", fg="red")
+            campos = (exc.details or {}).get("campos", {})
+            for campo, problema in campos.items():
+                for p in problema if isinstance(problema, list) else [problema]:
+                    click.secho(f"  - {campo}: {p}", fg="red")
+            if not campos:
+                raise SystemExit(1) from None
+        click.echo("Volvé a escribir solo lo que falló:")
+        respuestas |= _preguntar({c: p for c, p in preguntas.items() if c in campos})
+        if "admin_password" in campos:
+            respuestas["admin_password"] = _pedir_password()
 
     click.secho("Instalación completada.", fg="green")
     click.echo(f"  Administrador: {admin.email}")

@@ -135,6 +135,14 @@ def test_instalar_con_datos_invalidos_no_escribe_nada(app_mysql, engine_directo)
     assert _contar(engine_directo, "auditoria") == 0
 
 
+def test_instalar_vuelve_a_pedir_solo_lo_incorrecto(app_mysql, engine_directo):
+    entrada = _entradas(password="corta") + "una clave larga 1\notra clave larga 2\n"
+    resultado = app_mysql.test_cli_runner().invoke(args=["stock", "instalar"], input=entrada)
+    assert resultado.output.count("Nombre del negocio:") == 1
+    assert "Las contraseñas no coinciden" in resultado.output
+    assert resultado.exit_code == 1 and _contar(engine_directo, "usuarios") == 0
+
+
 def test_instalar_sobre_base_vacia(app_mysql, engine_directo):
     resultado = app_mysql.test_cli_runner().invoke(args=["stock", "instalar"], input=_entradas())
     assert resultado.exit_code == 0, resultado.output
