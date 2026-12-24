@@ -22,7 +22,25 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - README y casos también en inglés: `README.en.md` y `docs/CASOS.en.md`.
 - Capturas nuevas, con ventas ficticias de dos meses e ilustraciones hechas para el proyecto.
 
+### Mensajes y formularios
+- Los errores de los formularios se muestran en español y junto al dato que falló.
+- «1.500» en un importe explica que hay que escribirlo sin el punto de los miles.
+- Recargar o cerrar la página con una venta, un pedido, una compra o un movimiento a medio cargar
+  pide confirmación.
+- Al quitar una variante de un producto nuevo, los errores quedan en la variante que corresponde.
+- Un comprobante de compra repetido indica en qué compra está. Si esa compra se anuló, explica cómo
+  volver a cargarlo.
+- La importación nombra las columnas que faltan, sobran o están repetidas.
+- La página de error usa el diseño del sistema y ofrece volver al inicio.
+- Los números de comprobante se ven en una sola línea en Pedidos y Compras.
+
+### Permisos
+- Se quita `backups.administrar`, que no habilitaba nada: los respaldos se hacen con
+  `flask stock backup`.
+
 ### Instalación y entrega
+- `flask stock instalar` vuelve a pedir solo el dato que falló, avisa en español si las contraseñas
+  no coinciden y muestra bien los colores en la consola clásica de Windows.
 - Instalador y desinstalador para Windows, en `instalador/`. Crea un MySQL propio, las claves, el
   arranque automático y el respaldo diario. Se puede repetir, y al desinstalar conserva los datos.
   Falta probarlo en una computadora limpia (`docs/INSTALADOR.md`).

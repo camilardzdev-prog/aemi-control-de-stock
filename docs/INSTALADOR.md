@@ -77,5 +77,6 @@ Python y MySQL quedan instalados, porque los pueden usar otros programas.
 Se probó en carpetas aisladas: instalar, retomar una instalación interrumpida, repetir, desinstalar
 conservando datos, recuperarlos y borrar todo. **Falta probarlo en una computadora limpia y con
 permisos de administrador:** la descarga de Python y MySQL, el servicio de Windows, las tareas, el
-acceso directo, la carga de la primera cuenta y el reinicio del equipo. Hasta entonces, no lo uses
-con los datos de un negocio.
+acceso directo y el reinicio del equipo. La carga de la primera cuenta se probó en una consola de
+Windows, pero por separado, no dentro del recorrido del instalador. Hasta entonces, no lo uses con
+los datos de un negocio.
