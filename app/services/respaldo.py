@@ -1,13 +1,9 @@
-"""Respaldo de la base con mysqldump (usuario de respaldos, mínimo privilegio).
+"""Respaldo de la base con mysqldump y la cuenta de respaldos.
 
-- Credenciales: se escriben en un archivo de opciones temporal con permisos del usuario
-  actual y se borran siempre; nunca van en la línea de comandos ni en el log.
-- El volcado se verifica antes de publicarlo: todas las tablas y triggers del esquema una
-  sola vez, versión de migración y cierre "Dump completed". mysqldump termina sin error
-  aunque omita los triggers (cuenta sin privilegio TRIGGER): sin ellos la base restaurada
-  no movería el stock ni protegería el historial.
-- La restauración se hace a mano (ver docs/BACKUPS.md): es una operación destructiva que
-  debe decidir y ejecutar una persona con la cuenta de administración de MySQL.
+- Las credenciales van en un archivo temporal que se borra: nunca en la línea de comandos.
+- mysqldump termina sin error aunque omita los triggers. Por eso el volcado se revisa antes de
+  darlo por bueno: tablas, triggers, versión y cierre.
+- Restaurar se hace a mano, con la cuenta de administración de MySQL (docs/BACKUPS.md).
 """
 
 from __future__ import annotations
@@ -135,11 +131,9 @@ def ultimo() -> Path | None:
 
 
 def validar(archivo: Path) -> str:
-    """Comprueba que el volcado esté completo. Devuelve la versión de esquema que contiene.
+    """Comprueba que el volcado esté completo y devuelve su versión de esquema.
 
-    Lanza ``RespaldoError`` si está truncado, le faltan tablas, triggers o la versión de
-    migración, o tiene algo repetido. No prueba que los datos sean recuperables: para eso
-    hay que restaurarlo en una base aparte (docs/BACKUPS.md).
+    No prueba que los datos se puedan recuperar: para eso hay que restaurarlo (docs/BACKUPS.md).
     """
     tablas: set[str] = set()
     triggers: dict[str, tuple[str, str, str]] = {}

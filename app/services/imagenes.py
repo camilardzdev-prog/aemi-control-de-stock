@@ -1,14 +1,9 @@
-"""Imágenes de productos y logo del negocio: validación real, re-codificación y guardado.
+"""Imágenes de productos y logo: validación, recodificación y guardado.
 
-Seguridad:
-- Se aceptan solo JPEG, PNG y WEBP, verificados por su contenido (firma + decodificación
-  completa con Pillow), nunca por la extensión ni por el Content-Type que envía el cliente.
-- La imagen se RE-CODIFICA a WEBP: se descartan metadatos (EXIF con ubicación GPS,
-  datos de la cámara) y cualquier contenido ajeno incrustado (archivos "políglotas").
-- SVG no se acepta (puede contener scripts).
-- Límite de píxeles contra "bombas de descompresión"; se reduce a 1600 px de lado.
-- Se guardan en instance/uploads/<carpeta>/ con nombre aleatorio (no adivinable) y se
-  sirven solo a usuarios con sesión (ver api/v1/archivos.py).
+- Se aceptan JPEG, PNG y WEBP según su contenido, nunca por la extensión ni el Content-Type.
+- Se recodifican a WEBP: así se descartan los metadatos (GPS) y cualquier contenido incrustado.
+- SVG no: puede tener scripts. Hay un límite de píxeles contra bombas de descompresión.
+- Se guardan con nombre aleatorio fuera de ``static`` y solo se sirven con sesión.
 """
 
 from __future__ import annotations

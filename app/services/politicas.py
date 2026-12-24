@@ -1,12 +1,7 @@
-"""Políticas comerciales de cada negocio, configurables (tabla ``configuracion``).
+"""Políticas comerciales opcionales de cada negocio. Por defecto no cambian nada.
 
-Por defecto no cambian nada: sin tope de descuento y sin liberar reservas vencidas. El
-sistema no decide por el negocio; ofrece el control a quien lo quiera activar.
-
-- ``descuento_maximo_porcentaje``: tope para quien NO tiene ``precios.editar`` (quien fija los
-  precios no tiene tope). ``None`` = sin tope. Alcanza a ventas y a pedidos convertidos.
-- ``liberar_reservas_vencidas``: ``flask stock liberar-reservas`` devuelve a ``abierto`` los
-  pedidos reservados cuyo ``valido_hasta`` ya pasó, para que dejen de retener stock.
+- ``descuento_maximo_porcentaje``: tope para quien no tiene ``precios.editar``; ``None``, sin tope.
+- ``liberar_reservas_vencidas``: devuelve a ``abierto`` los pedidos reservados que vencieron.
 """
 
 from __future__ import annotations

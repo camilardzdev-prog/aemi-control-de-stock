@@ -21,8 +21,7 @@ export function selectorVariantes(contenedor, alElegir, { soloConStock = false, 
 
   let enCurso = null; // AbortController de la búsqueda en vuelo
 
-  // Una sola petición: el servidor devuelve cada variante con el nombre de su producto
-  // (antes se pedía el detalle de cada producto encontrado, uno por uno).
+  // Una sola petición: el servidor devuelve cada variante con el nombre de su producto.
   async function buscar() {
     const texto = entrada.value.trim();
     enCurso?.abort(); // la búsqueda anterior ya no sirve: se cancela en el servidor también

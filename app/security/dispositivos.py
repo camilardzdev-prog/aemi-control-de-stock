@@ -1,12 +1,8 @@
 """Dispositivos conocidos: navegadores que ya ingresaron a una cuenta.
 
-El bloqueo por intentos fallidos protege la contraseña, pero deja afuera a su dueño si un
-tercero falla a propósito con su email. Por eso cada ingreso correcto deja una cookie firmada:
-el navegador que la tiene usa su propio contador y el bloqueo de la cuenta no lo alcanza.
-Los demás navegadores comparten un único contador por cuenta, vengan de la IP que vengan.
-
-La cookie no reemplaza a la contraseña ni abre una sesión. Si alguien la roba, solo consigue
-los mismos pocos intentos que cualquier desconocido.
+El bloqueo por intentos fallidos dejaría afuera al dueño si un tercero falla a propósito con su
+email. Con una cookie firmada, el navegador conocido usa su propio contador; los demás comparten
+uno por cuenta. La cookie no abre sesión: robarla solo da los mismos pocos intentos.
 """
 
 from __future__ import annotations

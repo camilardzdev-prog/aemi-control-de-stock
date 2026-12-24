@@ -1,10 +1,7 @@
 """Ventas y anulaciones.
 
-- Precios y totales los calcula el servidor con los precios vigentes de cada variante.
-- No se vende más de lo disponible (validación previa + CHECK/trigger en la base).
-- Una venta descuenta stock con movimientos ``salida_venta`` que referencian a la venta.
-- Anular nunca borra: genera movimientos ``anulacion_venta`` (compensatorios) y cambia el
-  estado a ``anulada`` (el trigger de la base solo permite esa transición, una vez).
+Los precios los calcula el servidor. Anular no borra: devuelve el stock con otro movimiento y la
+base permite ese cambio de estado una sola vez.
 """
 
 from __future__ import annotations

@@ -1,25 +1,12 @@
-"""Envío de correos con modo seguro.
+"""Envío de correos.
 
-Modos (variable MAIL_MODO, por instalación):
-- ``desactivado``: no envía nada; solo registra en el log que hubo un aviso.
-- ``archivo``: guarda cada correo como .eml en ``instance/correos/`` y NUNCA lo envía
-  (por defecto fuera de producción: imposible un envío real accidental en pruebas).
-- ``smtp``: envía con el servidor configurado (STARTTLS o SSL). Las credenciales viven
-  solo en el entorno (instance/.env), nunca en la base ni en el código.
+``MAIL_MODO``: ``desactivado`` solo lo registra, ``archivo`` guarda un .eml y ``smtp`` envía. Fuera
+de producción ``smtp`` exige además ``MAIL_PERMITIR_ENVIO_REAL=1``, que se vuelve a comprobar justo
+antes de conectarse.
 
-Remitente y servidor son de cada negocio comprador; el producto no trae ninguno.
-
-Fuera de producción, ``smtp`` solo envía con ``MAIL_PERMITIR_ENVIO_REAL=1`` (si no, la
-configuración lo pasa a ``archivo``). Además, ``_enviar_smtp`` vuelve a comprobarlo justo
-antes de conectarse: un cambio de configuración en caliente tampoco puede enviar.
-
-Un fallo es **confirmado** (nadie lo recibió: se puede reintentar) o **incierto** (se cortó
-mientras se transmitía el mensaje o antes de la respuesta del servidor: puede haber
-llegado). Ver ``CorreoNoDisponibleError.incierto`` y services/salida_correo.
-
-Los errores del servidor se traducen a mensajes claros (contraseña de aplicación de Gmail
-inválida, límite diario superado, conexión) sin repetir el texto del servidor, que a veces
-incluye la cuenta.
+Un fallo es **confirmado** (nadie lo recibió: se puede reintentar) o **incierto** (se cortó después
+de empezar a transmitir: puede haber llegado). El texto del servidor no se repite en los errores
+porque a veces incluye la cuenta.
 """
 
 from __future__ import annotations

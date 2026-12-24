@@ -1,16 +1,9 @@
-"""Ejecución transaccional con reintento y traducción de errores de MySQL.
-
-Toda operación que escribe en la base pasa por ``ejecutar_transaccion``:
+"""Transacciones con reintento y traducción de errores de MySQL.
 
     resultado = ejecutar_transaccion(lambda session: servicio.hacer_algo(session, ...))
 
-Reglas:
-- La operación recibe la sesión y NO hace commit ni rollback: lo hace esta función.
-- Ante un deadlock (1213) o un lock wait timeout (1205), MySQL aborta la transacción
-  (o la sentencia); se hace rollback y la operación COMPLETA se vuelve a ejecutar.
-  Por eso la operación no debe tener efectos fuera de la base (archivos, emails, etc.).
-- Los errores de integridad se traducen a errores de dominio (409/422) con un código
-  estable; los demás se propagan y terminan como 500 genérico (detalle solo en el log).
+La operación no hace commit ni rollback. Ante un deadlock (1213) o una espera agotada (1205) se
+vuelve a ejecutar completa: no puede tener efectos fuera de la base (archivos, correos).
 """
 
 from __future__ import annotations
@@ -37,7 +30,6 @@ REINTENTABLES = frozenset({DEADLOCK, LOCK_WAIT_TIMEOUT})
 INTENTOS_POR_DEFECTO = 3
 ESPERA_BASE_S = 0.05
 
-# Códigos de MySQL traducidos a errores de dominio
 SIGNAL_TRIGGER = 1644
 CHECK_VIOLADO = 3819
 CLAVE_DUPLICADA = 1062

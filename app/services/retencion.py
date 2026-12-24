@@ -1,13 +1,6 @@
-"""Retención configurable por instalación.
+"""Depura claves de idempotencia, correos guardados y logs viejos, según los días configurados.
 
-Qué se depura (según los días configurados en ``configuracion`` → clave ``retencion``):
-- claves de idempotencia ya usadas (tabla ``idempotencia``);
-- correos guardados en modo "archivo" (``instance/correos/*.eml``);
-- logs rotados (``instance/logs/app.log.N``).
-
-Qué NO se depura nunca: movimientos de stock, ventas, compras y auditoría. Son el
-historial que garantiza la integridad (stock = suma de movimientos) y están protegidos
-por triggers. Para archivarlos se exportan (Excel/CSV); no se borran.
+Nunca toca movimientos, ventas, compras ni auditoría: son el historial que sostiene el stock.
 """
 
 from __future__ import annotations

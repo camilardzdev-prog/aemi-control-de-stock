@@ -1,9 +1,6 @@
-"""Roles y permisos.
+"""Roles y permisos. Todo se niega por defecto.
 
-Regla: TODO se niega por defecto. Cada ruta exige sesión (app/security/auth.py) y, si
-modifica o expone información sensible, un permiso explícito de esta matriz.
-La matriz se documenta para el comprador en docs/PERMISOS.md (un test verifica que
-ambos coincidan).
+La matriz se documenta en docs/PERMISOS.md y una prueba controla que coincidan.
 """
 
 from __future__ import annotations

@@ -1,16 +1,9 @@
-"""Resumen diario de ventas por correo para destinatarios INTERNOS.
+"""Resumen diario de ventas por correo, solo para usuarios activos del sistema.
 
-- Los destinatarios son usuarios activos del sistema (se eligen por su email): un resumen
-  de ventas nunca sale hacia direcciones externas.
-- El rol se evalúa al momento de enviar: quien puede ver costos (administrador) recibe la
-  versión con costo y margen; el resto, la versión sin costos. Son dos correos distintos,
-  así una dirección sin permiso nunca recibe los costos, ni siquiera en copia oculta.
-- Un usuario desactivado deja de recibirlo aunque siga en la lista.
-- Cada persona recibe el resumen de un día una sola vez. La auditoría guarda, por correo, a
-  quiénes les llegó, a quiénes no y de quiénes no hay certeza (por id de usuario). Volver a
-  enviar alcanza solo a quienes falta y el fallo está confirmado; ``forzar`` reenvía a todos.
-- La configuración (activo, destinatarios) vive en la tabla ``configuracion``, clave
-  ``resumen_diario``: no requiere cambios de esquema.
+- El rol se mira al enviar. Con y sin costos son dos correos distintos: quien no tiene permiso no
+  los recibe ni en copia oculta.
+- Cada persona lo recibe una vez por día. Volver a enviar alcanza solo a quienes falta y su fallo
+  está confirmado; ``forzar`` reenvía a todos.
 """
 
 from __future__ import annotations

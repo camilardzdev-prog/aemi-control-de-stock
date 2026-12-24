@@ -1,16 +1,10 @@
-"""Precios mayoristas: listas con escalas por cantidad, presentaciones (bultos) y cotización.
+"""Precios de venta: listas con escalas por cantidad, presentaciones y cotización.
 
-Única fuente de verdad del precio de venta (ventas, pedidos y la vista previa del carrito
-usan ``cotizar``). El navegador nunca envía precios: solo variante y cantidad.
+Ventas, pedidos y la vista previa usan ``cotizar``: el navegador nunca envía precios.
 
-Reglas:
-- Cantidades SIEMPRE en unidades base enteras. Un ítem puede venir como ``cantidad`` o
-  como ``presentacion_id`` + ``cantidad_presentacion``; se convierte con el factor entero
-  de la presentación (``cantidad = cantidad_presentacion * factor``): sin redondeos.
-- Precio unitario: en la lista aplicable, la escala de mayor ``cantidad_minima`` que no
-  supere la cantidad del ítem; si no hay ninguna, el precio base de la variante.
-- Lista aplicable: la que se elige a mano (requiere ``precios.editar``) o la del cliente.
-- Importes con ``app.precision`` (Decimal exacto, ROUND_HALF_UP solo si hiciera falta).
+- Un ítem viene en unidades o en bultos, que se convierten con un factor entero: sin redondeos.
+- Vale la escala de mayor ``cantidad_minima`` que no supere la cantidad; si no hay, el precio base.
+- La lista es la elegida a mano (exige ``precios.editar``) o la del cliente.
 """
 
 from __future__ import annotations
@@ -93,10 +87,8 @@ def lineas_desde_items(
 ) -> list[Linea]:
     """Valida variantes y presentaciones, y convierte todo a unidades base.
 
-    Para vender, la variante y su producto deben estar activos; para comprar alcanza con
-    la variante (``exigir_producto_activo=False``), como antes de la migración 0003.
-    ``permitir_inactivos`` lo usa solo la entrega de un pedido ya reservado: desactivar un
-    producto impide compromisos nuevos, no cumplir los que ya se tomaron.
+    Para comprar alcanza con la variante activa (``exigir_producto_activo=False``).
+    ``permitir_inactivos`` es solo para entregar un pedido que ya estaba reservado.
     """
     ids_presentacion = {i["presentacion_id"] for i in items if i.get("presentacion_id")}
     presentaciones = (

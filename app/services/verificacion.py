@@ -1,9 +1,4 @@
-"""Chequeo integral de una instalación (`flask stock verificar`).
-
-Pensado para que el negocio pueda auditar su propia instalación sin asistencia:
-conexión, versión del esquema, tablas y triggers, instalación, conciliación del stock,
-último respaldo y privilegios.
-"""
+"""Chequeo integral de una instalación (``flask stock verificar``)."""
 
 from __future__ import annotations
 

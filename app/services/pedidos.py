@@ -1,22 +1,12 @@
-"""Pedidos y presupuestos de venta (mayorista).
+"""Pedidos y presupuestos de venta.
 
-Estados: ``abierto`` -> (``reservado`` <-> ``abierto``) -> ``convertido`` | ``cancelado``.
+Estados: ``abierto`` <-> ``reservado`` -> ``convertido`` | ``cancelado`` (los dos últimos, finales).
 
-- Un pedido NUNCA genera movimientos de stock. Reservado, sus cantidades se descuentan
-  del disponible para vender (services/reservas) hasta convertirlo o cancelarlo.
-- Precios cotizados por el servidor (services/precios) y guardados en el pedido. Al
-  convertir se respetan si el presupuesto sigue vigente (``valido_hasta``); si venció hay
-  que pedir ``recalcular`` y se cotiza con los precios actuales.
-- Convertir exige ``total_esperado``: el importe que vio y aceptó quien confirma. Si ya no
-  es el vigente, 409 ``total_cambio`` y el pedido queda como estaba.
-- Recalcular usa la lista del pedido solo si sigue activa; si se desactivó, la del cliente
-  (también activa) o el precio base. Sin recalcular, la venta conserva la lista cotizada.
-- Desactivar un producto, variante o presentación impide pedidos y reservas nuevas, pero un
-  pedido YA reservado se puede entregar: esas unidades estaban comprometidas (y una variante
-  desactivada admite salidas, ver services/stock).
-- Convertir crea una venta normal (services/ventas.crear_venta), validando stock en ese
-  momento; si falta stock, nada cambia y se informa el detalle (409).
-- Cancelar o convertir es definitivo (trigger ``trg_pedidos_bu``). Nunca se borra.
+- Al convertir se respetan los precios del presupuesto si sigue vigente; si venció hay que pedir
+  ``recalcular``. ``total_esperado`` es el importe que aceptó quien confirma: si cambió, 409.
+- Recalcular usa la lista del pedido solo si sigue activa; si no, la del cliente o el precio base.
+- Desactivar un producto impide pedidos y reservas nuevas, pero lo ya reservado se puede entregar.
+
 Orden de bloqueos: pedido -> variantes -> cliente -> secuencia.
 """
 

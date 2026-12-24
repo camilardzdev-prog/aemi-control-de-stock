@@ -1,11 +1,4 @@
-"""Clientes (mayoristas o habituales). No se borran: se desactivan.
-
-- CUIT opcional; si se informa, se valida el dígito verificador y no puede repetirse.
-- Condición comercial: ``contado`` o ``cuenta_corriente`` (solo estos pueden comprar a
-  cuenta corriente) y límite de crédito opcional.
-- Lista de precios opcional: es la que se aplica al venderle o cotizarle.
-- La ficha nunca incluye costos ni márgenes.
-"""
+"""Clientes. No se borran: se desactivan. La ficha nunca incluye costos ni márgenes."""
 
 from __future__ import annotations
 

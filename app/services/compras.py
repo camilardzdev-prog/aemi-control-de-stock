@@ -1,9 +1,7 @@
 """Proveedores y compras.
 
-- Proveedores: nunca se borran (se desactivan). CUIT opcional, validado y único.
-- Compras: generan movimientos ``entrada_compra`` con referencia a la compra, asocian
-  los productos al proveedor y pueden actualizar el costo de cada variante.
-- Un mismo comprobante no puede cargarse dos veces para el mismo proveedor.
+Los proveedores no se borran: se desactivan. Una compra genera la entrada de stock, asocia los
+productos al proveedor y, si se pide, actualiza el costo de cada variante.
 """
 
 from __future__ import annotations
@@ -367,15 +365,10 @@ def crear_compra(session: Session, datos: dict, operacion: Operacion) -> Compra:
 
 
 def anular_compra(session: Session, compra_id: int, motivo: str, *, usuario_id: int) -> Compra:
-    """Anula una compra devolviendo al proveedor lo que entró (movimientos compensatorios).
+    """Devuelve al proveedor lo que entró con la compra, todo o nada.
 
-    - Todo o nada: si alguna variante ya no tiene en stock lo que entró con esta compra
-      (se vendió o se ajustó), no se anula nada y se informa 409 ``stock_insuficiente``
-      con el detalle de lo disponible.
-    - Cada devolución es un movimiento ``devolucion_proveedor`` con referencia a la
-      compra: el historial muestra la entrada y su reversión, nunca se borra nada.
-    - El costo de las variantes (si la compra lo actualizó) no se revierte: es un dato de
-      catálogo que se corrige editando el producto.
+    Si algo ya salió del stock no se anula. El costo de las variantes no se revierte: es un dato
+    de catálogo, que se corrige editando el producto.
     """
     compra = session.execute(
         select(Compra)

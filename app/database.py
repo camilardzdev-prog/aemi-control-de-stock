@@ -19,14 +19,12 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
-# Opciones de tabla comunes
 TABLE_OPTS = {
     "mysql_engine": "InnoDB",
     "mysql_charset": "utf8mb4",
     "mysql_collate": "utf8mb4_0900_ai_ci",
 }
 
-# Tipos
 ID = mysql.BIGINT(unsigned=True)
 MONEY = mysql.DECIMAL(14, 2)
 DT6 = mysql.DATETIME(fsp=6)

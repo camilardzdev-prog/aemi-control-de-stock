@@ -1,10 +1,7 @@
-"""Objetos que una base completa tiene que tener: tablas y triggers.
+"""Tablas y triggers que una base completa tiene que tener.
 
-Los triggers sostienen el sistema (actualizan el stock e impiden modificar el historial) y
-son lo primero que se pierde sin aviso: mysqldump los omite, sin error, si la cuenta no tiene
-el privilegio TRIGGER. Por eso se controlan por nombre en cada respaldo y en
-``flask stock verificar``. ``tests/unit/test_esquema.py`` comprueba que esta lista coincida
-con lo que crean las migraciones.
+mysqldump omite los triggers, sin error, si la cuenta no tiene el privilegio TRIGGER. Por eso se
+controlan por nombre en cada respaldo y en ``flask stock verificar``.
 """
 
 from __future__ import annotations

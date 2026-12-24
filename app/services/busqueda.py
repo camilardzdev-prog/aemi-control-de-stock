@@ -1,24 +1,10 @@
-"""Búsqueda rápida de productos y variantes, apoyada en índices.
+"""Búsqueda de productos y variantes apoyada en índices.
 
-Un texto se busca por tres caminos, cada uno con su índice:
+Código de barras exacto, SKU por prefijo y palabras del nombre o la descripción por FULLTEXT
+(todas, en cualquier orden). Nunca ``LIKE '%texto%'``: lee la tabla completa en cada tecla.
 
-1. **Código de barras exacto** (``uq_variantes_codigo_barras``): lo que manda un lector.
-2. **SKU por prefijo** (``uq_variantes_sku``): ``LIKE 'texto%'`` recorre solo un rango.
-3. **Palabras del nombre o la descripción** (``ft_productos_nombre_descripcion``, FULLTEXT
-   en modo booleano): cada palabra se busca como prefijo (``+remer*`` encuentra "Remera")
-   y todas deben aparecer, en cualquier orden.
-
-Nunca se usa ``LIKE '%texto%'``: obliga a leer la tabla completa y con miles de productos
-se nota en cada tecla.
-
-Límites del índice FULLTEXT de InnoDB (configuración por defecto del servidor):
-
-- No indexa palabras de menos de ``innodb_ft_min_token_size`` letras (3) ni las palabras
-  vacías de su lista ("the", "with", "for"...). Esas palabras se descartan del criterio:
-  si se exigieran, ningún producto coincidiría ("remera de algodón" no encontraría nada
-  por el "de").
-- Si el texto no deja ninguna palabra útil (por ejemplo "ab"), el nombre se busca por
-  prefijo con ``ix_productos_nombre``.
+InnoDB no indexa palabras de menos de 3 letras ni sus palabras vacías: se descartan del criterio,
+porque exigirlas no encontraría nada. Si no queda ninguna, se busca el nombre por prefijo.
 """
 
 from __future__ import annotations

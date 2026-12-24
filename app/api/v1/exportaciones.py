@@ -1,8 +1,4 @@
-"""Exportación de informes a Excel o CSV.
-
-Requiere informes.exportar, y las columnas de costos, además, productos.ver_costos. Cada
-exportación queda en la auditoría.
-"""
+"""Exportación de informes a Excel o CSV. Cada una queda en la auditoría."""
 
 from __future__ import annotations
 

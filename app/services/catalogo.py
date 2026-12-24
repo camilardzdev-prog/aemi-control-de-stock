@@ -1,11 +1,7 @@
-"""Catálogo: categorías, productos y variantes.
+"""Categorías, productos y variantes.
 
-Reglas:
-- Nada se borra: productos, variantes y categorías se desactivan (el historial queda).
-- SKU y código de barras únicos en todo el sistema (sin distinguir mayúsculas):
-  un duplicado se informa como error de validación (422) en el campo correspondiente.
-- El stock inicial se registra como movimiento ``stock_inicial`` (services/stock.py).
-- Los costos (precio de compra y márgenes) solo se serializan con ``ver_costos=True``.
+Nada se borra: se desactiva y el historial queda. SKU y código de barras son únicos en todo el
+sistema, y los costos solo se incluyen con ``ver_costos=True``.
 """
 
 from __future__ import annotations
@@ -440,9 +436,7 @@ def consulta_productos(
 ):
     """Consulta del listado con agregados de variantes activas (sin costos).
 
-    Con texto, primero se obtienen los productos que coinciden (nombre por FULLTEXT, SKU
-    por prefijo y código exacto, cada uno con su índice: services/busqueda.py) y los
-    agregados se calculan solo sobre ellos, no sobre todo el catálogo.
+    Con texto, primero se buscan los productos: los agregados se calculan solo sobre ellos.
     """
     coincidentes = None
     if texto:

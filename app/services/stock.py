@@ -1,17 +1,8 @@
-"""Servicio de stock: ÚNICO punto de la aplicación que registra movimientos.
+"""Único punto de la aplicación que registra movimientos de stock.
 
-El stock de una variante (``variantes.stock_actual``) nunca se escribe desde Python:
-se inserta un movimiento y el trigger ``trg_movimientos_stock_ai`` lo actualiza.
-Este servicio bloquea las variantes (SELECT ... FOR UPDATE) para calcular el saldo sin
-carreras y valida antes de llegar a la base, que igual rechazaría cualquier error.
-
-Movimientos manuales (``registrar_lote``):
-- Tipos permitidos y su permiso en ``TIPOS_MANUALES``. ``stock_inicial``, ``salida_venta``
-  y ``anulacion_venta`` solo los generan el alta de productos y las ventas.
-- Un lote es "todo o nada": si una línea falla, no se aplica ninguna.
-- Las variantes se bloquean en orden ascendente de id: dos lotes concurrentes con los
-  mismos productos no pueden quedar en deadlock entre sí.
-- Una variante desactivada solo admite salidas (para dar de baja stock remanente).
+``variantes.stock_actual`` no se escribe desde Python: lo actualiza un trigger al insertar el
+movimiento. Las variantes se bloquean siempre por id ascendente, para que dos lotes con los mismos
+productos no queden en deadlock. Una variante desactivada solo admite salidas.
 """
 
 from __future__ import annotations

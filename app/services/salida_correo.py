@@ -1,15 +1,8 @@
-"""Cola de entrega inmediata. Solo el dueño de la reserva confirmada despacha.
+"""Entrega de correos después del commit. Solo despacha quien confirmó la reserva.
 
-No conservar cuerpos ni direcciones en la reserva. Ante una caída después del
-commit, dejar la intención para revisión en lugar de repetir un SMTP incierto.
-
-Cada mensaje se despacha por separado y su resultado se guarda apenas se conoce: si el
-segundo falla, el del primero no se pierde. Qué pasa después depende del resultado:
-
-- **fallido**: el servidor lo rechazó o no se llegó a transmitir. Nadie lo recibió: se
-  libera la reserva y se puede reintentar (también con la misma clave).
-- **incierto**: se empezó a transmitir y no hubo respuesta. Puede haber llegado: la reserva
-  queda y nunca se reenvía solo; decide una persona.
+Cada mensaje guarda su resultado apenas se conoce. **Fallido**: nadie lo recibió, se libera la
+reserva y se puede reintentar. **Incierto**: puede haber llegado, la reserva queda y no se reenvía
+solo. La reserva no guarda cuerpos ni direcciones.
 """
 
 from __future__ import annotations

@@ -1,9 +1,4 @@
-"""Dashboard, alertas e informes.
-
-- /dashboard y /alertas: cualquier usuario con productos.ver; cada bloque del dashboard
-  aparece solo si el rol tiene el permiso correspondiente.
-- /informes/*: permiso informes.ver. Los costos se incluyen solo con productos.ver_costos.
-"""
+"""Tablero, alertas e informes. Los costos se incluyen solo con ``productos.ver_costos``."""
 
 from __future__ import annotations
 

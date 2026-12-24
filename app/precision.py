@@ -1,14 +1,8 @@
-"""Aritmética decimal exacta y redondeo comercial: ÚNICO lugar donde se redondea.
+"""Aritmética decimal exacta: único lugar donde se redondea.
 
-Reglas:
-- Todos los importes y porcentajes son ``Decimal``; nunca ``float``.
-- Redondeo comercial ``ROUND_HALF_UP`` (el ",5" se redondea hacia arriba en valor
-  absoluto): 0,125 → 0,13 y -0,005 → -0,01. Es el redondeo habitual en comercios; el
-  redondeo por defecto de Python (``ROUND_HALF_EVEN``, "bancario") daría 0,12.
-- Las operaciones intermedias usan 40 dígitos de precisión: solo se redondea al final.
-- Importes: 2 decimales. Porcentajes: 1 decimal (configurable por llamada).
-- Tope de importe = el de las columnas ``DECIMAL(14,2)``; superarlo es un error de
-  validación claro (422), no un error de base de datos.
+- Importes y porcentajes son ``Decimal``, nunca ``float``, y solo se redondea al final.
+- Redondeo comercial (``ROUND_HALF_UP``): 0,125 → 0,13. El de Python por defecto daría 0,12.
+- El tope es el de las columnas ``DECIMAL(14,2)``: pasarlo da un 422, no un error de la base.
 """
 
 from __future__ import annotations

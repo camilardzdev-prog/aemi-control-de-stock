@@ -1,17 +1,8 @@
-"""Dashboard, alertas e informes.
+"""Tablero, alertas e informes.
 
-Fuentes de verdad:
-- Stock y valor del inventario: ``variantes`` (que por diseño coincide con la suma de
-  ``movimientos_stock``; ver services/conciliacion.py).
-- Ventas: ``ventas`` y ``detalle_ventas`` confirmadas (las anuladas se informan aparte).
-- Entradas y salidas: ``movimientos_stock``.
-
-Fechas: los filtros y los agrupamientos por día/mes usan la zona horaria del negocio
-(la base guarda UTC). Los importes se devuelven como Decimal exacto.
-
-Valor del inventario: a costo (``precio_compra`` actual) y a precio de venta actual.
-Con ``al=<fecha>`` las unidades se reconstruyen desde el libro de movimientos al cierre de
-ese día, valorizadas a los costos actuales.
+Los días y meses son los del negocio (la base guarda UTC) y las ventas anuladas se informan aparte.
+Con ``al=<fecha>`` las unidades salen del libro de movimientos al cierre de ese día, valorizadas a
+los costos actuales.
 """
 
 from __future__ import annotations

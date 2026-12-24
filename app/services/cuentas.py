@@ -1,15 +1,11 @@
-"""Cuenta corriente de clientes: saldos, cobros e imputaciones.
+"""Cuenta corriente: saldos, cobros e imputaciones.
 
-- Debe: ventas CONFIRMADAS con medio de pago ``cuenta_corriente``.
-- Haber: cobros CONFIRMADOS. Un cobro se imputa a una o más ventas (por defecto, a las
-  más antiguas primero); lo que sobra queda como saldo a favor del cliente.
-- Pendiente de una venta = total − lo imputado por cobros confirmados. Nunca se imputa
-  más que el pendiente (las ventas se bloquean con ``FOR UPDATE`` mientras se imputa).
-- Anular un cobro no borra nada: sus imputaciones dejan de contar y la deuda reaparece.
-- Una venta con cobros imputados no se puede anular (services/ventas.anular_venta).
-- Nada de esto mueve stock ni expone costos.
-Orden de bloqueos: (variantes ->) cliente -> ventas y cobros -> secuencia. Todo lo que cambia
-una deuda (venta a cuenta, cobro y sus anulaciones) bloquea primero al cliente.
+- Debe: ventas confirmadas a ``cuenta_corriente``. Haber: cobros confirmados.
+- Un cobro se imputa por defecto a las ventas más antiguas; lo que sobra queda a favor del cliente.
+- Al anular un cobro sus imputaciones dejan de contar y la deuda reaparece.
+
+Orden de bloqueos: (variantes ->) cliente -> ventas y cobros -> secuencia. Todo lo que cambia una
+deuda bloquea primero al cliente.
 """
 
 from __future__ import annotations

@@ -1,18 +1,8 @@
-"""Archivos estáticos versionados con caché larga.
+"""Archivos estáticos con caché de un año y versión en la URL (``/static/v/<version>/...``).
 
-Las páginas cargan CSS y JavaScript desde ``/static/v/<version>/<archivo>``, donde
-``<version>`` es un resumen (SHA-256) del contenido de TODA la carpeta ``static``:
-
-- El navegador los guarda un año sin volver a preguntar (``immutable``): las páginas
-  abren más rápido y el servidor recibe menos pedidos.
-- Al actualizar el sistema cambia el contenido, cambia la versión y cambian las URL: el
-  navegador descarga lo nuevo sin que nadie tenga que borrar la caché.
-- Los módulos JavaScript se importan entre sí con rutas relativas (``../core/api.js``),
-  así que heredan la versión de la página sin tocar su código ni la CSP.
-
-Si llega un pedido con una versión que no es la actual (una pestaña abierta desde antes
-de actualizar), el archivo se sirve igual pero sin caché larga, para no guardar contenido
-nuevo bajo una versión vieja. ``/static/...`` sin versión sigue funcionando como siempre.
+La versión es un resumen del contenido de ``static``: al actualizar el sistema cambian las URL y
+nadie tiene que borrar la caché. Los módulos JavaScript la heredan por sus rutas relativas.
+Una versión vieja (pestaña abierta desde antes) se sirve igual, pero sin caché larga.
 """
 
 from __future__ import annotations

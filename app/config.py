@@ -168,7 +168,6 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
         "SECRET_KEY": _str("SECRET_KEY"),
         "APP_TIMEZONE": _str("APP_TIMEZONE", "America/Argentina/Buenos_Aires"),
         "APP_VERSION": read_version(),
-        # Sesión
         "SESSION_COOKIE_NAME": "aemicode_stock_sesion",
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
@@ -183,7 +182,6 @@ def build_config(overrides: dict | None = None) -> tuple[dict, list[str]]:
         # Límite de tamaño de request (subidas + margen para el formulario)
         "MAX_CONTENT_LENGTH": (max_upload_mb + 1) * 1024 * 1024,
         "MAX_UPLOAD_MB": max_upload_mb,
-        # Rate limiting
         "SESSION_MAX_HORAS": _int("SESSION_MAX_HORAS", 12, minimo=1, maximo=72),
         "LOGIN_MAX_INTENTOS": _int("LOGIN_MAX_INTENTOS", 5, minimo=3, maximo=20),
         "LOGIN_BLOQUEO_MINUTOS": _int("LOGIN_BLOQUEO_MINUTOS", 15, minimo=1, maximo=24 * 60),
@@ -311,17 +309,14 @@ def _validar(cfg: dict) -> list[str]:
     produccion = cfg["APP_ENV"] == "production"
     advertencias.extend(_validar_correo(cfg))
 
-    # Zona horaria
     try:
         ZoneInfo(cfg["APP_TIMEZONE"])
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ConfigError(f"APP_TIMEZONE inválida: {cfg['APP_TIMEZONE']!r}.") from exc
 
-    # Nivel de log
     if cfg["LOG_LEVEL"] not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
         raise ConfigError("LOG_LEVEL debe ser DEBUG, INFO, WARNING, ERROR o CRITICAL.")
 
-    # SECRET_KEY
     secret = cfg.get("SECRET_KEY") or ""
     debil = (
         secret.lower() in SECRETOS_INVALIDOS

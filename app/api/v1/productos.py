@@ -1,8 +1,4 @@
-"""Productos, variantes e imágenes.
-
-Consulta: permiso productos.ver (admin y empleado). Los costos (precio de compra y
-márgenes) solo se incluyen con productos.ver_costos. Edición: productos.editar.
-"""
+"""Productos, variantes e imágenes. Los costos se incluyen solo con ``productos.ver_costos``."""
 
 from __future__ import annotations
 

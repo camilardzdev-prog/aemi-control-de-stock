@@ -1,10 +1,7 @@
-"""Análisis de ventas, rentabilidad, participación, rotación e inventario (panel BI interno).
+"""Análisis de ventas, rentabilidad, participación, rotación e inventario.
 
-- Fechas en la zona horaria del negocio; solo ventas CONFIRMADAS (las anuladas no cuentan).
-- Importes con Decimal exacto (``app.precision``); el navegador solo los dibuja.
-- Costos, márgenes y valor del inventario a costo: SOLO con ``ver_costos=True``. Sin ese
-  permiso las claves ni siquiera aparecen en la respuesta.
-- Reutiliza ``services/informes`` (misma fuente que los informes y exportaciones).
+Solo cuentan las ventas confirmadas, en la hora del negocio. Sin ``ver_costos`` las claves de
+costos y márgenes no aparecen en la respuesta.
 """
 
 from __future__ import annotations

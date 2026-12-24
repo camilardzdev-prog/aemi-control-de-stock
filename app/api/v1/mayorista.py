@@ -1,9 +1,6 @@
-"""Operativa mayorista: clientes, listas de precios y escalas, presentaciones, cotización,
-pedidos/presupuestos con reserva y cuenta corriente (cobros).
+"""Clientes, listas de precios, presentaciones, cotización, pedidos y cuenta corriente.
 
-Ningún endpoint de este módulo devuelve costos ni márgenes: precios de venta, cantidades,
-saldos y cobros. Los costos siguen visibles solo en las vistas que exigen
-``productos.ver_costos``.
+Ninguna respuesta de este módulo incluye costos ni márgenes.
 """
 
 from __future__ import annotations

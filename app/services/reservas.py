@@ -1,14 +1,10 @@
-"""Reservas de stock por pedidos: un CÁLCULO, nunca un movimiento.
+"""Reservas de stock por pedidos: un cálculo, nunca un movimiento.
 
-Disponible para vender = ``stock_actual`` − unidades de los pedidos en estado ``reservado``.
-Las ventas y las nuevas reservas validan contra el disponible con las variantes ya
-bloqueadas (``SELECT ... FOR UPDATE``): dos operaciones sobre la misma variante se
-ordenan y no pueden prometer la misma unidad dos veces.
+Disponible = ``stock_actual`` − unidades de pedidos ``reservado``. Se valida con las variantes
+bloqueadas: dos operaciones no pueden prometer la misma unidad.
 
-Los ajustes, pérdidas y conteos físicos NO miran las reservas (reflejan la realidad del
-depósito): si el stock real baja por debajo de lo reservado, el pedido no podrá
-convertirse hasta reponer. La respuesta del ajuste lo advierte (``comprometidas``) y al
-convertir el servidor informa el detalle.
+Los ajustes no miran las reservas, porque reflejan lo que hay en el depósito: si el stock queda por
+debajo de lo reservado, la respuesta lo advierte (``comprometidas``).
 """
 
 from __future__ import annotations

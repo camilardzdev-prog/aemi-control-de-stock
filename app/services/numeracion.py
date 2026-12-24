@@ -1,11 +1,7 @@
-"""Numeración correlativa sin huecos (ventas, compras).
+"""Numeración correlativa sin huecos ni duplicados.
 
-El número se toma con ``SELECT ... FOR UPDATE`` sobre ``secuencias`` dentro de la misma
-transacción que crea el comprobante: si la operación falla, el rollback libera el número
-y el siguiente comprobante lo reutiliza. Así no quedan huecos ni duplicados.
-
-Orden de bloqueos: se pide el número DESPUÉS de bloquear las variantes y nunca se piden
-variantes después de tener la secuencia; ese orden fijo evita deadlocks.
+El número se toma con ``FOR UPDATE`` en la misma transacción que crea el comprobante: si falla, el
+rollback lo libera. Se pide después de bloquear las variantes: ese orden fijo evita deadlocks.
 """
 
 from __future__ import annotations

@@ -1,21 +1,17 @@
-"""Idempotencia de operaciones de escritura.
+"""Idempotencia de las operaciones de escritura.
 
-El cliente genera una clave única por intención de operación (header ``Idempotency-Key``,
-p. ej. un UUID creado al abrir el formulario) y la reenvía en cada reintento.
+El cliente manda una clave por intención (``Idempotency-Key``) y la repite en cada reintento:
 
-- Misma clave + mismo payload + mismo usuario/endpoint -> se devuelve la respuesta
-  original SIN volver a ejecutar la operación.
-- Misma clave con otro payload (o de otro usuario/endpoint) -> 409.
-- Dos pedidos simultáneos con la misma clave: el segundo espera al primero en el primer
-  bloqueo que compartan (variantes, pedido, cliente o la clave misma) y después falla: por
-  la clave repetida o por una regla de negocio que el primero acaba de cambiar (sin stock,
-  pedido cerrado, venta ya anulada). Por eso, ante CUALQUIER error, se relee la clave en una
-  transacción nueva: si el primero confirmó, se devuelve su respuesta y no el error.
-- Si MySQL corta la conexión al confirmar, se consulta la clave para saber si quedó
-  registrada; si no hay certeza se informa 503 y el reintento con la misma clave es seguro.
+- misma clave y mismo contenido: se devuelve la respuesta original, sin ejecutar de nuevo;
+- misma clave con otro contenido, usuario o endpoint: 409.
 
-La operación de base y su clave se confirman juntas. Para correo, se confirma
-primero la reserva y luego se despacha fuera de los reintentos de MySQL.
+Dos pedidos simultáneos con la misma clave se ordenan en el primer bloqueo que compartan, y el
+segundo puede fallar por una regla que el primero acaba de cambiar (sin stock, pedido cerrado).
+Por eso, ante cualquier error, se relee la clave: si el primero confirmó, vale su respuesta. Si
+MySQL corta al confirmar y no hay certeza, se responde 503 y reintentar es seguro.
+
+La operación y su clave se confirman juntas. Los correos se despachan después, fuera de los
+reintentos de MySQL.
 """
 
 from __future__ import annotations

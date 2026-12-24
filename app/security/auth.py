@@ -1,12 +1,8 @@
-"""Autenticación por sesión (Flask-Login) y política de acceso por defecto.
+"""Sesión (Flask-Login) y acceso denegado por defecto.
 
-- La cookie de sesión guarda "id:version_sesion". Si el usuario cambia/restablece su
-  contraseña, cambia de rol, se desactiva o cierra sesión, ``version_sesion`` aumenta y
-  TODAS las sesiones anteriores (incluidas copias robadas de la cookie) dejan de valer.
-- Expiración por inactividad (SESSION_IDLE_MINUTES) y por duración máxima absoluta
-  (SESSION_MAX_HORAS), aunque haya actividad.
-- Acceso denegado por defecto: toda ruta de /api exige sesión salvo una lista blanca;
-  toda página exige sesión salvo el login.
+- La cookie guarda "id:version_sesion": al cambiar contraseña, rol o estado, la versión sube y
+  dejan de valer todas las sesiones anteriores, incluidas las copias robadas.
+- La sesión vence por inactividad y también por duración máxima, aunque haya actividad.
 """
 
 from __future__ import annotations
@@ -19,7 +15,6 @@ from flask_login import current_user, login_user, logout_user
 from app.errors import NoAutenticadoError
 from app.extensions import db, login_manager
 
-# Endpoints accesibles sin sesión.
 API_PUBLICOS = frozenset({"api_v1.health", "api_v1.auth_login"})
 PAGINAS_PUBLICAS = frozenset({"pages.login", "pages.robots", "static", "estatico_versionado"})
 

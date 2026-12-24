@@ -1,14 +1,8 @@
-"""Operativa mayorista (migración 0003): clientes, listas de precios con escalas,
-presentaciones (bultos), pedidos/presupuestos con reserva y cuenta corriente.
+"""Clientes, listas de precios con escalas, presentaciones (bultos), pedidos y cuenta corriente.
 
-Principios:
-- El stock sigue en UNIDADES BASE (enteros) y ``stock_actual = Σ movimientos``. Una
-  presentación ("Caja x12") es solo una forma de cargar cantidades: factor entero >= 2.
-- Un pedido NO genera movimientos de stock. Si está ``reservado``, sus cantidades se
-  restan del disponible para vender (cálculo, no movimiento) hasta convertirlo o cancelarlo.
-- La cuenta corriente no toca el stock: las ventas a ``cuenta_corriente`` quedan con saldo
-  pendiente y los cobros se imputan a ellas. Cobros e imputaciones no se borran; un cobro
-  solo se anula (triggers de la migración 0003).
+- El stock va siempre en unidades base: una presentación ("Caja x12") solo es otra forma de cargar.
+- Un pedido no mueve stock: reservado, sus cantidades se restan del disponible (services/reservas).
+- Cobros e imputaciones no se borran; un cobro solo se anula (triggers de la migración 0003).
 """
 
 from __future__ import annotations

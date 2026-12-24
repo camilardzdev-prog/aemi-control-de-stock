@@ -1,9 +1,7 @@
-"""Validación de entrada (Marshmallow).
+"""Validación de entrada con Marshmallow.
 
-- Los esquemas rechazan campos desconocidos (``unknown=RAISE``): un cliente no puede
-  "colar" campos como ``rol``, ``password_hash`` o ``stock_actual`` donde no corresponden.
-- Los textos se recortan (espacios al inicio/fin), salvo las contraseñas.
-- Importes: campo ``Dinero`` (Decimal exacto, máximo 2 decimales, nunca float).
+Un campo desconocido se rechaza: nadie puede colar ``rol`` o ``stock_actual``. Los textos se
+recortan, salvo las contraseñas.
 """
 
 from __future__ import annotations

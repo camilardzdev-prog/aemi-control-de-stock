@@ -1,18 +1,10 @@
-"""Importación de productos desde Excel/CSV: validación, vista previa y confirmación.
+"""Importación de productos desde Excel o CSV: revisión y confirmación.
 
-Reglas:
-- La importación SOLO CREA productos nuevos. Nunca modifica registros existentes: un SKU,
-  código de barras o nombre de producto que ya existe se informa como error de la fila.
-- Filas con el mismo ``nombre`` forman un producto; si son varias (o traen atributos),
-  son sus variantes y cada una necesita atributos distintos.
-- "Mismo" nombre, SKU, código o categoría es lo que MySQL considera igual (no distingue
-  mayúsculas ni acentos: Bazar y Bazár). Se le pregunta a la base (``ClavesDeLaBase``), así
-  la vista previa informa lo mismo que después permite la confirmación.
-- Un producto se importa completo o no se importa (si una de sus filas tiene errores).
-- Por defecto, si hay cualquier error no se importa nada; con ``omitir_filas_con_error``
-  se importan solo los productos sin errores.
-- Confirmar exige el MISMO archivo de la vista previa (misma huella SHA-256) y vuelve a
-  validar contra el estado actual de la base. Un archivo ya importado no se reimporta.
+- Solo crea productos: uno que ya existe se informa como error de la fila.
+- Las filas con el mismo nombre son variantes de un producto, que entra completo o no entra.
+- Qué textos son iguales lo decide MySQL (``ClavesDeLaBase``): así la revisión informa lo mismo
+  que después permite la confirmación.
+- Confirmar exige el mismo archivo de la revisión (SHA-256) y vuelve a validar contra la base.
 """
 
 from __future__ import annotations

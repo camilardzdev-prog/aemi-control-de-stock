@@ -1,12 +1,9 @@
 """Autenticación y administración de usuarios.
 
-- Mensaje de error de login idéntico para email inexistente, contraseña incorrecta y
-  usuario inactivo (no revela qué cuentas existen) y tiempo de respuesta similar
-  (se verifica contra un hash ficticio cuando el email no existe).
-- Bloqueo temporal tras LOGIN_MAX_INTENTOS fallidos (persistente en la base).
-- Toda modificación que afecte el acceso (contraseña, rol, desactivación, cierre de
-  sesión) incrementa ``version_sesion`` y revoca las sesiones existentes.
-- Nunca puede quedar el sistema sin un administrador activo.
+- El login responde igual, y en un tiempo similar, si el email no existe, la contraseña es
+  incorrecta o el usuario está inactivo: no revela qué cuentas hay.
+- Lo que cambia el acceso (contraseña, rol, desactivación) sube ``version_sesion`` y cierra las
+  sesiones abiertas. Siempre queda un administrador activo.
 """
 
 from __future__ import annotations

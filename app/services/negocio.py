@@ -1,12 +1,6 @@
-"""Edición controlada de los datos del negocio y de la moneda (tabla ``configuracion``).
+"""Datos del negocio y moneda (tabla ``configuracion``), con cada cambio en la auditoría.
 
-- Solo con ``configuracion.administrar``; cada cambio queda en la auditoría con los
-  valores de antes y de después.
-- Cambiar la moneda cambia cómo se MUESTRAN los importes (código y símbolo). Los
-  importes guardados no se convierten: el sistema no hace cambio de divisas.
-- El logo es un archivo de instance/uploads/negocio (``services/imagenes.py``); acá se guarda
-  solo su ruta, junto con los demás datos del negocio.
-- Se validan con las mismas reglas que la instalación (``services/instalacion.py``).
+Cambiar la moneda cambia cómo se muestran los importes: los guardados no se convierten.
 """
 
 from __future__ import annotations

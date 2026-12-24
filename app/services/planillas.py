@@ -1,16 +1,9 @@
-"""Lectura y escritura segura de planillas (CSV y Excel .xlsx).
+"""Lectura y escritura de planillas CSV y Excel.
 
-Escritura (exportaciones):
-- Protección contra inyección de fórmulas (CSV/Excel injection): todo texto que empiece
-  con ``= + - @``, tabulador o retorno de carro (y sus variantes de ancho completo) se
-  antepone con ``'``. En Excel, además, cada texto se guarda con tipo "texto": nunca como
-  fórmula. Los números se escriben como números.
-- CSV en UTF-8 con BOM (Excel muestra bien acentos y ñ).
-
-Lectura (importaciones):
-- Solo la primera hoja de un .xlsx; de las fórmulas se toma el valor calculado guardado,
-  nunca se evalúan. openpyxl usa defusedxml (sin entidades XML externas).
-- Límites contra archivos comprimidos maliciosos y de cantidad de filas.
+- Al exportar, un texto que empieza como fórmula (``= + - @``, tabulador, retorno de carro) lleva
+  ``'`` adelante, y en Excel se guarda con tipo texto.
+- Al importar se lee la primera hoja, con el valor guardado de las fórmulas, sin entidades XML
+  externas y con límites de tamaño descomprimido y de filas.
 """
 
 from __future__ import annotations
