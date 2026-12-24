@@ -7,6 +7,7 @@ import zipfile
 from decimal import Decimal
 
 import pytest
+from marshmallow import ValidationError
 from openpyxl import Workbook, load_workbook
 
 from app.errors import ValidacionError
@@ -27,11 +28,14 @@ PELIGROSOS = [
 @pytest.mark.parametrize("valor", PELIGROSOS)
 def test_neutraliza_prefijos_peligrosos(valor):
     assert planillas.neutralizar(valor) == "'" + valor
+    for original in (valor, "'" + valor, "''" + valor):  # al importar se recupera el texto exacto
+        assert planillas.desneutralizar(planillas.neutralizar(original)) == original
 
 
-@pytest.mark.parametrize("valor", ["Remera", "1500", "Producto -oferta", "a=b", ""])
+@pytest.mark.parametrize("valor", ["Remera", "1500", "Producto -oferta", "a=b", "", "'90", "d'or"])
 def test_no_altera_textos_normales(valor):
     assert planillas.neutralizar(valor) == valor
+    assert planillas.desneutralizar(valor) == valor
 
 
 COLUMNAS = [
@@ -159,3 +163,41 @@ def test_atributos():
     for invalido in ("talle M", "talle=M; talle=L", "=M"):
         with pytest.raises(ValueError):
             importacion.parsear_atributos(invalido)
+
+
+@pytest.mark.parametrize(
+    "atributos",
+    [
+        {"talle": "M", "color": "Negro"},
+        {"medida": "10; 20", "nota": "a=b"},
+        {"ruta": "C:\\n\\;", "k=1": "x\\"},
+        {"dos": "uno\ndos"},
+    ],
+)
+def test_atributos_ida_y_vuelta(atributos):
+    assert importacion.parsear_atributos(importacion.texto_atributos(atributos)) == atributos
+
+
+@pytest.mark.parametrize(
+    ("escrito", "importe"),
+    [
+        ("1.000,50", "1000.50"), ("1000,50", "1000.50"), ("1000.50", "1000.50"),
+        ("1,000.50", "1000.50"), ("1.234.567,8", "1234567.80"), ("1000", "1000.00"),
+        (1000.5, "1000.50"), (1000, "1000.00"),
+    ],
+)  # fmt: skip
+def test_importes_de_una_planilla(escrito, importe):
+    assert importacion.leer_importe(escrito) == Decimal(importe)
+
+
+@pytest.mark.parametrize(
+    ("escrito", "motivo"),
+    [
+        ("1.000", "escribí 1000, sin el punto"), ("1.250.000", "escribí 1250000"),
+        ("1,000", "Importe inválido|Máximo 2 decimales"), ("1.5,50", "Importe inválido"),
+        ("-1.000,50", "negativo"), ("1e3", "Importe inválido"), ("$ 100", "Importe inválido"),
+    ],
+)  # fmt: skip
+def test_importes_que_no_se_adivinan(escrito, motivo):
+    with pytest.raises(ValidationError, match=motivo):
+        importacion.leer_importe(escrito)

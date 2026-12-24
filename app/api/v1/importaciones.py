@@ -55,7 +55,10 @@ def importaciones_plantilla():
         ]
         + [
             [],
-            ["La importación solo crea productos nuevos: nunca modifica productos existentes."],
+            [
+                "La importación solo crea productos nuevos: nunca modifica productos existentes "
+                "ni su stock. El catálogo exportado se puede volver a subir sin editarlo."
+            ],
             [
                 "Filas con el mismo nombre forman un producto con variantes "
                 "(cada una con atributos distintos)."

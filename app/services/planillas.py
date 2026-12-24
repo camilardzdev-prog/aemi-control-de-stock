@@ -1,7 +1,7 @@
 """Lectura y escritura de planillas CSV y Excel.
 
 - Al exportar, un texto que empieza como fórmula (``= + - @``, tabulador, retorno de carro) lleva
-  ``'`` adelante, y en Excel se guarda con tipo texto.
+  ``'`` adelante, y en Excel se guarda con tipo texto. Al importar se quita ese ``'``.
 - Al importar se lee la primera hoja, con el valor guardado de las fórmulas, sin entidades XML
   externas y con límites de tamaño descomprimido y de filas.
 """
@@ -32,7 +32,17 @@ FORMATO_DINERO = "#,##0.00"
 
 def neutralizar(valor: str) -> str:
     """Evita que una planilla interprete el texto como fórmula."""
-    return "'" + valor if valor.startswith(PREFIJOS_PELIGROSOS) else valor
+    return "'" + valor if _es_peligroso(valor) else valor
+
+
+def desneutralizar(valor: str) -> str:
+    """El texto original de uno exportado."""
+    return valor[1:] if valor.startswith("'") and _es_peligroso(valor) else valor
+
+
+def _es_peligroso(valor: str) -> bool:
+    # Los apóstrofos propios también cuentan: sin eso no se podría volver al texto exacto.
+    return valor.lstrip("'").startswith(PREFIJOS_PELIGROSOS)
 
 
 @dataclass(frozen=True)
@@ -115,8 +125,7 @@ def _error_archivo(mensaje: str) -> ValidacionError:
 
 def _normalizar_celda(valor: Any) -> Any:
     if isinstance(valor, str):
-        valor = valor.strip()
-        return valor or None
+        return desneutralizar(valor.strip()) or None
     if isinstance(valor, datetime):
         return valor.isoformat(sep=" ")
     if isinstance(valor, date):

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app import precision
 from app.errors import ValidacionError
 from app.models import Categoria, DetalleVenta, Producto, Variante
-from app.services import informes, numeracion, stock
+from app.services import importacion, informes, numeracion, stock
 from app.services.planillas import Columna
 
 MAX_FILAS = 100_000
@@ -193,7 +193,7 @@ def valor_inventario(datos: dict) -> Planilla:
 
 
 def productos(session: Session, *, incluir_inactivos: bool, ver_costos: bool) -> Planilla:
-    """Catálogo con las mismas columnas que la plantilla de importación."""
+    """Catálogo con las columnas de la plantilla: se puede volver a importar sin editarlo."""
     consulta = (
         select(Variante, Producto, Categoria.nombre)
         .join(Producto, Producto.id == Variante.producto_id)
@@ -211,7 +211,7 @@ def productos(session: Session, *, incluir_inactivos: bool, ver_costos: bool) ->
             "descripcion": p.descripcion,
             "categoria": c,
             "codigo_barras": v.codigo_barras,
-            "atributos": _atributos(v.atributos),
+            "atributos": importacion.texto_atributos(v.atributos),
             "stock_minimo": v.stock_minimo,
             "stock_actual": v.stock_actual,
         }

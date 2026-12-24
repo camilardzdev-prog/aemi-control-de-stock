@@ -44,6 +44,13 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - La página de error usa el diseño del sistema y ofrece volver al inicio.
 - Los números de comprobante se ven en una sola línea en Pedidos y Compras.
 
+### Importación y exportación
+- El catálogo exportado se puede volver a importar sin editarlo, en Excel y en CSV. Lo que ya está
+  cargado igual no se duplica ni cambia su stock; lo que tiene otro dato se informa y no se modifica.
+- La importación acepta 1000,50, 1000.50 y 1.000,50. Un importe como 1.000 no se adivina: pide
+  escribirlo sin el punto. La revisión muestra los importes que leyó y avisa de los precios en cero.
+- Un importe con los miles mal agrupados, como 1.5,50, se marca en vez de leerse como 15,50.
+
 ### Permisos
 - Si no hay un descuento máximo definido, solo el administrador puede aplicar descuentos. Antes
   cualquiera que vendiera podía llegar al 100 %. **Al actualizar:** para que los empleados sigan

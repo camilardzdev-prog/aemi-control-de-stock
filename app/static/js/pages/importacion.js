@@ -3,7 +3,7 @@
 import { api, subir } from "../core/api.js";
 import { olvidarCache } from "../core/cache.js";
 import { cargador } from "../core/carga.js";
-import { fechaHora, h, mostrarErrores, numero, paginacion, tabla } from "../core/formato.js";
+import { dinero, fechaHora, h, mostrarErrores, numero, paginacion, tabla } from "../core/formato.js";
 import { aviso, ocupado } from "../core/ui.js";
 
 const form = document.getElementById("form-importar");
@@ -27,10 +27,30 @@ function resumen(r) {
     h("li", {}, h("span", { text: "Filas leídas" }), h("strong", { text: numero(r.filas_total) })),
     h("li", {}, h("span", { text: "Filas válidas" }), h("strong", { text: numero(r.filas_validas) })),
     h("li", {}, h("span", { text: "Filas con error" }), h("strong", { text: numero(r.filas_con_error) })),
+    r.filas_sin_cambios ? h("li", {}, h("span", { text: "Filas ya cargadas, sin cambios" }), h("strong", { text: numero(r.filas_sin_cambios) })) : null,
     h("li", {}, h("span", { text: "Productos a crear" }), h("strong", { text: numero(r.productos_a_crear) })),
     h("li", {}, h("span", { text: "Variantes a crear" }), h("strong", { text: numero(r.variantes_a_crear) })),
     r.categorias_a_crear?.length ? h("li", {}, h("span", { text: "Categorías nuevas" }), h("strong", { text: r.categorias_a_crear.join(", ") })) : null);
 }
+
+/** Los importes como los entendió el servidor, para ver un separador mal leído antes de confirmar. */
+function muestra(r) {
+  const filas = r.muestra.flatMap((p) => p.variantes.map((v) => ({ ...v, nombre: p.nombre })));
+  return [
+    h("h4", { text: r.productos_a_crear > r.muestra.length ? `Primeros ${r.muestra.length} productos a crear` : "Productos a crear" }),
+    tabla([
+      { titulo: "Producto", celda: (v) => [v.nombre, ...Object.values(v.atributos || {})].join(" · ") },
+      { titulo: "SKU", celda: (v) => v.sku },
+      { titulo: "Costo", celda: (v) => dinero(v.precio_compra), numero: true },
+      { titulo: "Precio de venta", celda: (v) => dinero(v.precio_venta), numero: true },
+      { titulo: "Stock inicial", celda: (v) => numero(v.stock_inicial), numero: true },
+    ], filas),
+  ];
+}
+
+const enCero = ({ precios_en_cero: n }) => (n === 1
+  ? "1 variante queda con precio de venta $ 0 y se entregará sin cargo"
+  : `${numero(n)} variantes quedan con precio de venta $ 0 y se entregarán sin cargo`);
 
 function mostrarRevision(r) {
   const id = r.importacion.id;
@@ -39,13 +59,18 @@ function mostrarRevision(r) {
     h("button", { type: "button", class: "boton boton-secundario", text: "Descartar", onclick: () => descartar(id) }),
     r.filas_validas > 0
       ? h("button", { type: "button", class: "boton boton-primario", text: hayErrores ? `Importar solo las filas válidas (${r.filas_validas})` : "Confirmar importación",
-          onclick: (e) => confirmar(id, hayErrores, e.currentTarget) })
+          onclick: (e) => confirmar(r, e.currentTarget) })
       : null);
   // replaceChildren convertiría un null en el texto "null": se filtran las partes vacías.
   resultado.replaceChildren(...[
     h("h3", { text: "Resultado de la revisión" }),
     r.archivo_ya_importado ? h("p", { class: "alerta alerta-error", role: "alert", text: "Este mismo archivo ya se importó antes. Revisá que no vayas a duplicar productos." }) : null,
     resumen(r),
+    r.filas_sin_cambios ? h("p", { class: "alerta", text: hayErrores || r.filas_validas
+      ? "Las filas ya cargadas no se tocan, y tampoco su stock."
+      : "Todo lo que hay en el archivo ya está cargado igual: no hay nada para importar. El stock no se modifica." }) : null,
+    r.precios_en_cero ? h("p", { class: "alerta alerta-aviso", text: `Atención: ${enCero(r)}.` }) : null,
+    ...(r.filas_validas ? muestra(r) : []),
     hayErrores ? h("h4", { text: "Errores por fila (corregilos en el archivo y volvé a subirlo, o importá solo las filas válidas)" }) : null,
     hayErrores ? tabla([
       { titulo: "Fila", celda: (e) => e.fila, numero: true },
@@ -85,8 +110,11 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
-async function confirmar(id, omitir, boton) {
-  if (!confirm("¿Crear estos productos? La importación no se puede deshacer automáticamente (los productos se pueden desactivar).")) return;
+async function confirmar(r, boton) {
+  const id = r.importacion.id;
+  const omitir = r.filas_con_error > 0;
+  const aviso0 = r.precios_en_cero ? `${enCero(r)}. ` : "";
+  if (!confirm(`${aviso0}¿Crear estos productos? La importación no se puede deshacer automáticamente (los productos se pueden desactivar).`)) return;
   ocupado(boton, true, "Importando…");
   try {
     const { data } = await subir(`/api/v1/importaciones/${id}/confirmar`, datosFormulario(omitir ? { omitir_filas_con_error: "1" } : {}));

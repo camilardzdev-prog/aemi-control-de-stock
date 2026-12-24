@@ -114,7 +114,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 
 | `GET /api/v1/exportaciones/{informe}` | `informes.exportar` | `informe`: `inventario`, `movimientos`, `ventas`, `mas-vendidos`, `valor-inventario`, `productos`; `formato` (`xlsx`, `csv`), `separador` (`,`, `;`) y los mismos filtros del listado |
 | `GET /api/v1/importaciones/plantilla` | `importacion.ejecutar` | Plantilla (`formato`: `xlsx` con instrucciones, o `csv`) |
-| `POST /api/v1/importaciones` | `importacion.ejecutar` | `multipart`: `archivo`, `crear_categorias` → vista previa (no escribe productos) |
+| `POST /api/v1/importaciones` | `importacion.ejecutar` | `multipart`: `archivo`, `crear_categorias` → vista previa (no escribe productos). Una fila idéntica a lo guardado cuenta en `filas_sin_cambios`: no se toca, ni su stock. Importes: `1000,50`, `1000.50` y `1.000,50`; `1.000` es un error |
 | `POST /api/v1/importaciones/{id}/confirmar` | `importacion.ejecutar` | `multipart`: el **mismo** `archivo`, `crear_categorias`, `omitir_filas_con_error` |
 | `POST /api/v1/importaciones/{id}/descartar` | `importacion.ejecutar` | Descarta la vista previa |
 | `GET /api/v1/importaciones` | `importacion.ejecutar` | Historial |

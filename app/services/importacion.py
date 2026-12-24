@@ -1,6 +1,7 @@
 """Importación de productos desde Excel o CSV: revisión y confirmación.
 
-- Solo crea productos: uno que ya existe se informa como error de la fila.
+- Solo crea productos. Una fila idéntica a lo guardado se saltea (``sin_cambios``), sin mirar el
+  stock; si algún dato difiere, se informa como error.
 - Las filas con el mismo nombre son variantes de un producto, que entra completo o no entra.
 - Qué textos son iguales lo decide MySQL (``ClavesDeLaBase``): así la revisión informa lo mismo
   que después permite la confirmación.
@@ -15,6 +16,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from marshmallow import ValidationError
@@ -37,8 +39,12 @@ COLUMNAS = [
         "Nombre del producto. Filas con el mismo nombre son variantes de un mismo producto.",
     ),
     ("sku", True, "Código interno único (letras, dígitos y . _ - /)."),
-    ("precio_compra", True, "Costo unitario, hasta 2 decimales (ej. 1500.50)."),
-    ("precio_venta", True, "Precio de venta, hasta 2 decimales."),
+    (
+        "precio_compra",
+        True,
+        "Costo unitario: 1500,50, 1500.50 o 1.500,50. Sin decimales, 1500 (no 1.500).",
+    ),
+    ("precio_venta", True, "Precio de venta, escrito igual que el costo."),
     ("descripcion", False, "Texto libre (opcional)."),
     ("categoria", False, "Nombre de una categoría existente (o se crea si se elige esa opción)."),
     ("codigo_barras", False, "Código de barras (opcional, único)."),
@@ -48,7 +54,12 @@ COLUMNAS = [
         "Para variantes: clave=valor separados por ';' (ej. talle=M; color=Negro).",
     ),
     ("stock_minimo", False, "Entero ≥ 0 (por defecto 0)."),
-    ("stock_inicial", False, "Entero ≥ 0 (por defecto 0). Se registra como movimiento de stock."),
+    (
+        "stock_inicial",
+        False,
+        "Entero ≥ 0 (por defecto 0). Se registra como movimiento de stock. "
+        "También se acepta stock_actual, como lo exporta el sistema.",
+    ),
 ]
 OBLIGATORIAS = {c for c, obligatoria, _ in COLUMNAS if obligatoria}
 ALIAS = {
@@ -60,6 +71,7 @@ ALIAS = {
     "ean": "codigo_barras",
     "stock_min": "stock_minimo",
     "stock": "stock_inicial",
+    "stock_actual": "stock_inicial",
     "producto": "nombre",
 }
 _SKU = re.compile(PATRON_SKU)
@@ -67,6 +79,10 @@ _CODIGO = re.compile(PATRON_CODIGO_BARRAS)
 MAX_ERRORES_GUARDADOS = 1000
 
 MSJ_SKU_EXISTENTE = "Ya existe en el sistema (la importación no modifica productos existentes)."
+MSJ_SKU_DISTINTO = (
+    "Ya existe en el sistema con otro dato en: {campos}. "
+    "La importación no modifica productos existentes."
+)
 MSJ_NOMBRE_EXISTENTE = (
     "Ya existe un producto con ese nombre (la importación solo crea productos nuevos)."
 )
@@ -99,6 +115,7 @@ class FilaImportada:
     numero: int
     datos: dict
     errores: list[ErrorFila] = field(default_factory=list)
+    sin_cambios: bool = False  # ya está cargada igual
 
     def error(self, columna: str | None, mensaje: str) -> None:
         self.errores.append(ErrorFila(self.numero, columna, mensaje))
@@ -125,6 +142,7 @@ class Resultado:
     categorias_a_crear: dict[str, str]  # clave -> nombre
     categorias: dict[str, int]  # clave -> id de las que ya existen
     filas_total: int
+    filas_sin_cambios: int
 
     @property
     def errores(self) -> list[ErrorFila]:
@@ -140,6 +158,10 @@ class Resultado:
     def filas_validas(self) -> int:
         return sum(len(g.filas) for g in self.grupos_validos)
 
+    @property
+    def filas_con_error(self) -> int:
+        return self.filas_total - self.filas_validas - self.filas_sin_cambios
+
     def resumen(self, *, muestra: int = 20) -> dict:
         validos = self.grupos_validos
         errores = self.errores
@@ -147,12 +169,14 @@ class Resultado:
         return {
             "filas_total": self.filas_total,
             "filas_validas": self.filas_validas,
-            "filas_con_error": self.filas_total - self.filas_validas,
+            "filas_con_error": self.filas_con_error,
+            "filas_sin_cambios": self.filas_sin_cambios,
             "productos_a_crear": len(validos),
             "variantes_a_crear": sum(len(g.filas) for g in validos),
             "unidades_iniciales": sum(
                 f.datos.get("stock_inicial", 0) for g in validos for f in g.filas
             ),
+            "precios_en_cero": sum(not f.datos["precio_venta"] for g in validos for f in g.filas),
             "categorias_a_crear": sorted(
                 nombre for clave, nombre in self.categorias_a_crear.items() if clave in usadas
             ),
@@ -165,7 +189,13 @@ class Resultado:
                     "variantes": [
                         {
                             k: f.datos.get(k)
-                            for k in ("sku", "atributos", "precio_venta", "stock_inicial")
+                            for k in (
+                                "sku",
+                                "atributos",
+                                "precio_compra",
+                                "precio_venta",
+                                "stock_inicial",
+                            )
                         }
                         for f in g.filas
                     ],
@@ -240,18 +270,71 @@ def _entero(valor: Any) -> int:
     return valor
 
 
+_IMPORTE = re.compile(r"-?[0-9]{1,15}(?:[.,][0-9]{0,2})?")
+_IMPORTE_CON_MILES = re.compile(r"-?[0-9]{1,3}(?:(?:\.[0-9]{3})+,|(?:,[0-9]{3})+\.)[0-9]{0,2}")
+
+
+def leer_importe(valor: Any) -> Decimal:
+    """Como en las pantallas (``errorImporte`` en decimal.js): "1.000,50" vale y "1.000", que
+    podría ser mil o uno, se rechaza. Lanza ValidationError."""
+    if isinstance(valor, str):
+        texto = re.sub(r"\s", "", valor)
+        if _IMPORTE_CON_MILES.fullmatch(texto):
+            decimal = max(texto.rfind(","), texto.rfind("."))
+            valor = re.sub(r"[.,]", "", texto[:decimal]) + "." + texto[decimal + 1 :]
+        elif re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{3})+", texto):
+            sin_puntos = texto.replace(".", "")
+            raise ValidationError(
+                f"Importe inválido: escribí {sin_puntos}, sin el punto de los miles."
+            )
+        elif not _IMPORTE.fullmatch(texto):
+            raise ValidationError("Importe inválido: usá hasta 2 decimales (ej. 1500,50).")
+        else:
+            valor = texto
+    return Dinero().deserialize(valor)
+
+
+def texto_atributos(atributos: dict | None) -> str:
+    """Inversa de ``parsear_atributos``: lo que separa va con una barra invertida adelante."""
+
+    def escapar(texto: str, especiales: str) -> str:
+        return re.sub(especiales, lambda m: "\\" + m[0], texto)
+
+    return "; ".join(
+        f"{escapar(k, _ESPECIALES)}={escapar(v, _ESPECIALES.replace('=', ''))}"
+        for k, v in (atributos or {}).items()
+    )
+
+
+_ESPECIALES = r"[\\;\n=]"
+
+
+def _partir_atributos(texto: str) -> list[tuple[str, str | None]]:
+    """Pares (clave, valor) sin las barras; valor None si falta el "="."""
+    pares: list[tuple[str, str | None]] = []
+    clave, actual = None, ""
+    for parte in [*re.findall(r"\\[\\;\n=]|.", texto, re.DOTALL), ";"]:
+        if parte in (";", "\n"):
+            if clave is not None or actual.strip():
+                pares.append((actual, None) if clave is None else (clave, actual))
+            clave, actual = None, ""
+        elif parte == "=" and clave is None:
+            clave, actual = actual, ""
+        else:
+            actual += parte[-1]
+    return pares
+
+
 def parsear_atributos(texto: str | None) -> dict | None:
     if not texto:
         return None
     atributos: dict[str, str] = {}
-    for parte in re.split(r"[;\n]", texto):
-        if not parte.strip():
-            continue
-        if "=" not in parte:
+    for clave, valor in _partir_atributos(texto):
+        if valor is None:
             raise ValueError(
                 "Usá el formato clave=valor separados por ';' (ej. talle=M; color=Negro)."
             )
-        clave, valor = (x.strip() for x in parte.split("=", 1))
+        clave, valor = clave.strip(), valor.strip()
         if not 1 <= len(clave) <= 30 or not 1 <= len(valor) <= 60:
             raise ValueError("Cada clave admite hasta 30 caracteres y cada valor hasta 60.")
         if clave.lower() in atributos:
@@ -287,9 +370,7 @@ def _leer_fila(numero: int, valores: list[Any], indices: dict[str, int]) -> Fila
             error(columna, "Obligatorio.")
             continue
         try:
-            fila.datos[columna] = Dinero().deserialize(
-                valor if not isinstance(valor, str) else valor.strip()
-            )
+            fila.datos[columna] = leer_importe(valor)
         except ValidationError as exc:
             error(columna, exc.messages[0] if isinstance(exc.messages, list) else str(exc.messages))
 
@@ -357,7 +438,7 @@ class DatosDeLaBase:
     """Lo que ya existe y coincide con el archivo, expresado en claves de comparación."""
 
     claves: ClavesDeLaBase
-    skus: set[str]
+    existentes: dict[str, dict]  # por SKU, con las columnas de la planilla
     codigos: set[str]
     codigos_de_bultos: set[str]
     nombres: set[str]
@@ -380,7 +461,26 @@ def _consultar_base(session: Session, filas: list[FilaImportada]) -> DatosDeLaBa
     def existentes(columna, valores: set[str]) -> set[str]:
         return set(session.scalars(select(columna).where(columna.in_(valores))))
 
-    skus = existentes(Variante.sku, buscados["sku"])
+    guardadas = [
+        {
+            "nombre": producto.nombre,
+            "sku": variante.sku,
+            "precio_compra": variante.precio_compra,
+            "precio_venta": variante.precio_venta,
+            "descripcion": producto.descripcion,
+            "categoria": categoria,
+            "codigo_barras": variante.codigo_barras,
+            "atributos": variante.atributos,
+            "stock_minimo": variante.stock_minimo,
+        }
+        for variante, producto, categoria in session.execute(
+            select(Variante, Producto, Categoria.nombre)
+            .join(Producto, Producto.id == Variante.producto_id)
+            .outerjoin(Categoria, Categoria.id == Producto.categoria_id)
+            .where(Variante.sku.in_(buscados["sku"]))
+        )
+    ]
+    skus = {g["sku"] for g in guardadas}
     codigos = existentes(Variante.codigo_barras, buscados["codigo_barras"])
     codigos_de_bultos = existentes(Presentacion.codigo_barras, buscados["codigo_barras"])
     nombres = existentes(Producto.nombre, buscados["nombre"])
@@ -391,7 +491,7 @@ def _consultar_base(session: Session, filas: list[FilaImportada]) -> DatosDeLaBa
     claves = ClavesDeLaBase(session, guardados.union(*buscados.values()))
     return DatosDeLaBase(
         claves=claves,
-        skus={claves(v) for v in skus},
+        existentes={claves(g["sku"]): g for g in guardadas},
         codigos={claves(v) for v in codigos},
         codigos_de_bultos={claves(v) for v in codigos_de_bultos},
         nombres={claves(v) for v in nombres},
@@ -412,6 +512,33 @@ def _marcar_repetidos_en_el_archivo(filas: list[FilaImportada], base: DatosDeLaB
                     f"{etiqueta} repetido en el archivo (ya está en la fila {vistos[clave]}).",
                 )
             vistos.setdefault(clave, fila.numero)
+
+
+def _comparable(valor: Any) -> Any:
+    # Excel cambia los saltos de línea y la lectura quita los espacios de los bordes.
+    return "\n".join(valor.split("\r\n")).strip() or None if isinstance(valor, str) else valor
+
+
+def _comparar_con_lo_guardado(
+    filas: list[FilaImportada], base: DatosDeLaBase, columnas: Iterable[str]
+) -> None:
+    for fila in filas:
+        guardada = base.existentes.get(base.clave_de(fila, "sku") or "")
+        if guardada is None:
+            continue
+        if fila.errores:
+            fila.error("sku", MSJ_SKU_EXISTENTE)
+            continue
+        distintas = [
+            c
+            for c in columnas
+            if c in guardada
+            and (_comparable(fila.datos.get(c)) or None) != (_comparable(guardada[c]) or None)
+        ]
+        if distintas:
+            fila.error("sku", MSJ_SKU_DISTINTO.format(campos=", ".join(distintas)))
+        else:
+            fila.sin_cambios = True
 
 
 def _agrupar_por_producto(filas: list[FilaImportada], base: DatosDeLaBase) -> list[Grupo]:
@@ -469,8 +596,8 @@ def _validar_variantes(grupo: Grupo) -> None:
 
 def _validar_contra_la_base(grupo: Grupo, base: DatosDeLaBase) -> None:
     for fila in grupo.filas:
-        if base.clave_de(fila, "sku") in base.skus:
-            fila.error("sku", MSJ_SKU_EXISTENTE)
+        if base.clave_de(fila, "sku") in base.existentes:
+            continue  # ya informada al compararla
         codigo = base.clave_de(fila, "codigo_barras")
         if codigo in base.codigos:
             fila.error("codigo_barras", "Ya existe en el sistema.")
@@ -508,7 +635,9 @@ def validar(session: Session, tabla: TablaLeida, *, crear_categorias: bool) -> R
     base = _consultar_base(session, filas)
 
     _marcar_repetidos_en_el_archivo(filas, base)
-    grupos = _agrupar_por_producto(filas, base)
+    _comparar_con_lo_guardado(filas, base, indices)
+    nuevas = [f for f in filas if not f.sin_cambios]
+    grupos = _agrupar_por_producto(nuevas, base)
     categorias_a_crear: dict[str, str] = {}
     for grupo in grupos:
         if grupo.nombre:
@@ -520,7 +649,11 @@ def validar(session: Session, tabla: TablaLeida, *, crear_categorias: bool) -> R
         if grupo.nombre and grupo.categoria and grupo.clave_categoria not in base.categorias:
             categorias_a_crear.setdefault(grupo.clave_categoria, grupo.categoria)
     return Resultado(
-        grupos, categorias_a_crear, {k: c.id for k, c in base.categorias.items()}, len(filas)
+        grupos,
+        categorias_a_crear,
+        {k: c.id for k, c in base.categorias.items()},
+        filas_total=len(filas),
+        filas_sin_cambios=len(filas) - len(nuevas),
     )
 
 
@@ -611,7 +744,7 @@ def confirmar(
             details={"errores": resumen["errores"], "filas_con_error": resumen["filas_con_error"]},
         )
     if not resultado.grupos_validos:
-        raise ValidacionError("No hay productos válidos para importar.", code="nada_para_importar")
+        raise ValidacionError("No hay productos nuevos para importar.", code="nada_para_importar")
 
     categorias = dict(resultado.categorias)
     for clave, nombre in resultado.categorias_a_crear.items():
@@ -649,7 +782,7 @@ def confirmar(
     importacion.estado = "confirmada"
     importacion.confirmada_en = ahora_utc()
     importacion.filas_ok = resultado.filas_validas
-    importacion.filas_error = resultado.filas_total - resultado.filas_validas
+    importacion.filas_error = resultado.filas_con_error
     importacion.errores = {
         "errores": resumen["errores"],
         "categorias_creadas": resumen["categorias_a_crear"],
@@ -658,7 +791,8 @@ def confirmar(
     resultado_final = {
         "productos_creados": creados,
         "variantes_creadas": resultado.filas_validas,
-        "filas_omitidas": resultado.filas_total - resultado.filas_validas,
+        "filas_omitidas": resultado.filas_con_error,
+        "filas_sin_cambios": resultado.filas_sin_cambios,
         "categorias_creadas": resumen["categorias_a_crear"],
         "unidades_iniciales": resumen["unidades_iniciales"],
     }

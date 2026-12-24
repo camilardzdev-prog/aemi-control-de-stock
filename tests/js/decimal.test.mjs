@@ -34,6 +34,7 @@ test("parsea formatos argentinos e internacionales a centavos exactos", () => {
   assert.equal(aCentavos("1500,50"), 150050n);
   assert.equal(aCentavos("1.500,50"), 150050n);
   assert.equal(aCentavos("1,500.50"), 150050n);
+  for (const mal of ["1.5,50", "1500.500,50", "1.500,505", "1,50.5"]) assert.equal(aCentavos(mal), null, mal);
   assert.equal(aCentavos("1500,5"), 150050n);
   assert.equal(aCentavos("1500"), 150000n);
   assert.equal(aCentavos("0,01"), 1n);

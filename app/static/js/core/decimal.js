@@ -3,6 +3,7 @@
 // El total que se muestra es una estimación; el servidor recalcula y valida.
 
 const PATRON = /^(-)?(\d{1,15})(?:[.,](\d{0,2}))?$/;
+const CON_MILES = /^-?\d{1,3}(?:(?:\.\d{3})+,|(?:,\d{3})+\.)\d{0,2}$/; // grupos de a tres
 
 // Mismo tope que el servidor (app/precision.py, columnas DECIMAL(14,2)): 999.999.999.999,99.
 export const IMPORTE_MAXIMO_CENTAVOS = 99999999999999n;
@@ -54,9 +55,9 @@ export function aCentavos(texto) {
   if (limpio === "") return 0n;
   // Si hay punto y coma, el último separador es el decimal ("1.500,50" o "1,500.50").
   if (limpio.includes(".") && limpio.includes(",")) {
-    const decimal = limpio.lastIndexOf(",") > limpio.lastIndexOf(".") ? "," : ".";
-    const miles = decimal === "," ? "." : ",";
-    limpio = limpio.split(miles).join("");
+    if (!CON_MILES.test(limpio)) return null;
+    const miles = limpio.lastIndexOf(",") > limpio.lastIndexOf(".") ? "." : ",";
+    limpio = limpio.replaceAll(miles, "");
   }
   const m = PATRON.exec(limpio);
   if (!m) return null;

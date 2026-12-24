@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import secrets
+from contextlib import contextmanager
 
 import pytest
 from alembic import command
@@ -36,8 +37,8 @@ def url_test(base: str | None = None) -> URL:
     )
 
 
-@pytest.fixture(scope="module")
-def url_base_temporal():
+@contextmanager
+def base_temporal():
     """Crea `aemicode_stock_test_<aleatorio>`, aplica la migración y la borra al final."""
     if not MYSQL_CONFIGURADO:
         pytest.skip("STOCK_TEST_DB_USER no definida: tests MySQL omitidos")
@@ -56,3 +57,16 @@ def url_base_temporal():
         with admin.connect() as c:
             c.execute(text(f"DROP DATABASE IF EXISTS `{nombre}`"))
         admin.dispose()
+
+
+@pytest.fixture(scope="module")
+def url_base_temporal():
+    with base_temporal() as url:
+        yield url
+
+
+@pytest.fixture(scope="module")
+def url_otra_base():
+    """Una segunda instalación, independiente de la primera."""
+    with base_temporal() as url:
+        yield url
