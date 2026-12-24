@@ -13,7 +13,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from marshmallow import RAISE, Schema, ValidationError, fields, pre_load
+from marshmallow import RAISE, Schema, ValidationError, fields, pre_load, validate
 
 from app import precision
 from app.errors import ValidacionError
@@ -21,9 +21,40 @@ from app.errors import ValidacionError
 _SIN_RECORTAR = frozenset({"password", "actual", "nueva"})
 
 
+# Marshmallow trae sus mensajes en inglés, y la pantalla los muestra tal cual.
+fields.Field.default_error_messages = {
+    "required": "Obligatorio.",
+    "null": "Obligatorio.",
+    "validator_failed": "Valor inválido.",
+}
+fields.String.default_error_messages = {
+    "invalid": "Debe ser un texto.",
+    "invalid_utf8": "El texto tiene caracteres inválidos.",
+}
+fields.Number.default_error_messages = {
+    "invalid": "Debe ser un número.",
+    "too_large": "Número demasiado grande.",
+}
+fields.Integer.default_error_messages = {"invalid": "Debe ser un número entero."}
+fields.Boolean.default_error_messages = {"invalid": "Debe ser verdadero o falso."}
+fields.List.default_error_messages = {"invalid": "Debe ser una lista."}
+fields.Mapping.default_error_messages = {"invalid": "Formato inválido."}
+fields.Nested.default_error_messages = {"type": "Formato inválido."}
+validate.Length.message_min = "Mínimo {min} caracteres."
+validate.Length.message_max = "Máximo {max} caracteres."
+validate.Length.message_all = "Entre {min} y {max} caracteres."
+validate.Range.message_min = "Debe ser {{min}} o más."
+validate.Range.message_max = "Debe ser {{max}} o menos."
+validate.Range.message_all = "Debe estar entre {{min}} y {{max}}."
+validate.OneOf.default_message = "Opción inválida."
+validate.Regexp.default_message = "Formato inválido."
+
+
 class EsquemaBase(Schema):
     class Meta:
         unknown = RAISE
+
+    error_messages = {"type": "Formato inválido.", "unknown": "Campo desconocido."}
 
     @pre_load
     def _recortar_textos(self, datos, **kwargs):

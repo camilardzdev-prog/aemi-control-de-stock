@@ -201,8 +201,14 @@ def mapear_encabezados(encabezados: list[str]) -> dict[str, int]:
             indices[clave] = indice
     faltantes = sorted(OBLIGATORIAS - set(indices))
     if desconocidos or repetidos or faltantes:
+        problemas = (
+            ("faltan", faltantes),
+            ("no se reconocen", desconocidos),
+            ("están repetidas", repetidos),
+        )
+        detalle = "; ".join(f"{texto}: {', '.join(cols)}" for texto, cols in problemas if cols)
         raise ValidacionError(
-            "Los encabezados del archivo no son válidos.",
+            f"Revisá las columnas del archivo. {detalle[0].upper()}{detalle[1:]}.",
             code="encabezados_invalidos",
             details={
                 "desconocidos": desconocidos,

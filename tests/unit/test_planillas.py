@@ -147,6 +147,8 @@ def test_encabezados_invalidos():
     detalles = exc.value.details
     assert detalles["faltantes"] == ["precio_compra"]
     assert detalles["repetidos"] == ["sku"] and detalles["desconocidos"] == ["color favorito"]
+    for columna in ("precio_compra", "sku", "color favorito"):
+        assert columna in exc.value.message
 
 
 def test_atributos():
