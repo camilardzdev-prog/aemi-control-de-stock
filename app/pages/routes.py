@@ -37,6 +37,7 @@ MENU = {
             "movimientos",
             ("movimientos.ver", "compras.registrar", "stock.ajustar"),
         ),
+        ("pages.conteo", "Conteo físico", "conteo", ("stock.ajustar",)),
         ("pages.importacion", "Importación", "importacion", ("importacion.ejecutar",)),
     ),
     "Resultados": (
@@ -163,6 +164,11 @@ def ventas():
 @bp.get("/movimientos")
 def movimientos():
     return _pagina("paginas/movimientos.html", "pages.movimientos")
+
+
+@bp.get("/conteo")
+def conteo():
+    return _pagina("paginas/conteo.html", "pages.conteo")
 
 
 @bp.get("/informes")

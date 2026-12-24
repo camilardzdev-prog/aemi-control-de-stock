@@ -301,6 +301,49 @@ def test_conteo_fisico(admin, engine_directo):
     assert _stock(engine_directo, "MOV-C") == 1
 
 
+def test_conteo_de_varios_productos(admin, empleado, engine_directo):
+    url = "/api/v1/movimientos/conteos"
+    a, b = VARIANTES["MOV-A"], VARIANTES["MOV-C"]
+    stock_a, stock_b = _stock(engine_directo, "MOV-A"), _stock(engine_directo, "MOV-C")
+
+    def contar(*items, motivo="Inventario", nav=admin):
+        claves = ("variante_id", "cantidad_contada", "stock_visto")
+        cuerpo = {"motivo": motivo, "items": [dict(zip(claves, i, strict=True)) for i in items]}
+        return nav.post(url, cuerpo)
+
+    assert contar((a, 1, stock_a), nav=empleado).status_code == 403
+    for items in ([], [(a, -1, stock_a)], [(a, 1, stock_a), (a, 2, stock_a)], [(999999, 1, 1)]):
+        assert contar(*items).status_code == 422, items
+    assert contar((a, 1, stock_a), motivo="x" * 241).status_code == 422
+    assert contar((a, 1, stock_a), motivo="  ").status_code == 422
+
+    # Se vendió uno mientras se contaba: no se ajusta ninguno y se dice cuál cambió.
+    assert _mov(admin, "perdida", [{"variante_id": b, "cantidad": 1}]).status_code == 201
+    r = contar((a, stock_a + 2, stock_a), (b, stock_b, stock_b))
+    error = r.get_json()["error"]
+    assert r.status_code == 409 and error["code"] == "stock_cambio"
+    assert error["details"]["items"] == [
+        {"variante_id": b, "sku": "MOV-C", "visto": stock_b, "stock": stock_b - 1}
+    ]
+    assert _stock(engine_directo, "MOV-A") == stock_a
+
+    r = contar((b, stock_b - 1, stock_b - 1), (a, stock_a + 2, stock_a), motivo="x" * 240)
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert [(i["variante_id"], i["diferencia"]) for i in d["items"]] == [(b, 0), (a, 2)]
+    assert d["items"][0]["movimiento_id"] is None and d["items"][1]["movimiento_id"]
+    assert _stock(engine_directo, "MOV-A") == stock_a + 2
+    # También queda registro de lo que se contó y coincidía.
+    with engine_directo.connect() as c:
+        contados = c.execute(
+            text(
+                "SELECT entidad_id FROM auditoria WHERE accion='stock.conteo' ORDER BY id DESC LIMIT 2"
+            )
+        ).scalars()
+        assert {int(i) for i in contados} == {a, b}
+    assert contar((b, stock_b, stock_b - 1)).get_json()["data"]["items"][0]["diferencia"] == 1
+
+
 def test_variante_desactivada_solo_admite_salidas(admin, engine_directo):
     assert (
         admin.patch(f"/api/v1/variantes/{VARIANTES['MOV-C']}", {"activo": False}).status_code == 200

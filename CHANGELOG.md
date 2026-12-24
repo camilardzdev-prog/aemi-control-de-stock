@@ -44,6 +44,13 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - La página de error usa el diseño del sistema y ofrece volver al inicio.
 - Los números de comprobante se ven en una sola línea en Pedidos y Compras.
 
+### Conteo físico
+- Pantalla nueva para quien puede ajustar stock: se busca o escanea, se carga lo contado, se ve la
+  diferencia y se confirma con un motivo. Queda en Movimientos y en Auditoría, también lo que coincide.
+- Se puede vender durante el conteo. Si un producto se movió, no se ajusta ninguno y se pide contar de
+  nuevo solo ese. El conteo sin confirmar se recupera si vence la sesión.
+- El motivo de un conteo admite 240 caracteres: uno más largo no entraba en el movimiento.
+
 ### Importación y exportación
 - El catálogo exportado se puede volver a importar sin editarlo, en Excel y en CSV. Lo que ya está
   cargado igual no se duplica ni cambia su stock; lo que tiene otro dato se informa y no se modifica.

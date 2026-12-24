@@ -527,6 +527,7 @@ def test_login_redirige_si_ya_hay_sesion_y_evita_redireccion_abierta(app_auth, c
         ("/productos", True, True),
         ("/ventas", True, True),
         ("/movimientos", True, True),
+        ("/conteo", True, False),
         ("/informes", True, False),
         ("/auditoria", True, False),
         ("/configuracion", True, False),

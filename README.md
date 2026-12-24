@@ -17,6 +17,8 @@ Cuando el stock se lleva en una planilla, el número no coincide con el estante,
 cambió y las ventas a crédito se anotan aparte. Acá:
 
 - Cada unidad entra o sale con un movimiento que no se puede editar ni borrar.
+- El conteo físico ajusta el stock a lo que hay en el estante. Si algo se vendió mientras tanto, pide
+  contarlo de nuevo.
 - Se vende al público y por mayor: listas de precios por cantidad, bultos, pedidos con reserva y
   cuenta corriente con límite de crédito.
 - Cada rol ve solo lo que necesita. Los costos y márgenes requieren permiso.

@@ -53,14 +53,14 @@ export const conCantidadInvalida = (items) => [...items.values()].find((f) => f.
  * marca la fila (errorCantidad, escrito) hasta que se corrija. alEscribir(n) recibe solo
  * cantidades válidas; alCambiar se llama siempre.
  */
-export function campoCantidad(fila, nombre, { valor, alEscribir, alCambiar, clase = "cantidad" }) {
+export function campoCantidad(fila, nombre, { valor, alEscribir, alCambiar, clase = "cantidad", minimo = 1 }) {
   const id = `cantidad-${fila.variante.id}`;
   const error = h("p", { class: "campo-error", id: `${id}-error`, hidden: true });
   // De texto: un campo numérico oculta lo que no entiende ("2,5" o "-") y no se podría explicar.
   const entrada = h("input", { id, type: "text", inputmode: "numeric", autocomplete: "off", class: clase, value: fila.escrito ?? valor,
     "aria-label": `Cantidad de ${nombre}`, "aria-describedby": `${id}-error` });
   const revisar = () => {
-    fila.errorCantidad = errorCantidad(entrada.value);
+    fila.errorCantidad = errorCantidad(entrada.value, { minimo });
     fila.escrito = fila.errorCantidad ? entrada.value : null;
     error.textContent = fila.errorCantidad || "";
     error.hidden = !fila.errorCantidad;
@@ -276,7 +276,7 @@ export function borradorDeCarga({ nombre, revisar, items, form, vista, clientes 
         items.set(fila.variante.id, fila);
         vista().poner(fila);
       }
-      alPoner();
+      alPoner(guardado);
       const quitados = guardado.items.length - filas.length;
       return [
         quitados ? `${quitados === 1 ? "Un producto ya no está disponible y se quitó" : `${quitados} productos ya no están disponibles y se quitaron`}.` : null,

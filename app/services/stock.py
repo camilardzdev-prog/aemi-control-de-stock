@@ -51,6 +51,7 @@ ETIQUETAS = {
 }
 
 MAX_ITEMS_LOTE = 200
+PREFIJO_CONTEO = "Conteo físico: "
 
 
 class ItemMovimiento(TypedDict):
@@ -253,7 +254,7 @@ def registrar_conteo(
         variante_id=variante.id,
         tipo="ajuste_positivo" if diferencia > 0 else "ajuste_negativo",
         cantidad=abs(diferencia),
-        motivo=f"Conteo físico: {motivo}",
+        motivo=PREFIJO_CONTEO + motivo,
         usuario_id=usuario_id,
         clave_idempotencia=_clave_movimiento(clave_operacion, usuario_id, variante.id),
     )
@@ -271,6 +272,76 @@ def registrar_conteo(
         usuario_id=usuario_id,
     )
     return movimiento, anterior, cantidad_contada
+
+
+class ItemConteo(TypedDict):
+    variante_id: int
+    cantidad_contada: int
+    stock_visto: int
+
+
+def registrar_conteos(
+    session: Session,
+    *,
+    motivo: str,
+    items: list[ItemConteo],
+    usuario_id: int,
+    clave_operacion: str,
+) -> list[dict]:
+    """Ajusta varias variantes a lo contado (todo o nada).
+
+    Si el stock ya no es el que se vio al contar, hubo ventas o ingresos en el medio y no se
+    sabe si la cantidad los incluye: se rechaza, para volver a contar esas variantes.
+    """
+    variantes = bloquear_variantes(session, [i["variante_id"] for i in items])
+    errores = {}
+    for indice, item in enumerate(items):
+        variante = variantes.get(item["variante_id"])
+        if variante is None:
+            errores[indice] = {"variante_id": ["La variante no existe."]}
+        elif not variante.activo:
+            errores[indice] = {"variante_id": ["La variante está desactivada."]}
+    if errores:
+        raise ValidacionError(details={"campos": {"items": errores}})
+
+    cambiaron = [
+        {
+            "variante_id": item["variante_id"],
+            "sku": variantes[item["variante_id"]].sku,
+            "visto": item["stock_visto"],
+            "stock": variantes[item["variante_id"]].stock_actual,
+        }
+        for item in items
+        if variantes[item["variante_id"]].stock_actual != item["stock_visto"]
+    ]
+    if cambiaron:
+        raise ConflictoError(
+            "El stock cambió mientras se contaba: no se ajustó ningún producto.",
+            code="stock_cambio",
+            details={"items": cambiaron},
+        )
+
+    resultado = []
+    for item in items:
+        movimiento, anterior, contado = registrar_conteo(
+            session,
+            variante_id=item["variante_id"],
+            cantidad_contada=item["cantidad_contada"],
+            motivo=motivo,
+            usuario_id=usuario_id,
+            clave_operacion=clave_operacion,
+        )
+        resultado.append(
+            {
+                "variante_id": item["variante_id"],
+                "sku": variantes[item["variante_id"]].sku,
+                "stock_anterior": anterior,
+                "cantidad_contada": contado,
+                "diferencia": contado - anterior,
+                "movimiento_id": movimiento.id if movimiento else None,
+            }
+        )
+    return resultado
 
 
 # ------------------------------------------------------------------ consultas

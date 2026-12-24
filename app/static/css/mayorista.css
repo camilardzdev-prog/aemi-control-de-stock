@@ -158,6 +158,16 @@
   min-width: 11rem;
 }
 
+/* Sin cortar el renglón, un motivo largo ensancha la tabla y deja el campo fuera de la vista. */
+.tabla-viva .campo-error {
+  max-width: 24rem;
+  white-space: normal;
+}
+
+.tabla-viva td.numero .campo-error {
+  max-width: 10rem;
+}
+
 @container (max-width: 560px) {
   .tabla-viva .tabla thead {
     display: none;

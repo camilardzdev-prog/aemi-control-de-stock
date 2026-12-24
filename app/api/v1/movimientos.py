@@ -14,7 +14,7 @@ from app.errors import NoEncontradoError, PermisoDenegadoError, ValidacionError
 from app.extensions import db
 from app.models.movimiento import TIPOS_MOVIMIENTO
 from app.schemas import cargar
-from app.schemas.movimientos import ConteoEsquema, MovimientoNuevoEsquema
+from app.schemas.movimientos import ConteoDeVariosEsquema, ConteoEsquema, MovimientoNuevoEsquema
 from app.security.contexto import usuario_actual_id
 from app.security.permisos import puede, requiere_permiso
 from app.services import conciliacion, reservas, stock
@@ -79,6 +79,26 @@ def movimientos_conteo(payload, session):
         "diferencia": contado - anterior,
         "movimiento_id": movimiento.id if movimiento else None,
         "reservas_comprometidas": reservas.comprometidas(session, [datos["variante_id"]]),
+    }
+
+
+@bp.post("/movimientos/conteos")
+@requiere_permiso("stock.ajustar")
+@idempotente("movimientos.conteos")
+def movimientos_conteos(payload, session):
+    datos = cargar(ConteoDeVariosEsquema(), payload)
+    items = stock.registrar_conteos(
+        session,
+        motivo=datos["motivo"],
+        items=datos["items"],
+        usuario_id=usuario_actual_id(),
+        clave_operacion=request.headers[HEADER_CLAVE],
+    )
+    return 200, {
+        "items": items,
+        "reservas_comprometidas": reservas.comprometidas(
+            session, [i["variante_id"] for i in items]
+        ),
     }
 
 

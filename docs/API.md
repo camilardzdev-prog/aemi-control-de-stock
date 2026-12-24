@@ -85,6 +85,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 
 | `POST /api/v1/movimientos` | según el tipo¹ | Lote `{tipo, motivo, items: [{variante_id, cantidad}]}` (idempotente, todo o nada). `reservas_comprometidas`: variantes que quedaron con menos stock que lo reservado |
 | `POST /api/v1/movimientos/conteo` | `stock.ajustar` | `{variante_id, cantidad_contada, motivo}` → ajuste por la diferencia (también informa `reservas_comprometidas`) |
+| `POST /api/v1/movimientos/conteos` | `stock.ajustar` | `{motivo, items: [{variante_id, cantidad_contada, stock_visto}]}`, de 1 a 200, todo o nada. 409 `stock_cambio` si alguno ya no tiene el stock que se vio al contarlo |
 | `GET /api/v1/movimientos` | `movimientos.ver` | Historial: `tipo` (lista separada por comas), `producto_id`, `variante_id`, `usuario_id`, `q`, `desde`, `hasta` (AAAA-MM-DD, hora del negocio), `orden` (`fecha`, `id`, `cantidad`) |
 | `GET /api/v1/movimientos/{id}` | `movimientos.ver` | Detalle |
 | `GET /api/v1/stock/conciliacion` | `movimientos.ver` | `ok` y diferencias entre stock y movimientos |

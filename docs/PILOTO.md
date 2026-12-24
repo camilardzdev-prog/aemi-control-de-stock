@@ -16,10 +16,13 @@ falta antes un permiso por escrito de la titular.
 
 ## 2. Carga inicial
 
-1. Instalar y crear un usuario para cada persona, con su rol. Nadie comparte contraseña.
+1. Instalar y crear un usuario para cada persona, con su rol. Nadie comparte contraseña. Definir en
+   Configuración el descuento máximo: sin eso, solo descuenta el administrador.
 2. Empezar con una parte del negocio, por ejemplo un rubro de 50 a 200 productos.
 3. Cargar productos con la plantilla de Excel y revisar la vista previa antes de confirmar.
-4. Contar la mercadería con el local cerrado y cargar esas cantidades.
+   Los precios se escriben 1500,50 o 1.500,50; un precio como 1.500 se rechaza por ambiguo.
+4. Contar la mercadería con el local cerrado y cargarla en *Conteo físico*, de a un sector: el conteo
+   sin confirmar queda en esa pestaña y se pierde al cerrarla.
 5. Si hay cuenta corriente, anotar la deuda inicial de cada cliente en la planilla de control. El
    sistema calcula la deuda desde las ventas que registra: no trae saldos anteriores.
 6. Hacer un respaldo y copiarlo afuera.
@@ -44,7 +47,7 @@ Al cerrar, comparar el sistema con el método actual y completar la planilla:
 - **Deuda:** saldo de los clientes que compraron a cuenta o pagaron ese día, más su deuda inicial.
 
 Toda diferencia se investiga ese día y se anota la causa. No se ajusta el stock para que coincida
-sin saber qué pasó.
+sin saber qué pasó; recién entonces se corrige con *Conteo físico*, con la causa como motivo.
 
 ## 5. Respaldos
 

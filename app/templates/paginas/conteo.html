@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}Conteo físico{% endblock %}
+{% block titulo_pagina %}Conteo físico{% endblock %}
+{% block contenido %}
+<section class="tarjeta" aria-labelledby="t-conteo" id="bloque-conteo">
+  <div class="tarjeta-titulo"><h2 id="t-conteo">Contar mercadería</h2></div>
+  <p class="ayuda">Agregá los productos y escribí cuántas unidades hay, o escaneá cada unidad. Al confirmar, el stock pasa a ser lo contado; lo que no agregues no cambia.</p>
+  <p class="ayuda">Se puede vender mientras contás. Si un producto se mueve después de agregarlo acá, al confirmar no se ajusta nada y te lo marca para que lo cuentes de nuevo.</p>
+  <div class="grilla-2">
+    <div>
+      <div id="buscador"></div>
+      <p class="ayuda" id="ultimo" role="status"></p>
+    </div>
+    <form id="form-conteo" novalidate>
+      <div id="items"></div>
+      <p id="resumen" role="status"></p>
+      <div class="campo"><label for="c-motivo">Motivo</label><input id="c-motivo" name="motivo" required minlength="3" maxlength="240" placeholder="Ej.: Inventario de fin de mes"><p class="campo-error" data-error="motivo" hidden></p></div>
+      <p class="alerta alerta-error" id="error-conteo" role="alert" hidden></p>
+      <div class="acciones"><button type="submit" class="boton boton-primario" id="confirmar"><span class="boton-texto">Confirmar conteo</span></button></div>
+    </form>
+  </div>
+</section>
+<section class="tarjeta" id="resultado" aria-labelledby="t-resultado" hidden></section>
+{% endblock %}
+{% block scripts_pagina %}<script type="module" src="{{ estatico('js/pages/conteo.js') }}"></script>{% endblock %}

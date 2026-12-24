@@ -17,6 +17,10 @@ export async function entrar(rol, opciones) {
   return page;
 }
 
+/** true si algo queda fuera de la vista a lo ancho: en la página o dentro de una tabla. */
+export const desborda = (page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".tabla-viva")]
+  .some((el) => el.scrollWidth > el.clientWidth + 1));
+
 /** Completa la pantalla de ingreso, también cuando la sesión venció a mitad de un recorrido. */
 export async function ingresar(page, rol) {
   await page.fill("[name=email]", ROLES[rol]);

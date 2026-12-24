@@ -17,6 +17,8 @@ When stock lives in a spreadsheet, the number does not match the shelf, nobody k
 and credit sales are written down somewhere else. Here:
 
 - Every unit comes in or goes out through a movement that cannot be edited or deleted.
+- A physical count adjusts the stock to what is on the shelf. If something was sold in the meantime, it
+  asks to count it again.
 - It handles retail and wholesale: price lists by quantity, packs, orders with reserved stock, and
   customer accounts with a credit limit.
 - Each role sees only what it needs. Costs and margins require permission.

@@ -1,7 +1,7 @@
 // Una cantidad imposible se marca y se conserva: nunca se registra otra distinta de la escrita.
 import assert from "node:assert/strict";
 
-import { CELULAR, entrar, errores, navegador } from "./navegador.mjs";
+import { CELULAR, desborda, entrar, errores, navegador } from "./navegador.mjs";
 
 async function agregar(page, sku) {
   await page.fill("#buscador input", sku);
@@ -21,6 +21,7 @@ async function rechaza(page, boton, items) {
     await campo.blur();
     assert.match(await page.locator(`${items} .campo-error:visible`).first().innerText(), motivo);
     assert.equal(await campo.getAttribute("aria-invalid"), "");
+    assert(!(await desborda(page)), `${boton}: el motivo ensancha la tabla`);
     await page.click(`${boton}:enabled`);
     assert.equal(await campo.inputValue(), escrito);
     assert(await campo.evaluate((el) => el === document.activeElement), `${boton}: no lleva a la cantidad`);
