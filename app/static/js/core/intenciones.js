@@ -48,16 +48,19 @@ export const yaRegistrada = (error) => (error?.code === "clave_idempotencia_reut
  *   estaba registrada y no deja confirmar hasta que la persona decida qué hacer con la carga.
  *
  * @param {{form: HTMLFormElement, bloque: HTMLElement, boton: HTMLButtonElement,
- *          cajaError: HTMLElement, describir: (data: object) => string, vaciar: () => void,
+ *          cajaError: HTMLElement, describir: (data: object) => string, vaciar: () => void, hayCarga: () => boolean,
  *          alRegistrar: (data: object|null) => void, alError?: (error: Error) => void,
  *          traducir?: (error: Error) => string|null, alCambiar?: () => void, texto?: string}} o
  *   alRegistrar recibe null cuando la operación era de un intento anterior y ya se informó.
  */
-export function crearEnvio({ form, bloque, boton, cajaError, describir, vaciar, alRegistrar,
+export function crearEnvio({ form, bloque, boton, cajaError, describir, vaciar, hayCarga, alRegistrar,
   alError = () => {}, traducir = () => null, alCambiar = () => {}, texto = "Registrando…" }) {
   let clave = nuevaClave();
   let enviando = false;
   let porResolver = false;
+
+  // Recargar, volver atrás o que venza la sesión borraría lo cargado.
+  addEventListener("beforeunload", (e) => { if (hayCarga()) e.preventDefault(); });
 
   function mostrarRecuperada(data) {
     porResolver = true;

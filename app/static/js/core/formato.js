@@ -44,6 +44,10 @@ export function insignia(estado) {
   return h("span", { class: `insignia insignia-${estado}`, text: textos[estado] || estado });
 }
 
+export const MEDIOS_PAGO = { efectivo: "Efectivo", transferencia: "Transferencia", debito: "Débito", credito: "Crédito", otro: "Otro", cuenta_corriente: "Cuenta corriente" };
+/** Opciones para cobrar en el momento: [valor, texto]. */
+export const PAGOS_AL_CONTADO = Object.entries(MEDIOS_PAGO).filter(([valor]) => valor !== "cuenta_corriente");
+
 export function atributosTexto(atributos) {
   return Object.entries(atributos || {}).map(([k, v]) => `${k}: ${v}`).join(" · ");
 }

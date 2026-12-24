@@ -2,13 +2,12 @@
 // costos y márgenes solo llegan del servidor a quien puede verlos.
 import { api } from "../core/api.js";
 import { cargador, compartir } from "../core/carga.js";
-import { consulta, dinero, dineroCorto, h, insignia, numero, puede, tabla } from "../core/formato.js";
+import { consulta, dinero, dineroCorto, h, insignia, MEDIOS_PAGO, numero, puede, tabla } from "../core/formato.js";
 import { barrasAgrupadas, barrasHorizontales, lineas } from "../core/graficos.js";
 import { indicador, tablero, variacion } from "../core/indicadores.js";
 
 const filtros = document.getElementById("filtros");
 const verCostos = puede("productos.ver_costos");
-const PAGOS = { efectivo: "Efectivo", debito: "Débito", credito: "Crédito", transferencia: "Transferencia", otro: "Otro", cuenta_corriente: "Cuenta corriente" };
 const zonas = Object.fromEntries(["kpis", "evolucion", "rentabilidad", "categorias", "pagos", "ranking", "rotacion", "inventario", "reposicion"]
   .map((id) => [id, document.getElementById(id)])
   .filter(([, zona]) => zona) // la rentabilidad no está en la página de quien no ve costos
@@ -104,7 +103,7 @@ function cargarParticipacion() {
     return barrasHorizontales({
       titulo: "Participación por medio de pago",
       descripcion: "Total de cada venta, después de descuentos.",
-      items: d.por_medio_pago.map((m) => ({ etiqueta: PAGOS[m.metodo_pago] || m.metodo_pago, valor: m.importe, detalle: pct(m.porcentaje), color: 3 })),
+      items: d.por_medio_pago.map((m) => ({ etiqueta: MEDIOS_PAGO[m.metodo_pago], valor: m.importe, detalle: pct(m.porcentaje), color: 3 })),
       formato: dinero,
       columnaValor: "Importe",
     });

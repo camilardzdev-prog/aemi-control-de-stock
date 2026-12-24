@@ -20,7 +20,7 @@ from app.extensions import db
 from tests.mysql.ayudantes import Navegador, crear_app, preparar_cuentas
 from tests.mysql.test_navegador_db import PWD, RAIZ, pytestmark  # noqa: F401
 
-GUIONES = ("interfaz", "recuperacion", "cobro", "apariencia")
+GUIONES = ("interfaz", "recuperacion", "cobro", "apariencia", "errores")
 
 
 def test_graficos_celular_y_desbordes(

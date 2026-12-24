@@ -5,14 +5,13 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { consulta, dinero, fechaHora, h, numero, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
+import { consulta, dinero, fechaHora, h, mostrarErrores, numero, paginacion, PAGOS_AL_CONTADO, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
 import { agregarAlCarrito, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
 const ESTADOS = { abierto: "Abierto", reservado: "Reservado", convertido: "Convertido en venta", cancelado: "Cancelado" };
-const PAGOS = [["efectivo", "Efectivo"], ["transferencia", "Transferencia"], ["debito", "Débito"], ["credito", "Crédito"], ["otro", "Otro"]];
 const registrar = puede("pedidos.registrar");
 
 // ------------------------------------------------------------------ alta
@@ -78,6 +77,7 @@ const envio = crearEnvio({
   cajaError: document.getElementById("error-pedido"),
   texto: "Guardando…",
   describir: (p) => `El pedido ${p.comprobante} por ${dinero(p.subtotal)}`,
+  hayCarga: () => items.size > 0,
   vaciar: () => { items.clear(); vista.vaciar(); cotizador.descartar(); form.reset(); clientes.elegir(null); },
   alRegistrar: (p) => {
     if (p) aviso(`Pedido ${p.comprobante} guardado${p.estado === "reservado" ? " y reservado" : ""}: ${dinero(p.subtotal)}.`);
@@ -184,7 +184,7 @@ async function cambiar(p, que, dialogo) {
 // ya se conoce; con los actuales se pide al servidor antes de habilitar el botón.
 function convertir(p, dialogo) {
   dialogo.close();
-  const opciones = [...PAGOS, ...(puede("ventas.credito") && p.cliente ? [["cuenta_corriente", "Cuenta corriente"]] : [])];
+  const opciones = [...PAGOS_AL_CONTADO, ...(puede("ventas.credito") && p.cliente ? [["cuenta_corriente", "Cuenta corriente"]] : [])];
   const total = h("p", { class: "total-grande" });
   const detalle = h("p", { class: "ayuda" });
   let actual = null; // subtotal con los precios de hoy, según el servidor
@@ -193,12 +193,11 @@ function convertir(p, dialogo) {
   let formulario = null;
 
   const subtotal = () => (formulario.elements.recalcular.checked ? actual?.subtotal ?? null : p.subtotal);
-  const descuento = () => (errorImporte(formulario.elements.descuento.value) ? null : aCentavos(formulario.elements.descuento.value));
 
   function pintar() {
     const base = subtotal();
-    const rebaja = descuento();
-    const neto = base === null || rebaja === null ? null : aCentavos(base) - rebaja;
+    const escrito = formulario.elements.descuento.value;
+    const neto = base === null || errorImporte(escrito) ? null : aCentavos(base) - aCentavos(escrito);
     const valido = neto !== null && neto >= 0n;
     total.textContent = `Total a registrar: ${valido ? dinero(neto) : "—"}`;
     if (error) detalle.replaceChildren(`${error} `, h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizarHoy }));
@@ -206,6 +205,14 @@ function convertir(p, dialogo) {
     else if (!actual) detalle.textContent = "Calculando con los precios actuales…";
     else detalle.textContent = `Con los precios actuales (${actual.lista ? `lista ${actual.lista.nombre}` : "precio base"}): ${dinero(actual.subtotal)}. El presupuesto era de ${dinero(p.subtotal)}.`;
     formulario.querySelector("[type=submit]").disabled = !valido || formulario.inert;
+  }
+
+  function revisarDescuento() {
+    const { value } = formulario.elements.descuento;
+    const base = subtotal();
+    const falla = errorImporte(value) || (base !== null && aCentavos(value) > aCentavos(base) ? "No puede superar el subtotal." : null);
+    mostrarErrores(formulario, falla && { campos: { descuento: [falla] } });
+    pintar();
   }
 
   async function cotizarHoy() {
@@ -264,7 +271,7 @@ function convertir(p, dialogo) {
     alTerminar: pintar,
   });
   formulario = ventana.querySelector("form");
-  formulario.elements.descuento.addEventListener("input", pintar);
+  formulario.elements.descuento.addEventListener("input", revisarDescuento);
   formulario.elements.recalcular.addEventListener("change", () => {
     if (formulario.elements.recalcular.checked) cotizarHoy();
     else { consulta = null; error = null; pintar(); }

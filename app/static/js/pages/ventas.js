@@ -1,5 +1,5 @@
 import { api } from "../core/api.js";
-import { consulta, dinero, fechaHora, h, insignia, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
+import { consulta, dinero, fechaHora, h, insignia, MEDIOS_PAGO, mostrarErrores, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
@@ -68,7 +68,7 @@ function columnasCarrito() {
 function prepararCarrito() {
   vistaCarrito = tablaViva(document.getElementById("carrito"), columnasCarrito(), {
     clave: (f) => f.variante.id,
-    vacio: "Buscá productos a la izquierda para agregarlos.",
+    vacio: "Buscá los productos de la venta.",
   });
   actualizarTotal();
 }
@@ -90,15 +90,18 @@ function vaciarCarrito() {
 // Lo que falta para confirmar. El botón queda activo y lleva hasta ahí: con la barra fija del
 // celular, el motivo puede estar fuera de la vista.
 let pendiente = null;
+let descuentoRechazado = null; // {valor, mensaje} del último rechazo del servidor
 
 function actualizarTotal() {
   const cotizacion = cotizador.estado();
-  const { subtotal, total } = totalEstimado();
+  const { subtotal, descuento, total } = totalEstimado();
   const errorDescuento = form.querySelector('[data-error="descuento"]');
-  const mensajeDescuento = errorImporte(form.descuento.value);
-  errorDescuento.textContent = mensajeDescuento || "";
-  errorDescuento.hidden = !mensajeDescuento;
-  form.descuento.toggleAttribute("aria-invalid", Boolean(mensajeDescuento));
+  const mensajeDescuento = errorImporte(form.descuento.value)
+    || (carrito.size && descuento > subtotal ? "No puede superar el subtotal." : null);
+  const avisoDescuento = mensajeDescuento || (descuentoRechazado?.valor === form.descuento.value ? descuentoRechazado.mensaje : "");
+  errorDescuento.textContent = avisoDescuento;
+  errorDescuento.hidden = !avisoDescuento;
+  form.descuento.toggleAttribute("aria-invalid", Boolean(avisoDescuento));
   // El servidor rechaza una venta cuyo subtotal pase el máximo: se avisa antes de enviarla.
   const errorTotal = document.getElementById("error-total");
   const excedido = excedeMaximo(subtotal);
@@ -129,11 +132,14 @@ const envio = crearEnvio({
   cajaError: errorVenta,
   describir: (venta) => `La venta ${venta.comprobante} por ${dinero(venta.total)}`,
   vaciar: vaciarCarrito,
+  hayCarga: () => carrito.size > 0,
   alRegistrar: (venta) => {
     if (venta) aviso(`Venta ${venta.comprobante} registrada: ${dinero(venta.total)}.`);
     if (puede("ventas.ver")) cargar();
   },
   alError: (error) => {
+    const rechazo = error.campos?.descuento;
+    descuentoRechazado = rechazo ? { valor: form.descuento.value, mensaje: rechazo.join(" ") } : null;
     // Cambiaron precios, stock o crédito: se vuelve a cotizar para mostrar lo vigente.
     if (["total_cambio", "stock_insuficiente", "limite_credito_excedido"].includes(error.code)) cotizador.ahora();
   },
@@ -212,7 +218,7 @@ const COLUMNAS_VENTAS = [
   { titulo: "Fecha", celda: (v) => fechaHora(v.fecha) },
   { titulo: "Cliente", celda: (v) => v.cliente_nombre || "—" },
   { titulo: "Vendedor", celda: (v) => v.usuario.nombre },
-  { titulo: "Pago", celda: (v) => v.metodo_pago },
+  { titulo: "Pago", celda: (v) => MEDIOS_PAGO[v.metodo_pago] },
   { titulo: "Total", celda: (v) => dinero(v.total), numero: true },
   { titulo: "Estado", celda: (v) => insignia(v.estado) },
   ...(puede("ventas.anular") ? [{ titulo: "", celda: (v) => (v.estado === "confirmada"

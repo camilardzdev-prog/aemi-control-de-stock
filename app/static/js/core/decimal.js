@@ -19,7 +19,11 @@ export function errorImporte(texto, { obligatorio = false, permitirNegativo = fa
   const limpio = String(texto ?? "").trim();
   if (limpio === "") return obligatorio ? "Obligatorio." : null;
   const centavos = aCentavos(limpio);
-  if (centavos === null) return "Importe inválido: usá hasta 2 decimales (ej. 1500,50).";
+  if (centavos === null) {
+    return /^\d{1,3}(\.\d{3})+$/.test(limpio)
+      ? `Importe inválido: escribí ${limpio.replaceAll(".", "")}, sin el punto de los miles.`
+      : "Importe inválido: usá hasta 2 decimales (ej. 1500,50).";
+  }
   if (!permitirNegativo && centavos < 0n) return "No puede ser negativo.";
   if (excedeMaximo(centavos)) return MENSAJE_MAXIMO;
   return null;

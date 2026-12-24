@@ -302,15 +302,24 @@ async function quitarImagen(p) {
 }
 
 // ------------------------------------------------------------------ alta
+// Los errores del servidor vienen por posición: al quitar una variante se renumeran las demás.
+function numerarVariantes() {
+  [...contenedorVariantes.children].forEach((fila, i) => {
+    fila.querySelector("legend").textContent = `Variante ${i + 1}`;
+    fila.querySelectorAll(".campo").forEach((campo) => {
+      const entrada = campo.querySelector("input");
+      entrada.id = `v${i}-${entrada.name}`;
+      campo.querySelector("label").htmlFor = entrada.id;
+      campo.querySelector(".campo-error").dataset.error = `variantes.${i}.${entrada.name}`;
+    });
+  });
+}
+
 function filaVariante() {
-  const i = contenedorVariantes.children.length;
-  const campo = (nombre, etiqueta, atributos = {}) => {
-    const id = `v${i}-${nombre}`;
-    return h("div", { class: "campo" }, h("label", { for: id, text: etiqueta }),
-      h("input", { id, name: nombre, ...atributos }), h("p", { class: "campo-error", "data-error": `variantes.${i}.${nombre}`, hidden: true }));
-  };
+  const campo = (nombre, etiqueta, atributos = {}) => h("div", { class: "campo" }, h("label", { text: etiqueta }),
+    h("input", { name: nombre, ...atributos }), h("p", { class: "campo-error", hidden: true }));
   const fila = h("fieldset", { class: "tarjeta variante" },
-    h("legend", { class: "ayuda", text: `Variante ${i + 1}` }),
+    h("legend", { class: "ayuda" }),
     h("div", { class: "fila-form" },
       campo("sku", "SKU", { required: true, maxlength: 64 }),
       campo("atributos", "Atributos", { placeholder: "talle=M; color=Negro", class: "solo-variantes" }),
@@ -322,9 +331,10 @@ function filaVariante() {
       campo("stock_minimo", "Stock mínimo", { inputmode: "numeric", value: "0" }),
       campo("stock_inicial", "Stock inicial", { inputmode: "numeric", value: "0" }),
     ),
-    i > 0 ? h("button", { type: "button", class: "boton boton-peligro boton-chico", text: "Quitar variante", onclick: () => fila.remove() }) : null,
+    contenedorVariantes.children.length ? h("button", { type: "button", class: "boton boton-peligro boton-chico", text: "Quitar variante", onclick: () => { fila.remove(); numerarVariantes(); } }) : null,
   );
   contenedorVariantes.append(fila);
+  numerarVariantes();
   actualizarModo();
 }
 

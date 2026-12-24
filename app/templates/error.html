@@ -4,13 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark light">
   <title>Error {{ status }} · {{ marca.NOMBRE }}</title>
+  <link rel="icon" href="{{ estatico('img/favicon.svg') }}" type="image/svg+xml">
+  <script src="{{ estatico('js/apariencia.js') }}"></script>
+  <link rel="stylesheet" href="{{ estatico('css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ estatico('css/base.css') }}">
+  <link rel="stylesheet" href="{{ estatico('css/login.css') }}">
 </head>
-<body>
-  <main>
-    <h1>Error {{ status }}</h1>
-    <p>{{ message }}</p>
-    {% if request_id %}<p><small>Código de referencia: {{ request_id }}</small></p>{% endif %}
+<body class="pagina-login">
+  <main class="login">
+    <section class="login-tarjeta">
+      <h1>Error {{ status }}</h1>
+      <p class="login-ayuda">{{ message }}</p>
+      <a class="boton boton-primario boton-bloque" href="/">Volver al inicio</a>
+      {% if request_id %}<p class="login-pie">Código de referencia: {{ request_id }}</p>{% endif %}
+    </section>
   </main>
 </body>
 </html>

@@ -87,6 +87,7 @@ const envio = crearEnvio({
   boton: document.getElementById("registrar"),
   cajaError: errorCompra,
   describir: (compra) => `La compra ${compra.comprobante_interno}`,
+  hayCarga: () => items.size > 0,
   vaciar: () => { items.clear(); vistaItems.vaciar(); form.reset(); },
   alRegistrar: (compra) => {
     if (compra) aviso(`Compra ${compra.comprobante_interno} registrada: entraron ${compra.items.length ?? compra.items} producto(s).`);

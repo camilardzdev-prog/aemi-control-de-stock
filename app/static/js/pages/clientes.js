@@ -4,7 +4,7 @@ import { api } from "../core/api.js";
 import { cargador } from "../core/carga.js";
 import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
-import { consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla } from "../core/formato.js";
+import { consulta, dinero, fechaHora, h, insignia, MEDIOS_PAGO, paginacion, PAGOS_AL_CONTADO, puede, reemplazarFila, tabla } from "../core/formato.js";
 import { aviso, esperar } from "../core/ui.js";
 
 const filtros = document.getElementById("filtros");
@@ -13,7 +13,6 @@ const cargarLista = cargador(lista, { filtros });
 const editar = puede("clientes.editar");
 const clave = (c) => c.id;
 const CONDICION = { contado: "Contado", cuenta_corriente: "Cuenta corriente" };
-const PAGOS = [["efectivo", "Efectivo"], ["transferencia", "Transferencia"], ["debito", "Débito"], ["credito", "Crédito"], ["otro", "Otro"]];
 let pagina = 1;
 
 const columnas = [
@@ -113,7 +112,7 @@ async function verFicha(id) {
       return tabla([
         { titulo: "Venta", celda: (v) => v.comprobante },
         { titulo: "Fecha", celda: (v) => fechaHora(v.fecha) },
-        { titulo: "Pago", celda: (v) => (v.metodo_pago === "cuenta_corriente" ? "Cuenta corriente" : v.metodo_pago) },
+        { titulo: "Pago", celda: (v) => MEDIOS_PAGO[v.metodo_pago] },
         { titulo: "Total", celda: (v) => dinero(v.total), numero: true },
         { titulo: "Estado", celda: (v) => insignia(v.estado) },
       ], data, { vacio: "Todavía no tiene ventas." });
@@ -175,7 +174,7 @@ function registrarCobro(c, cuenta, dialogo) {
     intro: `Saldo actual: ${dinero(cuenta.saldo)}. El cobro se aplica a las ventas pendientes más antiguas; lo que sobre queda a favor del cliente.`,
     campos: [
       { nombre: "importe", etiqueta: "Importe", requerido: true, atributos: { inputmode: "decimal" } },
-      { nombre: "metodo_pago", etiqueta: "Medio de pago", tipo: "select", opciones: PAGOS, valor: "efectivo" },
+      { nombre: "metodo_pago", etiqueta: "Medio de pago", tipo: "select", opciones: PAGOS_AL_CONTADO, valor: "efectivo" },
       { nombre: "referencia", etiqueta: "Referencia (opcional)", ayuda: "N.º de transferencia, cheque, etc.", atributos: { maxlength: 80 } },
       { nombre: "notas", etiqueta: "Notas (opcional)", atributos: { maxlength: 500 } },
     ],

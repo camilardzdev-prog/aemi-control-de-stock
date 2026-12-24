@@ -23,6 +23,8 @@ test("errorImporte: formato, negativos y obligatorio con mensajes claros", () =>
   assert.equal(errorImporte("  ", { obligatorio: true }), "Obligatorio.");
   assert.match(errorImporte("1e3"), /Importe inválido/); // igual que el servidor
   assert.match(errorImporte("10,999"), /Importe inválido/);
+  assert.match(errorImporte("1.500"), /escribí 1500, sin el punto/); // miles sin decimales
+  assert.match(errorImporte("1.250.000"), /escribí 1250000, sin el punto/);
   assert.equal(errorImporte("-5"), "No puede ser negativo.");
   assert.equal(errorImporte("-5", { permitirNegativo: true }), null);
 });

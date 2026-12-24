@@ -15,7 +15,7 @@ try {
   page.setDefaultTimeout(8000);
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
-  page.on("dialog", (d) => d.dismiss());
+  page.on("dialog", (d) => (d.type() === "beforeunload" ? d.accept() : d.dismiss()));
 
   // Sin redirección abierta: el navegador lee "/<tab>/sitio" como "//sitio".
   await page.goto("/login?siguiente=/%09/sitio-externo.example");

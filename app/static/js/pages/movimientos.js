@@ -43,6 +43,7 @@ const envio = crearEnvio({
   boton: document.getElementById("registrar"),
   cajaError: errorMov,
   describir: (data) => `La carga anterior (${data.movimientos.length} producto/s)`,
+  hayCarga: () => items.size > 0,
   vaciar: () => { items.clear(); vistaItems.vaciar(); form.motivo.value = ""; },
   alRegistrar: (data) => {
     if (data) aviso(`Movimiento registrado (${data.movimientos.length} producto/s).`);
