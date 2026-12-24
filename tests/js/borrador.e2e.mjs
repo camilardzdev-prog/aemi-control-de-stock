@@ -134,7 +134,7 @@ try {
   // otraPersona cierra la sesión del administrador en todos lados: va después de los demás.
   const juntos = Promise.allSettled([ventaCompleta, ventaQuePudoLlegar, compraYPedido].map((f) => f()));
   const fallas = [...await juntos, ...await Promise.allSettled([otraPersona()])].filter((r) => r.status === "rejected");
-  assert.equal(fallas.length, 0, fallas.map((f) => f.reason.stack).join("\n\n"));
+  assert.equal(fallas.length, 0, [...fallas.map((f) => f.reason.stack), ...errores].join("\n\n"));
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

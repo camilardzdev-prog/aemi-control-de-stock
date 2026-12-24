@@ -7,7 +7,7 @@ import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, mostrarErrores, numero, paginacion, PAGOS_AL_CONTADO, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
-import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, conCantidadInvalida, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -32,23 +32,25 @@ const cotizador = crearCotizador({
   alCambiar: pintarTotal,
 });
 
-const subtotalDe = (f) => (f.subtotal ? dinero(f.subtotal) : "…");
+const subtotalDe = (f) => (f.errorCantidad ? "—" : f.subtotal ? dinero(f.subtotal) : "…");
 
 function precioDe(f) {
   return [f.precio ? dinero(f.precio) : "…", f.origen === "lista" ? h("small", { text: `lista, desde ${f.escala} u.` }) : null,
-    f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null].filter(Boolean);
+    f.precio && Number(f.precio) === 0 ? h("small", { class: "aviso-precio", text: "Precio $ 0: se entrega sin cargo." }) : null,
+    !f.errorCantidad && f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null].filter(Boolean);
 }
 
 function pintarTotal() {
   const cotizacion = cotizador.estado();
+  const cantidadMal = conCantidadInvalida(items);
   const error = document.getElementById("error-cotizacion");
   error.replaceChildren(...(cotizacion.error ? [`No se pudo cotizar: ${cotizacion.error} `,
     h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizador.ahora })] : []));
   error.hidden = !cotizacion.error;
   document.getElementById("subtotal").textContent = cotizacion.vigente ? dinero(cotizacion.subtotal)
     : cotizacion.error || items.size ? "—" : dinero("0");
-  resumirCarga(items.size, items.size > 0 && !cotizacion.vigente && !cotizacion.error);
-  document.getElementById("guardar-pedido").disabled = envio.bloqueado() || !items.size || (!cotizacion.vigente && !cotizacion.error);
+  resumirCarga(items.size, items.size > 0 && !cantidadMal && !cotizacion.vigente && !cotizacion.error);
+  document.getElementById("guardar-pedido").disabled = envio.bloqueado() || !items.size || (!cantidadMal && !cotizacion.vigente && !cotizacion.error);
 }
 
 function prepararAlta() {
@@ -96,6 +98,8 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const cotizacion = cotizador.estado();
   if (envio.bloqueado() || !items.size) return;
+  const cantidadMal = conCantidadInvalida(items);
+  if (cantidadMal) { document.getElementById(`cantidad-${cantidadMal.variante.id}`).focus(); return; }
   if (cotizacion.error) { document.querySelector("#error-cotizacion button").focus(); return; }
   if (!cotizacion.vigente) return;
   const cuerpo = {

@@ -29,6 +29,24 @@ export function errorImporte(texto, { obligatorio = false, permitirNegativo = fa
   return null;
 }
 
+const CANTIDAD_MAXIMA = 1_000_000_000; // MAX_STOCK en app/schemas/catalogo.py
+
+/**
+ * Valida una cantidad de unidades escrita por el usuario: null si es válida o el mensaje a
+ * mostrar. Nunca se corrige sola: "0", "-2" o "2,5" no son una cantidad que alguien quiso cargar.
+ */
+export function errorCantidad(texto, { minimo = 1 } = {}) {
+  const limpio = String(texto ?? "").trim();
+  if (limpio === "") return "Escribí la cantidad.";
+  if (/^\d+$/.test(limpio)) {
+    if (Number(limpio) < minimo) return `Tiene que ser ${minimo} o más.`;
+    return Number(limpio) > CANTIDAD_MAXIMA ? "Es demasiado grande." : null;
+  }
+  if (/^-\s*\d/.test(limpio)) return "No puede ser negativa.";
+  if (/^\d{1,3}(\.\d{3})+$/.test(limpio)) return `Escribí ${limpio.replaceAll(".", "")}, sin el punto de los miles.`;
+  return /^\d*[.,]\d*$/.test(limpio) ? "Tiene que ser un número entero, sin decimales." : "Tiene que ser un número entero.";
+}
+
 /** "1.500,50" / "1500.50" / "1500,5" / "1500" -> 150050n. Devuelve null si es inválido. */
 export function aCentavos(texto) {
   if (texto === null || texto === undefined) return null;

@@ -6,7 +6,7 @@ import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_M
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { agregarAlCarrito, avisarReservas, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
+import { agregarAlCarrito, avisarReservas, borradorDeCarga, celdaProducto, celdaSubtotal, conCantidadInvalida, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -25,6 +25,7 @@ function cargarProveedores() {
 
 // ------------------------------------------------------------------ registro
 const lineaCompra = (f) => lineaCentavos(f.costo, f.cantidad) ?? 0n;
+const subtotalDe = (f) => (f.errorCantidad ? "—" : dinero(lineaCompra(f)));
 const totalCentavos = () => sumarCentavos([...items.values()].map(lineaCompra));
 
 let pendiente = null; // dónde está lo que falta corregir para poder registrar
@@ -32,16 +33,17 @@ let pendiente = null; // dónde está lo que falta corregir para poder registrar
 function actualizarTotal() {
   const total = totalCentavos();
   for (const f of items.values()) {
-    vistaItems.fila(f.variante.id)?.querySelector(".subtotal-linea").replaceChildren(dinero(lineaCompra(f)));
+    vistaItems.fila(f.variante.id)?.querySelector(".subtotal-linea").replaceChildren(subtotalDe(f));
   }
-  const excedido = excedeMaximo(total);
+  const cantidadMal = conCantidadInvalida(items);
+  const excedido = !cantidadMal && excedeMaximo(total);
   const sinCosto = [...items.values()].find((f) => errorImporte(f.costo, { obligatorio: true }));
   const errorTotal = document.getElementById("error-total");
   errorTotal.textContent = excedido ? MENSAJE_MAXIMO : "";
   errorTotal.hidden = !excedido;
-  document.getElementById("total").textContent = excedido ? "—" : dinero(total);
+  document.getElementById("total").textContent = excedido || cantidadMal ? "—" : dinero(total);
   resumirCarga(items.size);
-  pendiente = excedido ? "#items .cantidad" : sinCosto ? `#costo-${sinCosto.variante.id}` : null;
+  pendiente = cantidadMal ? `#cantidad-${cantidadMal.variante.id}` : excedido ? "#items .cantidad" : sinCosto ? `#costo-${sinCosto.variante.id}` : null;
   document.getElementById("registrar").disabled = envio.bloqueado() || !items.size;
 }
 
@@ -65,7 +67,7 @@ function prepararItems() {
     { titulo: "Producto", celda: celdaProducto },
     { titulo: "Cantidad", celda: (f) => controlCantidad(f, f.producto.nombre, actualizarTotal), numero: true },
     { titulo: "Costo por unidad", celda: campoCosto, numero: true },
-    { titulo: "Subtotal", celda: (f) => celdaSubtotal(dinero(lineaCompra(f))), numero: true },
+    { titulo: "Subtotal", celda: (f) => celdaSubtotal(subtotalDe(f)), numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`, onclick: () => { items.delete(f.variante.id); vistaItems.quitar(f.variante.id); actualizarTotal(); } }) },
   ], { clave: (f) => f.variante.id, vacio: "Buscá los productos que llegaron." });
   actualizarTotal();

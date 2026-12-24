@@ -5,7 +5,7 @@ import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { categorias } from "../core/cache.js";
 import { cargador, cargarOpciones } from "../core/carga.js";
 import { conIntencion } from "../core/intenciones.js";
-import { aviso, esperar, ocupado } from "../core/ui.js";
+import { aviso, confirmarSinCargo, esperar, ocupado } from "../core/ui.js";
 
 // "1.500,50" -> "1500.50" exacto; si no es un importe válido se envía tal cual y el servidor lo informa.
 const importeTexto = (texto) => {
@@ -207,7 +207,7 @@ function camposPrecio(v, conCosto) {
 }
 
 // Valida precios en el navegador (formato y máximo) antes de enviar.
-function validarPrecios(datos) {
+function validarPrecios(datos, anterior) {
   const campos = {};
   for (const k of ["precio_compra", "precio_venta"]) {
     if (k in datos) {
@@ -216,6 +216,10 @@ function validarPrecios(datos) {
     }
   }
   if (Object.keys(campos).length) throw Object.assign(new ErrorApi(422, { message: "Revisá los precios.", details: { campos } }));
+  if (aCentavos(datos.precio_venta) === 0n && datos.precio_venta !== anterior && !confirmarSinCargo([datos.sku])) {
+    const mensaje = "Escribí el precio de venta.";
+    throw new ErrorApi(422, { message: "No se guardó.", details: { campos: { precio_venta: [mensaje] } } });
+  }
 }
 
 function editarVariante(p, v) {
@@ -230,7 +234,7 @@ function editarVariante(p, v) {
       { nombre: "activo", etiqueta: "Variante activa (si no, deja de ofrecerse para vender)", tipo: "checkbox", valor: v.activo },
     ],
     alGuardar: async (datos, claveIdem) => {
-      validarPrecios(datos);
+      validarPrecios(datos, v.precio_venta.replace(".", ","));
       const nuevo = {
         sku: datos.sku,
         codigo_barras: datos.codigo_barras || null,
@@ -402,6 +406,11 @@ form.addEventListener("submit", async (evento) => {
   const invalidos = precios.filter((input) => !validarPrecio(input));
   if (invalidos.length) {
     invalidos[0].focus(); // el aviso ya está junto al campo; no se envía nada
+    return;
+  }
+  const sinCargo = precios.filter((i) => i.name === "precio_venta" && aCentavos(i.value) === 0n);
+  if (sinCargo.length && !confirmarSinCargo(sinCargo.map((i) => i.closest("fieldset").querySelector("[name=sku]").value))) {
+    sinCargo[0].focus();
     return;
   }
   const boton = form.querySelector("[type=submit]");

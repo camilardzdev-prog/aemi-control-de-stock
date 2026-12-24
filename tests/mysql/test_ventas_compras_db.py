@@ -165,6 +165,23 @@ def test_cliente_no_impone_precios_ni_totales(admin, extra, campo):
     assert r.status_code == 422
 
 
+@pytest.mark.parametrize("cantidad", [0, -1, 2.5, "3", True, None])
+def test_cantidades_que_no_se_registran(admin, engine_directo, cantidad):
+    antes = _stock(engine_directo, "VEN-C")
+    item = {"variante_id": V["VEN-C"], "cantidad": cantidad}
+    compra = {"proveedor_id": 1, "items": [{**item, "costo_unitario": "1.00"}]}
+    for ruta, cuerpo in (
+        ("ventas", {"items": [item], "metodo_pago": "efectivo"}),
+        ("ventas/cotizar", {"items": [item]}),
+        ("pedidos", {"items": [item]}),
+        ("compras", compra),
+    ):
+        r = admin.post(f"/api/v1/{ruta}", cuerpo)
+        assert r.status_code == 422, (ruta, r.get_json())
+        assert "cantidad" in r.get_json()["error"]["details"]["campos"]["items"]["0"], ruta
+    assert _stock(engine_directo, "VEN-C") == antes
+
+
 def test_descuento_mayor_al_subtotal(admin):
     r = _vender(admin, [{"variante_id": V["VEN-C"], "cantidad": 1}], descuento="300.01")
     assert r.status_code == 422 and "descuento" in r.get_json()["error"]["details"]["campos"]

@@ -6,6 +6,7 @@
 // - itemDe: arma el ítem que se envía (el servidor recalcula y valida todo).
 import { api, esCancelado } from "./api.js";
 import { leerCampos, ponerCampos } from "./borrador.js";
+import { errorCantidad } from "./decimal.js";
 import { atributosTexto, h } from "./formato.js";
 import { icono } from "./iconos.js";
 import { aviso, esperar } from "./ui.js";
@@ -44,6 +45,33 @@ export function itemDe(fila) {
     : { variante_id: fila.variante.id, cantidad: fila.cantidad };
 }
 
+/** Primera fila con una cantidad que no se puede registrar (o undefined). */
+export const conCantidadInvalida = (items) => [...items.values()].find((f) => f.errorCantidad);
+
+/**
+ * Campo de cantidad de una fila. Si lo escrito no sirve, lo deja a la vista con el motivo y
+ * marca la fila (errorCantidad, escrito) hasta que se corrija. alEscribir(n) recibe solo
+ * cantidades válidas; alCambiar se llama siempre.
+ */
+export function campoCantidad(fila, nombre, { valor, alEscribir, alCambiar, clase = "cantidad" }) {
+  const id = `cantidad-${fila.variante.id}`;
+  const error = h("p", { class: "campo-error", id: `${id}-error`, hidden: true });
+  // De texto: un campo numérico oculta lo que no entiende ("2,5" o "-") y no se podría explicar.
+  const entrada = h("input", { id, type: "text", inputmode: "numeric", autocomplete: "off", class: clase, value: fila.escrito ?? valor,
+    "aria-label": `Cantidad de ${nombre}`, "aria-describedby": `${id}-error` });
+  const revisar = () => {
+    fila.errorCantidad = errorCantidad(entrada.value);
+    fila.escrito = fila.errorCantidad ? entrada.value : null;
+    error.textContent = fila.errorCantidad || "";
+    error.hidden = !fila.errorCantidad;
+    entrada.toggleAttribute("aria-invalid", Boolean(fila.errorCantidad));
+    if (!fila.errorCantidad) alEscribir(Number(entrada.value));
+  };
+  if (fila.escrito != null) revisar();
+  entrada.addEventListener("input", () => { revisar(); alCambiar(); });
+  return { entrada, error, revisar };
+}
+
 /**
  * Control de cantidad para una fila {variante, presentacion, cantidadPresentacion, cantidad}.
  * Si la variante no tiene presentaciones, se ve solo el número (unidades).
@@ -53,8 +81,6 @@ export function itemDe(fila) {
  * bultos en unidades. La unidad solo cambia si alguien la elige.
  */
 export function controlCantidad(fila, nombre, alCambiar) {
-  const entrada = h("input", { type: "number", min: 1, step: 1, inputmode: "numeric", class: "cantidad",
-    value: fila.presentacion ? fila.cantidadPresentacion : fila.cantidad, "aria-label": `Cantidad de ${nombre}` });
   const unidad = h("select", { class: "unidad", "aria-label": `Unidad de ${nombre}`, hidden: !fila.presentacion }, h("option", { value: "", text: "Unidades" }));
   const equivalencia = h("span", { class: "ayuda equivalencia", "aria-live": "polite" });
   const fallo = h("span", { class: "ayuda", role: "status", hidden: true });
@@ -64,10 +90,8 @@ export function controlCantidad(fila, nombre, alCambiar) {
     opciones.set(String(p.id), p);
     unidad.append(h("option", { value: p.id, text: `${p.nombre} (x${p.factor})` }));
   };
-  const cantidadEscrita = () => Math.max(1, Math.trunc(Number(entrada.value)) || 1);
 
-  const aplicar = () => {
-    const n = cantidadEscrita();
+  const aplicar = (n) => {
     const elegida = opciones.get(unidad.value) || null;
     fila.presentacion = elegida;
     if (elegida) {
@@ -79,7 +103,6 @@ export function controlCantidad(fila, nombre, alCambiar) {
       fila.cantidad = n;
       equivalencia.textContent = "";
     }
-    alCambiar();
   };
 
   async function cargarBultos() {
@@ -101,11 +124,14 @@ export function controlCantidad(fila, nombre, alCambiar) {
   }
   cargarBultos();
 
-  entrada.addEventListener("input", aplicar);
-  // Al salir del campo se ve la cantidad que realmente se va a enviar (vacío o 2,7 -> entero).
-  entrada.addEventListener("change", () => { entrada.value = cantidadEscrita(); });
-  unidad.addEventListener("change", aplicar);
-  return h("div", { class: "cantidad-presentacion" }, entrada, unidad, equivalencia, fallo);
+  const { entrada, error, revisar } = campoCantidad(fila, nombre, {
+    valor: fila.presentacion ? fila.cantidadPresentacion : fila.cantidad, alEscribir: aplicar, alCambiar: () => cambio() });
+  function cambio() {
+    if (fila.errorCantidad) equivalencia.textContent = "";
+    alCambiar();
+  }
+  unidad.addEventListener("change", () => { fila.presentacion = opciones.get(unidad.value) || null; revisar(); cambio(); });
+  return h("div", { class: "cantidad-presentacion" }, entrada, unidad, equivalencia, fallo, error);
 }
 
 /**
@@ -164,7 +190,8 @@ export function selectorCliente(contenedor, { alCambiar = () => {}, etiqueta = "
 /**
  * Suma un producto al carrito (Map variante_id -> fila). Si el buscador encontró el código
  * de un bulto (variante.presentacion_escaneada), se carga ese bulto; si la fila ya existe,
- * se suma un bulto o una unidad según cómo se esté cargando. Devuelve la fila.
+ * se suma un bulto o una unidad según cómo se esté cargando. Devuelve la fila. A una cantidad
+ * por corregir no se le suma nada: no se sabe cuánto había.
  */
 export function agregarAlCarrito(carrito, variante, producto, extra = {}) {
   const bulto = variante.presentacion_escaneada || null;
@@ -175,6 +202,10 @@ export function agregarAlCarrito(carrito, variante, producto, extra = {}) {
       : { variante, producto, presentacion: null, cantidadPresentacion: null, cantidad: 1, ...extra };
     carrito.set(variante.id, nueva);
     return nueva;
+  }
+  if (fila.errorCantidad) {
+    aviso(`Corregí la cantidad de ${producto.nombre} antes de agregar más.`, "error");
+    return fila;
   }
   if (fila.presentacion && (!bulto || bulto.id === fila.presentacion.id)) {
     fila.cantidadPresentacion += 1;
@@ -232,7 +263,7 @@ export function borradorDeCarga({ nombre, revisar, items, form, vista, clientes 
       campos: leerCampos(form),
       cliente: clientes()?.cliente()?.id ?? null,
       items: [...items.values()].map((f) => ({ variante_id: f.variante.id, presentacion_id: f.presentacion?.id, factor: f.presentacion?.factor,
-        cantidad: f.cantidad, cantidadPresentacion: f.cantidadPresentacion, ...Object.fromEntries(extra.map((k) => [k, f[k]])) })),
+        cantidad: f.cantidad, cantidadPresentacion: f.cantidadPresentacion, escrito: f.escrito, ...Object.fromEntries(extra.map((k) => [k, f[k]])) })),
     }),
     async poner(guardado) {
       const [variantes, cliente] = await Promise.all([variantesPorId(guardado.items.map((i) => i.variante_id)),

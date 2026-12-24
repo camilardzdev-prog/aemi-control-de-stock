@@ -29,6 +29,11 @@ Formato basado en *Keep a Changelog*; versionado semántico.
   de nuevo en la misma pestaña se recupera, con los precios y el stock actualizados. Si la operación
   pudo haberse registrado, no se repite. Se borra al confirmarla, descartarla, cerrar sesión o
   ingresar con otra cuenta.
+- Una cantidad vacía, en cero, negativa o con decimales ya no se cambia sola por otra: queda como se
+  escribió, con el motivo, y no se puede confirmar hasta corregirla.
+- Guardar un precio de venta en $ 0 pide confirmación, y al vender ese producto la fila avisa que se
+  entrega sin cargo.
+- En Movimientos, el código de un bulto suma todas sus unidades en lugar de una.
 - Recargar o cerrar la página con una venta, un pedido, una compra o un movimiento a medio cargar
   pide confirmación.
 - Al quitar una variante de un producto nuevo, los errores quedan en la variante que corresponde.

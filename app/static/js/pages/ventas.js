@@ -4,7 +4,7 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { cerrarIntencion, claveDe, crearEnvio, mensajeDeError, yaRegistrada } from "../core/intenciones.js";
-import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, conCantidadInvalida, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -40,11 +40,12 @@ function contenidoPrecio(f) {
   return [
     dinero(f.precio ?? f.variante.precio_venta),
     f.origen === "lista" ? h("small", { text: `lista, desde ${f.escala} u.` }) : null,
-    f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null,
+    Number(f.precio ?? f.variante.precio_venta) === 0 ? h("small", { class: "aviso-precio", text: "Precio $ 0: se entrega sin cargo." }) : null,
+    !f.errorCantidad && f.disponible !== undefined && f.cantidad > f.disponible ? h("small", { class: "campo-error", text: `disponible: ${f.disponible}` }) : null,
   ].filter(Boolean);
 }
 
-const subtotalDe = (f) => dinero(f.subtotal ?? estimadoLinea(f));
+const subtotalDe = (f) => (f.errorCantidad ? "—" : dinero(f.subtotal ?? estimadoLinea(f)));
 
 function pintarPrecio(f) {
   const fila = vistaCarrito.fila(f.variante.id);
@@ -94,17 +95,18 @@ let descuentoRechazado = null; // {valor, mensaje} del último rechazo del servi
 
 function actualizarTotal() {
   const cotizacion = cotizador.estado();
+  const cantidadMal = conCantidadInvalida(carrito);
   const { subtotal, descuento, total } = totalEstimado();
   const errorDescuento = form.querySelector('[data-error="descuento"]');
   const mensajeDescuento = errorImporte(form.descuento.value)
-    || (carrito.size && descuento > subtotal ? "No puede superar el subtotal." : null);
+    || (carrito.size && !cantidadMal && descuento > subtotal ? "No puede superar el subtotal." : null);
   const avisoDescuento = mensajeDescuento || (descuentoRechazado?.valor === form.descuento.value ? descuentoRechazado.mensaje : "");
   errorDescuento.textContent = avisoDescuento;
   errorDescuento.hidden = !avisoDescuento;
   form.descuento.toggleAttribute("aria-invalid", Boolean(avisoDescuento));
   // El servidor rechaza una venta cuyo subtotal pase el máximo: se avisa antes de enviarla.
   const errorTotal = document.getElementById("error-total");
-  const excedido = excedeMaximo(subtotal);
+  const excedido = !cantidadMal && excedeMaximo(subtotal);
   const sinCliente = form.metodo_pago.value === "cuenta_corriente" && !selectorDeCliente?.cliente();
   const mensaje = excedido ? `${MENSAJE_MAXIMO} Reducí cantidades o dividí la venta.`
     : cotizacion.error ? `No se pudo calcular el precio: ${cotizacion.error}`
@@ -112,9 +114,9 @@ function actualizarTotal() {
   errorTotal.replaceChildren(mensaje, ...(cotizacion.error && !excedido
     ? [" ", h("button", { type: "button", class: "boton-enlace", text: "Reintentar", onclick: cotizador.ahora })] : []));
   errorTotal.hidden = !mensaje;
-  resumirCarga(carrito.size, carrito.size > 0 && !cotizacion.vigente && !cotizacion.error);
-  document.getElementById("total").textContent = excedido ? "—" : dinero(total > 0n ? total : 0n);
-  pendiente = excedido ? "#carrito .cantidad" : cotizacion.error ? "#error-total button"
+  resumirCarga(carrito.size, carrito.size > 0 && !cantidadMal && !cotizacion.vigente && !cotizacion.error);
+  document.getElementById("total").textContent = excedido || cantidadMal ? "—" : dinero(total > 0n ? total : 0n);
+  pendiente = cantidadMal ? `#cantidad-${cantidadMal.variante.id}` : excedido ? "#carrito .cantidad" : cotizacion.error ? "#error-total button"
     : sinCliente ? "#cliente-venta input" : mensajeDescuento ? "#v-descuento" : null;
   document.getElementById("confirmar").disabled = envio.bloqueado() || !carrito.size || (!pendiente && !cotizacion.vigente);
 }

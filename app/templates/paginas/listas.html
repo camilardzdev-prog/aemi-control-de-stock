@@ -20,7 +20,7 @@
     <form id="form-escala" novalidate hidden>
       <p class="ayuda" id="escala-variante"></p>
       <div class="fila-form">
-        <div class="campo"><label for="e-minima">Desde (unidades)</label><input id="e-minima" name="cantidad_minima" type="number" min="1" step="1" value="1" required><p class="campo-error" data-error="cantidad_minima" hidden></p></div>
+        <div class="campo"><label for="e-minima">Desde (unidades)</label><input id="e-minima" name="cantidad_minima" inputmode="numeric" autocomplete="off" value="1" required><p class="campo-error" data-error="cantidad_minima" hidden></p></div>
         <div class="campo"><label for="e-precio">Precio por unidad</label><input id="e-precio" name="precio" inputmode="decimal" required><p class="campo-error" data-error="precio" hidden></p></div>
       </div>
       <div class="acciones"><button type="submit" class="boton boton-primario"><span class="boton-texto">Guardar escala</span></button></div>

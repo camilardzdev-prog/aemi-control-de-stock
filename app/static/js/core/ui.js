@@ -34,6 +34,10 @@ export function ocupado(boton, estado, texto = "Procesando…") {
   boton.setAttribute("aria-busy", String(estado));
 }
 
+/** Un precio de venta en cero puede ser una bonificación o un error: se pregunta antes de guardar. */
+export const confirmarSinCargo = (skus) => confirm(
+  `Precio de venta $ 0 en ${skus.join(", ")}: se va a entregar sin cobrar. ¿Guardar igual?`);
+
 /**
  * Espera a que el usuario deje de tipear: ejecuta fn una sola vez, `ms` después del último
  * llamado. `.ahora()` la ejecuta ya (Enter) y `.cancelar()` la descarta.

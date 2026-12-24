@@ -40,7 +40,7 @@ fieldset.variante {
   gap: var(--espacio-3);
 }
 
-.tabla input[type="number"],
+.tabla input.cantidad,
 .tabla input.importe,
 .tabla select {
   min-height: 38px;
@@ -52,7 +52,7 @@ fieldset.variante {
   font: inherit;
 }
 
-.tabla input[type="number"] {
+.tabla input.cantidad {
   width: 84px;
   text-align: right;
 }

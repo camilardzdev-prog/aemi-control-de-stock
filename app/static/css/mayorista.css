@@ -140,6 +140,10 @@
   color: var(--color-texto-suave);
 }
 
+.precio-linea .aviso-precio {
+  color: var(--color-alerta);
+}
+
 .subtotal-linea {
   font-weight: 600;
 }
@@ -288,7 +292,7 @@
   .grafico-serie,
   .grafico-datos summary,
   .tarjeta-titulo > a,
-  .tabla input[type="number"],
+  .tabla input.cantidad,
   .tabla input.importe,
   .tabla select {
     min-height: 44px;

@@ -4,7 +4,7 @@
 // - una respuesta vieja que llega tarde se descarta;
 // - si falla, queda el error a la vista y se puede reintentar.
 import { api, esCancelado } from "./api.js";
-import { itemDe } from "./mayorista.js";
+import { conCantidadInvalida, itemDe } from "./mayorista.js";
 import { esperar } from "./ui.js";
 
 const PENDIENTE = Object.freeze({ subtotal: null, vigente: false, error: null });
@@ -22,7 +22,7 @@ export function crearCotizador({ items, cliente, alLinea, alCambiar }) {
   async function consultar() {
     descartar();
     alCambiar();
-    if (!items.size) return;
+    if (!items.size || conCantidadInvalida(items)) return;
     const controlador = new AbortController();
     enCurso = controlador;
     try {
@@ -64,7 +64,7 @@ export function crearCotizador({ items, cliente, alLinea, alCambiar }) {
         alLinea(fila);
       }
       alCambiar();
-      if (items.size) programar();
+      if (items.size && !conCantidadInvalida(items)) programar();
     },
   };
 }

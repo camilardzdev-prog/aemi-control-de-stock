@@ -2,7 +2,7 @@ import { api } from "../core/api.js";
 import { atributosTexto, consulta, fechaHora, h, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { avisarReservas, borradorDeCarga } from "../core/mayorista.js";
+import { agregarAlCarrito, avisarReservas, borradorDeCarga, campoCantidad, conCantidadInvalida } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -24,10 +24,14 @@ const errorMov = document.getElementById("error-mov");
 
 // Los ítems se actualizan de a una fila (ver tablaViva en core/formato.js).
 let vistaItems = null;
+function celdaCantidad(f) {
+  const { entrada, error } = campoCantidad(f, f.producto.nombre, { valor: f.cantidad, alEscribir: (n) => { f.cantidad = n; }, alCambiar: () => {} });
+  return h("div", {}, entrada, error);
+}
 function prepararItems() {
   vistaItems = tablaViva(document.getElementById("items"), [
     { titulo: "Producto", celda: (f) => h("span", {}, f.producto.nombre, h("br"), h("span", { class: "ayuda", text: [f.variante.sku, atributosTexto(f.variante.atributos), `stock ${f.variante.stock_actual}`].filter(Boolean).join(" · ") })) },
-    { titulo: "Cantidad", celda: (f) => h("input", { type: "number", min: 1, value: f.cantidad, "aria-label": `Cantidad de ${f.producto.nombre}`, oninput: (e) => { f.cantidad = Math.max(1, Math.trunc(Number(e.target.value)) || 1); } }), numero: true },
+    { titulo: "Cantidad", celda: celdaCantidad, numero: true },
     { titulo: "", celda: (f) => h("button", { type: "button", class: "boton-icono", text: "✕", "aria-label": `Quitar ${f.producto.nombre}`, onclick: () => { items.delete(f.variante.id); vistaItems.quitar(f.variante.id); actualizarBoton(); } }) },
   ], { clave: (f) => f.variante.id, vacio: "Buscá los productos del movimiento." });
   actualizarBoton();
@@ -61,6 +65,8 @@ const envio = crearEnvio({
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (envio.bloqueado() || !items.size) return;
+  const cantidadMal = conCantidadInvalida(items);
+  if (cantidadMal) { document.getElementById(`cantidad-${cantidadMal.variante.id}`).focus(); return; }
   const cuerpo = { tipo: form.tipo.value, motivo: form.motivo.value.trim(), items: [...items.values()].map((f) => ({ variante_id: f.variante.id, cantidad: f.cantidad })) };
   envio.enviar((clave) => api("POST", "/api/v1/movimientos", { cuerpo, clave }));
 });
@@ -92,16 +98,9 @@ if (permitidos.length) {
   for (const [valor, texto] of permitidos) form.tipo.append(h("option", { value: valor, text: texto }));
   selectorVariantes(document.getElementById("buscador"), (variante, producto) => {
     if (envio.enviando()) return;
-    const actual = items.get(variante.id);
-    if (actual) {
-      actual.cantidad += 1;
-      const entrada = vistaItems.fila(variante.id)?.querySelector("input");
-      if (entrada) entrada.value = actual.cantidad;
-    } else {
-      const fila = { variante, producto, cantidad: 1 };
-      items.set(variante.id, fila);
-      vistaItems.poner(fila);
-    }
+    // Se registra siempre en unidades: el código de un bulto suma las que trae.
+    const fila = agregarAlCarrito(items, variante, producto);
+    vistaItems.poner(Object.assign(fila, { presentacion: null, cantidadPresentacion: null }));
     actualizarBoton();
   });
   prepararItems();

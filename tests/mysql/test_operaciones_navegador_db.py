@@ -6,7 +6,7 @@ from __future__ import annotations
 from tests.mysql.test_interfaz_db import correr_guiones, preparar_negocio
 from tests.mysql.test_navegador_db import pytestmark  # noqa: F401
 
-GUIONES = ("borrador",)
+GUIONES = ("borrador", "cantidades")
 
 
 def test_operaciones(url_base_temporal, entorno_limpio, monkeypatch, secret_fuerte):

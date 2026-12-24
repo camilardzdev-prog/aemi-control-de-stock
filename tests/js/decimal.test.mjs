@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aCentavos, aTexto, errorImporte, excedeMaximo, IMPORTE_MAXIMO_CENTAVOS, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos,
+  aCentavos, aTexto, errorCantidad, errorImporte, excedeMaximo, IMPORTE_MAXIMO_CENTAVOS, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos,
 } from "../../app/static/js/core/decimal.js";
 
 test("el tope coincide con el del servidor y se avisa al superarlo", () => {
@@ -64,4 +64,16 @@ test("convierte a texto con signo y ceros", () => {
   assert.equal(aTexto(5n), "0.05");
   assert.equal(aTexto(-1n), "-0.01");
   assert.equal(aTexto(0n), "0.00");
+});
+
+test("errorCantidad: nunca corrige sola lo escrito", () => {
+  for (const bien of ["1", " 12 ", "007", "1000000000"]) assert.equal(errorCantidad(bien), null, bien);
+  assert.equal(errorCantidad("0", { minimo: 0 }), null);
+  assert.equal(errorCantidad("0"), "Tiene que ser 1 o más.");
+  assert.equal(errorCantidad(""), "Escribí la cantidad.");
+  assert.equal(errorCantidad("-2"), "No puede ser negativa.");
+  assert.equal(errorCantidad("1.500"), "Escribí 1500, sin el punto de los miles.");
+  for (const decimal of ["2,5", "2.5", "1,", ",5"]) assert.match(errorCantidad(decimal), /sin decimales/, decimal);
+  for (const otro of ["1e3", "abc", "-", "1 000"]) assert.equal(errorCantidad(otro), "Tiene que ser un número entero.", otro);
+  assert.equal(errorCantidad("1000000001"), "Es demasiado grande.");
 });

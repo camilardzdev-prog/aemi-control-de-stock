@@ -101,6 +101,13 @@ export function abrirFormulario({ titulo, campos, textoBoton = "Guardar", intro,
     evento.preventDefault();
     if (form.inert || boton.disabled) return;
     errorGeneral.hidden = true;
+    // Lo que un campo numérico no entiende llega vacío: se avisa en vez de guardar otro valor.
+    const ilegibles = campos.filter((c) => c.tipo === "number" && form.elements.namedItem(c.nombre)?.validity.badInput);
+    if (ilegibles.length) {
+      mostrarErrores(form, { campos: Object.fromEntries(ilegibles.map((c) => [c.nombre, ["Escribí un número entero."]])) });
+      form.elements.namedItem(ilegibles[0].nombre).focus();
+      return;
+    }
     const datos = leer(form, campos);
     form.inert = true; // lo que se guarda es lo que se ve
     ocupado(boton, true, "Guardando…");

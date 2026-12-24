@@ -1,11 +1,11 @@
 // Listas de precios y escalas por cantidad (permiso precios.editar).
 import { api, nuevaClave } from "../core/api.js";
 import { cargador } from "../core/carga.js";
-import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
+import { aCentavos, aTexto, errorCantidad, errorImporte } from "../core/decimal.js";
 import { abrirFormulario } from "../core/dialogo.js";
 import { dinero, h, mostrarErrores, numero, tabla } from "../core/formato.js";
 import { selectorVariantes } from "../core/selector.js";
-import { aviso, ocupado } from "../core/ui.js";
+import { aviso, confirmarSinCargo, ocupado } from "../core/ui.js";
 
 const cargarListas = cargador(document.getElementById("listas"));
 const cargarEscalas = cargador(document.getElementById("escalas"));
@@ -99,17 +99,20 @@ selectorVariantes(document.getElementById("buscador"), (variante, producto) => {
 
 formEscala.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const mensaje = errorImporte(formEscala.precio.value, { obligatorio: true });
-  if (mensaje) {
-    mostrarErrores(formEscala, { campos: { precio: [mensaje] } });
-    return;
-  }
+  const campos = {};
+  const precioMal = errorImporte(formEscala.precio.value, { obligatorio: true });
+  const minimaMal = errorCantidad(formEscala.cantidad_minima.value);
+  if (precioMal) campos.precio = [precioMal];
+  if (minimaMal) campos.cantidad_minima = [minimaMal];
+  mostrarErrores(formEscala, { campos });
+  if (precioMal || minimaMal) return;
+  if (aCentavos(formEscala.precio.value) === 0n && !confirmarSinCargo([varianteActual.sku])) return;
   const boton = formEscala.querySelector("[type=submit]");
   ocupado(boton, true, "Guardando…");
   try {
     await api("PUT", `/api/v1/listas-precios/${listaActual.id}/escalas`, { clave: nuevaClave(), cuerpo: {
       variante_id: varianteActual.id,
-      cantidad_minima: Math.max(1, Math.trunc(Number(formEscala.cantidad_minima.value)) || 1),
+      cantidad_minima: Number(formEscala.cantidad_minima.value),
       precio: aTexto(aCentavos(formEscala.precio.value)),
     } });
     mostrarErrores(formEscala, null);
