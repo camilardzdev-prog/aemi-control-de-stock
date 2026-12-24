@@ -1,6 +1,7 @@
-"""Políticas comerciales opcionales de cada negocio. Por defecto no cambian nada.
+"""Políticas comerciales de cada negocio.
 
-- ``descuento_maximo_porcentaje``: tope para quien no tiene ``precios.editar``; ``None``, sin tope.
+- ``descuento_maximo_porcentaje``: tope para quien no tiene ``precios.editar``. Sin definir
+  (``None``) esa persona no puede descontar. El precio de una lista no es un descuento.
 - ``liberar_reservas_vencidas``: devuelve a ``abierto`` los pedidos reservados que vencieron.
 """
 
@@ -48,17 +49,35 @@ def guardar(session: Session, datos: dict, *, actor_id: int) -> dict:
     return nuevo
 
 
-def validar_descuento(session: Session, descuento: Decimal, subtotal: Decimal) -> None:
-    """Lanza 422 si supera el tope configurado (comparación exacta, sin redondear)."""
+def _visible(tope: str) -> str:
+    return format(Decimal(tope).normalize(), "f").replace(".", ",")
+
+
+def ayuda_descuento(session: Session) -> str:
+    """Lo que puede descontar quien no tiene ``precios.editar``, para mostrarlo al vender."""
     tope = obtener(session)["descuento_maximo_porcentaje"]
-    if tope is not None and descuento * 100 > subtotal * Decimal(tope):
-        visible = format(Decimal(tope).normalize(), "f").replace(".", ",")
-        mensaje = f"El descuento máximo permitido es {visible} %."
-        raise ValidacionError(
-            mensaje,
-            details={"campos": {"descuento": [mensaje]}},
-            code="descuento_excedido",
+    if tope is None:
+        return "No disponible: el administrador tiene que definir el máximo en Configuración."
+    if not Decimal(tope):
+        return "Solo el administrador puede aplicar descuentos."
+    return f"Hasta {_visible(tope)} % del subtotal."
+
+
+def validar_descuento(session: Session, descuento: Decimal, subtotal: Decimal) -> None:
+    """Lanza 422 si no hay tope o si lo supera (comparación exacta, sin redondear)."""
+    tope = obtener(session)["descuento_maximo_porcentaje"]
+    if tope is None:
+        codigo = "descuento_sin_definir"
+        mensaje = (
+            "Todavía no podés aplicar descuentos: "
+            "el administrador tiene que definir el descuento máximo en Configuración."
         )
+    elif descuento * 100 > subtotal * Decimal(tope):
+        codigo = "descuento_excedido"
+        mensaje = f"El descuento máximo permitido es {_visible(tope)} %."
+    else:
+        return
+    raise ValidacionError(mensaje, details={"campos": {"descuento": [mensaje]}}, code=codigo)
 
 
 def liberar_reservas_vencidas(session: Session) -> dict:

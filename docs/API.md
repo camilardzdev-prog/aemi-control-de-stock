@@ -89,7 +89,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `GET /api/v1/movimientos/{id}` | `movimientos.ver` | Detalle |
 | `GET /api/v1/stock/conciliacion` | `movimientos.ver` | `ok` y diferencias entre stock y movimientos |
 
-| `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID). 422 `descuento_excedido` si supera el tope configurado |
+| `POST /api/v1/ventas` | `ventas.registrar` | `{items: [{variante_id, cantidad}], metodo_pago, descuento?, cliente_nombre?, total_esperado?}` (Idempotency-Key UUID). 422 `descuento_excedido` si supera el tope configurado y `descuento_sin_definir` si no hay tope (salvo con `precios.editar`) |
 | `GET /api/v1/ventas` | `ventas.ver` | Listado: `estado`, `metodo_pago`, `usuario_id`, `numero`, `q` (cliente), `semanas` (últimas N semanas) o `desde`/`hasta`, `orden` |
 | `GET /api/v1/ventas/{id}` | `ventas.ver` | Detalle (costos y margen solo con `productos.ver_costos`) |
 | `POST /api/v1/ventas/{id}/anular` | `ventas.anular` | `{motivo}` → movimientos compensatorios |
@@ -190,7 +190,7 @@ Todo en la zona horaria del negocio y solo con ventas confirmadas.
 | `GET /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` y `audiencias` (`con_costos` / `sin_costos` según el rol actual) |
 | `PUT /api/v1/configuracion/resumen-diario` | `configuracion.administrar` | `activo`, `destinatarios` (solo emails de usuarios activos) |
 | `GET /api/v1/resumen-diario/vista-previa` | `configuracion.administrar` | `fecha` opcional (AAAA-MM-DD, por defecto ayer): un mensaje por audiencia |
-| `GET` · `PUT /api/v1/configuracion/politicas` | `configuracion.administrar` | `descuento_maximo_porcentaje` (0 a 100 o `null` = sin tope) y `liberar_reservas_vencidas` |
+| `GET` · `PUT /api/v1/configuracion/politicas` | `configuracion.administrar` | `descuento_maximo_porcentaje` (0 a 100 o `null` = sin definir: solo descuenta quien tiene `precios.editar`) y `liberar_reservas_vencidas` |
 | `POST /api/v1/resumen-diario/enviar` | `configuracion.administrar` | `{"fecha"?, "forzar"?}`; sin `forzar`, llega solo a quienes falta (ver «Reintentos de correo») |
 
 | `GET /api/v1/configuracion/negocio` | `configuracion.administrar` | `negocio` (`nombre`, `cuit`, `logo_url`) y `moneda` (`codigo`, `simbolo`, separadores) |

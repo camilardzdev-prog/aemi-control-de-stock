@@ -210,8 +210,14 @@ def instalar(sin_migrar: bool) -> None:
         _fallar("El sistema ya está instalado. No se modificó ningún dato.")
 
     click.echo("3/4 Datos del negocio")
-    preguntas_zona = {"zona_horaria": ("Zona horaria", cfg["APP_TIMEZONE"])}
-    respuestas = _preguntar(PREGUNTAS_NEGOCIO | preguntas_zona)
+    preguntas_negocio = PREGUNTAS_NEGOCIO | {
+        "zona_horaria": ("Zona horaria", cfg["APP_TIMEZONE"]),
+        "descuento_maximo": (
+            "Descuento máximo de los empleados, en % (opcional: sin definirlo no pueden descontar)",
+            "",
+        ),
+    }
+    respuestas = _preguntar(preguntas_negocio)
 
     click.echo("4/4 Primer administrador")
     respuestas |= _preguntar(PREGUNTAS_ADMIN)
@@ -220,7 +226,7 @@ def instalar(sin_migrar: bool) -> None:
 
     from app.errors import AppError
 
-    preguntas = PREGUNTAS_NEGOCIO | preguntas_zona | PREGUNTAS_ADMIN
+    preguntas = preguntas_negocio | PREGUNTAS_ADMIN
     while True:
         datos = instalacion.DatosInstalacion(**respuestas)
         try:

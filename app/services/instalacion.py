@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from marshmallow import ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError
@@ -15,8 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.errors import ConflictoError, ValidacionError
 from app.models import Configuracion, Usuario
+from app.schemas import Dinero
 from app.security import passwords
-from app.services import auditoria
+from app.services import auditoria, politicas
 from app.tiempo import ahora_utc
 from app.validacion import moneda_valida, normalizar_cuit, normalizar_email, zona_horaria_valida
 
@@ -33,6 +35,18 @@ class DatosInstalacion:
     negocio_cuit: str = ""
     moneda_codigo: str = "ARS"
     moneda_simbolo: str = "$"
+    descuento_maximo: str = ""  # vacío: se define después en Configuración
+
+
+def _porcentaje(texto: str) -> str:
+    """ "12,5 %" -> "12.50"; vacío si no se definió. Lanza ValidationError."""
+    limpio = texto.strip().removesuffix("%").strip()
+    if not limpio:
+        return ""
+    valor = Dinero().deserialize(limpio)
+    if valor > 100:
+        raise ValidationError("Más de 100.")
+    return format(valor, "f")
 
 
 def validar(datos: DatosInstalacion) -> DatosInstalacion:
@@ -62,6 +76,13 @@ def validar(datos: DatosInstalacion) -> DatosInstalacion:
     if not zona_horaria_valida(datos.zona_horaria):
         errores["zona_horaria"] = (
             "Zona horaria IANA inválida (por ejemplo America/Argentina/Buenos_Aires)."
+        )
+
+    try:
+        datos.descuento_maximo = _porcentaje(datos.descuento_maximo)
+    except ValidationError:
+        errores["descuento_maximo"] = (
+            "Un porcentaje entre 0 y 100 (por ejemplo 10), o vacío para definirlo después."
         )
 
     datos.admin_nombre = datos.admin_nombre.strip()
@@ -159,6 +180,11 @@ def instalar(session: Session, datos: DatosInstalacion, *, version: str) -> Usua
         "regional": {"zona_horaria": datos.zona_horaria},
         "instalacion": {"version": version, "instalado_en": ahora.isoformat() + "Z"},
     }
+    if datos.descuento_maximo:
+        configuracion[politicas.CLAVE] = {
+            **politicas.POR_DEFECTO,
+            "descuento_maximo_porcentaje": datos.descuento_maximo,
+        }
     for clave, valor in configuracion.items():
         session.add(Configuracion(clave=clave, valor=valor, actualizado_por=admin.id))
 
@@ -170,6 +196,7 @@ def instalar(session: Session, datos: DatosInstalacion, *, version: str) -> Usua
             "version": version,
             "negocio": configuracion["negocio"],
             "moneda": datos.moneda_codigo,
+            "descuento_maximo_porcentaje": datos.descuento_maximo or None,
             "administrador": {"id": admin.id, "email": admin.email},
         },
         usuario_id=admin.id,

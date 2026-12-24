@@ -25,7 +25,7 @@
             <option value="efectivo">Efectivo</option><option value="debito">Débito</option>
             <option value="credito">Crédito</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option>
           </select></div>
-        <div class="campo"><label for="v-descuento">Descuento</label><input id="v-descuento" name="descuento" inputmode="decimal" placeholder="0,00"><p class="campo-error" data-error="descuento" hidden></p></div>
+        <div class="campo"><label for="v-descuento">Descuento</label><input id="v-descuento" name="descuento" inputmode="decimal" placeholder="0,00"{% if ayuda_descuento %} aria-describedby="v-descuento-ayuda"{% endif %}>{% if ayuda_descuento %}<p class="ayuda" id="v-descuento-ayuda">{{ ayuda_descuento }}</p>{% endif %}<p class="campo-error" data-error="descuento" hidden></p></div>
       </div>
       <div class="fila-form">
         <div id="cliente-venta"></div>

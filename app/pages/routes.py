@@ -13,6 +13,7 @@ from app.extensions import db
 from app.models import Configuracion
 from app.pages import bp
 from app.security.permisos import puede
+from app.services import politicas
 from app.services.negocio import presentar
 
 # Grupo -> (endpoint, texto, icono, permisos: alcanza con uno; vacío = cualquier sesión).
@@ -107,7 +108,7 @@ def _menu(actual: str) -> list[dict]:
     return [g for g in grupos if g["opciones"]]
 
 
-def _pagina(plantilla: str, endpoint: str):
+def _pagina(plantilla: str, endpoint: str, **datos):
     _, titulo, _, permisos = next(
         e for entradas in MENU.values() for e in entradas if e[0] == endpoint
     )
@@ -123,7 +124,13 @@ def _pagina(plantilla: str, endpoint: str):
         moneda=_configuracion("moneda").get("codigo") or "ARS",
         negocio=presentar(_configuracion("negocio")),
         titulo=titulo,
+        **datos,
     )
+
+
+def _ayuda_descuento() -> str | None:
+    """Límite de descuento de quien vende; None si no tiene."""
+    return None if puede("precios.editar") else politicas.ayuda_descuento(db.session)
 
 
 @bp.get("/robots.txt")
@@ -150,7 +157,7 @@ def productos():
 
 @bp.get("/ventas")
 def ventas():
-    return _pagina("paginas/ventas.html", "pages.ventas")
+    return _pagina("paginas/ventas.html", "pages.ventas", ayuda_descuento=_ayuda_descuento())
 
 
 @bp.get("/movimientos")
@@ -210,7 +217,7 @@ def clientes():
 
 @bp.get("/pedidos")
 def pedidos():
-    return _pagina("paginas/pedidos.html", "pages.pedidos")
+    return _pagina("paginas/pedidos.html", "pages.pedidos", ayuda_descuento=_ayuda_descuento())
 
 
 @bp.get("/listas-precios")

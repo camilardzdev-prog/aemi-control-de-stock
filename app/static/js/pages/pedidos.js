@@ -242,7 +242,7 @@ function convertir(p, dialogo) {
       total, detalle),
     campos: [
       { nombre: "metodo_pago", etiqueta: "Medio de pago", tipo: "select", opciones, valor: "efectivo" },
-      { nombre: "descuento", etiqueta: "Descuento (opcional)", atributos: { inputmode: "decimal" } },
+      { nombre: "descuento", etiqueta: "Descuento (opcional)", ayuda: document.getElementById("bloque-nuevo").dataset.ayudaDescuento, atributos: { inputmode: "decimal" } },
       { nombre: "recalcular", etiqueta: "Usar los precios actuales de la lista (obligatorio si el presupuesto venció)", tipo: "checkbox", valor: p.vencido },
     ],
     textoBoton: "Registrar venta",

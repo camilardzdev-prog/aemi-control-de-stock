@@ -80,14 +80,15 @@ quitarLogo.addEventListener("click", () => {
   cambiarLogo(quitarLogo, "Quitando…", () => api("DELETE", "/api/v1/configuracion/negocio/logo"), "Logo quitado.");
 });
 
-function guardarCon(formulario, ruta, armar, mensaje) {
+function guardarCon(formulario, ruta, armar, mensaje, alGuardar = () => {}) {
   formulario.addEventListener("submit", async (e) => {
     e.preventDefault();
     const boton = formulario.querySelector("[type=submit]");
     ocupado(boton, true, "Guardando…");
     try {
-      await api("PUT", ruta, { cuerpo: armar(), clave: nuevaClave() });
+      const { data } = await api("PUT", ruta, { cuerpo: armar(), clave: nuevaClave() });
       mostrarErrores(formulario, null);
+      alGuardar(data);
       aviso(mensaje);
     } catch (error) {
       mostrarErrores(formulario, error);
@@ -103,7 +104,7 @@ guardarCon(formMoneda, "/api/v1/configuracion/moneda",
   () => ({ codigo: formMoneda.codigo.value.trim().toUpperCase(), simbolo: formMoneda.simbolo.value.trim() }),
   "Moneda guardada. Recargá la página para ver los importes con el formato nuevo.");
 
-/** "12,5" -> "12.50"; vacío = sin tope; lo inválido se envía igual y lo rechaza el servidor. */
+/** "12,5" -> "12.50"; vacío = sin definir; lo inválido se envía igual y lo rechaza el servidor. */
 function porcentaje(texto) {
   if (!texto) return null;
   const centesimos = aCentavos(texto);
@@ -115,10 +116,19 @@ guardarCon(formPoliticas, "/api/v1/configuracion/politicas",
   () => ({
     descuento_maximo_porcentaje: porcentaje(formPoliticas.descuento_maximo_porcentaje.value.trim()),
     liberar_reservas_vencidas: formPoliticas.liberar_reservas_vencidas.checked,
-  }), "Políticas guardadas.");
+  }), "Políticas guardadas.", mostrarPoliticas);
 
 async function completarPoliticas() {
   const { data } = await api("GET", "/api/v1/configuracion/politicas");
+  mostrarPoliticas(data);
+}
+
+function mostrarPoliticas(data) {
+  const tope = data.descuento_maximo_porcentaje;
+  document.getElementById("po-estado").textContent = tope === null
+    ? "Hoy solo el administrador puede aplicar descuentos, porque no hay un máximo definido. Escribilo para habilitar a los empleados."
+    : Number(tope) === 0 ? "Solo el administrador puede aplicar descuentos: el máximo de los empleados es 0 %."
+      : `Los empleados pueden descontar hasta ${String(Number(tope)).replace(".", ",")} % de cada venta. El administrador no tiene límite.`;
   formPoliticas.descuento_maximo_porcentaje.value = (data.descuento_maximo_porcentaje ?? "").replace(".", ",");
   formPoliticas.liberar_reservas_vencidas.checked = data.liberar_reservas_vencidas;
 }

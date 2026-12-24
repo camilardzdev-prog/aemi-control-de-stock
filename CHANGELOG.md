@@ -45,6 +45,11 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Los números de comprobante se ven en una sola línea en Pedidos y Compras.
 
 ### Permisos
+- Si no hay un descuento máximo definido, solo el administrador puede aplicar descuentos. Antes
+  cualquiera que vendiera podía llegar al 100 %. **Al actualizar:** para que los empleados sigan
+  descontando, definí el máximo en Configuración → Políticas comerciales.
+- Configuración muestra con palabras quién puede descontar y cuánto, y Ventas y Pedidos lo indican
+  junto al campo. La instalación pregunta el máximo, que es opcional.
 - Se quita `backups.administrar`, que no habilitaba nada: los respaldos se hacen con
   `flask stock backup`.
 

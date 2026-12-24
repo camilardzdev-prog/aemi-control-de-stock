@@ -152,7 +152,7 @@ páginas, y HSTS en producción bajo HTTPS.
   cobros y sus anulaciones respetan ese orden (cada una salta lo que no usa); así no se forman
   ciclos entre ellas. Queda el reintento ante 1213 para lo imprevisto.
 - **Políticas comerciales** (`services/politicas.py`): tope de descuento y liberación de
-  reservas vencidas, en `configuracion`. Sin configurar, no cambian nada.
+  reservas vencidas, en `configuracion`. Sin un tope definido, solo descuenta el administrador.
 - **Ajustes por debajo de lo reservado**: se permiten (reflejan lo que hay físicamente); la
   respuesta trae `reservas_comprometidas` y la pantalla lo advierte.
 - **Análisis** (`services/analisis.py`): reutiliza `services/informes`. Gráficos SVG/HTML

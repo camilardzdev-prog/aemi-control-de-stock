@@ -2,7 +2,7 @@
 {% block title %}Pedidos{% endblock %}
 {% block titulo_pagina %}Pedidos y presupuestos{% endblock %}
 {% block contenido %}
-<section class="tarjeta" aria-labelledby="t-nuevo" id="bloque-nuevo" hidden>
+<section class="tarjeta" aria-labelledby="t-nuevo" id="bloque-nuevo"{% if ayuda_descuento %} data-ayuda-descuento="{{ ayuda_descuento }}"{% endif %} hidden>
   <div class="tarjeta-titulo"><h2 id="t-nuevo">Nuevo presupuesto / pedido</h2></div>
   <p class="ayuda">Un pedido no descuenta stock. Si lo reservás, esas unidades dejan de estar disponibles para otras ventas hasta que lo conviertas en venta o lo canceles.</p>
   <div class="grilla-2 grilla-operacion">

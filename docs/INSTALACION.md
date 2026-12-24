@@ -103,7 +103,8 @@ El comando:
    compara tabla por tabla con `sql/grants_app.sql.template`); si falta alguno se detiene
    sin guardar nada y dice en qué tablas;
 3. pide nombre del negocio, CUIT (opcional, se valida el dígito verificador), moneda
-   (ARS por defecto), zona horaria y los datos del primer administrador;
+   (ARS por defecto), zona horaria, el descuento máximo de los empleados (opcional: sin
+   definirlo solo descuenta el administrador) y los datos del primer administrador;
 4. crea **solo** la configuración del negocio y ese administrador. No carga productos,
    categorías, proveedores ni datos de ejemplo.
 

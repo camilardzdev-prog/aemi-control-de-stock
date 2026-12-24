@@ -59,10 +59,14 @@ estas pantallas muestra costos ni márgenes.
 
 ## Descuentos
 
-Quien puede registrar ventas puede aplicar un descuento. **De fábrica no hay tope**: cualquier
-vendedor puede descontar hasta el 100 %. Para limitarlo, un administrador fija el máximo en
-Configuración → Políticas comerciales. El tope se controla en el servidor, tanto en ventas
-como al convertir pedidos, y no alcanza a quien tiene `precios.editar`. Cada descuento queda en
+**De fábrica solo descuenta el administrador.** Para que lo haga quien registra ventas, un
+administrador define el porcentaje máximo al instalar o en Configuración → Políticas
+comerciales, que muestra con palabras qué está permitido. El tope se controla en el servidor,
+tanto en ventas como al convertir pedidos, y no alcanza a quien tiene `precios.editar`.
+
+El único descuento es sobre el total de la venta: no hay descuento por línea ni se puede escribir
+un precio al vender. El precio de una lista, incluso por cantidad, no es un descuento: lo define
+quien tiene `precios.editar`, que también asigna la lista de cada cliente. Cada descuento queda en
 la venta y en la auditoría, y cada cambio del tope también se audita.
 
 ## Sesiones

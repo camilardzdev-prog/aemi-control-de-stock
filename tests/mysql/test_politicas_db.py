@@ -114,8 +114,19 @@ def test_tope_de_descuento_configurable(nav, empleado, engine_directo):  # noqa:
         "descuento_maximo_porcentaje": None,
         "liberar_reservas_vencidas": False,
     }
-    # Por defecto, todo sigue como antes.
-    assert _ok(_venta(empleado, v, descuento="100.00"))["total"] == "0.00"
+    # Sin un máximo definido, solo descuenta el administrador: ni en una venta ni al convertir.
+    ventas = _uno(engine_directo, "SELECT COUNT(*) FROM ventas")
+    pedido = _pedido(nav, v)
+    for r in (
+        _venta(empleado, v, descuento="0.01"),
+        _convertir(empleado, pedido, "199.99", descuento="0.01"),
+    ):
+        campo = _error(r, 422, "descuento_sin_definir")["details"]["campos"]["descuento"][0]
+        assert "administrador" in campo and "Configuración" in campo
+    assert _uno(engine_directo, "SELECT COUNT(*) FROM ventas") == ventas
+    assert _ok(_venta(empleado, v, descuento="0"))["total"] == "100.00"
+    assert _ok(_convertir(empleado, pedido, "200.00"))["venta"]["total"] == "200.00"
+    assert _ok(_venta(nav, v, descuento="100.00"))["total"] == "0.00"
 
     assert empleado.put(POLITICAS, {}).status_code == 403
     malo = {"descuento_maximo_porcentaje": "100.01", "liberar_reservas_vencidas": False}
@@ -140,6 +151,24 @@ def test_tope_de_descuento_configurable(nav, empleado, engine_directo):  # noqa:
 
 
 # ------------------------------------------------------------------ reservas vencidas
+def test_un_precio_de_lista_no_es_un_descuento(nav, empleado):
+    _, v = _producto(nav)  # 100,00
+    cliente = _cliente(nav, lista_precio_id=_lista(nav, v, "60.00"))
+    venta = _ok(_venta(empleado, v, cliente_id=cliente))
+    assert (venta["total"], venta["descuento"]) == ("60.00", "0.00")
+    pedido = _pedido(empleado, v, cliente_id=cliente)
+    assert _ok(_convertir(empleado, pedido, "120.00"))["venta"]["total"] == "120.00"
+    # Sobre ese precio tampoco puede descontar, y no hay otra forma de bajarlo.
+    r = _venta(empleado, v, cliente_id=cliente, descuento="1")
+    _error(r, 422, "descuento_sin_definir")
+    item = {"variante_id": v, "cantidad": 1}
+    for extra in ({"precio_unitario": "1.00"}, {"descuento": "1.00"}):
+        cuerpo = {"items": [{**item, **extra}], "metodo_pago": "efectivo"}
+        _error(empleado.post("/api/v1/ventas", cuerpo), 422, "validacion")
+    otra = _lista(nav, v, "1.00")
+    assert _venta(empleado, v, lista_id=otra).status_code == 403
+
+
 def test_liberar_reservas_vencidas(app_o, nav, monkeypatch):
     from app.services import informes
 

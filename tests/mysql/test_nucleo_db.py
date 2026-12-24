@@ -104,7 +104,7 @@ def _contar(engine, tabla: str, where: str = "") -> int:
         return c.execute(text(f"SELECT COUNT(*) FROM {tabla} {where}")).scalar()
 
 
-def _entradas(*, cuit="20-12345678-6", password=PASSWORD_ADMIN, repetir=None) -> str:
+def _entradas(*, cuit="20-12345678-6", tope="", password=PASSWORD_ADMIN, repetir=None) -> str:
     return (
         "\n".join(
             [
@@ -113,6 +113,7 @@ def _entradas(*, cuit="20-12345678-6", password=PASSWORD_ADMIN, repetir=None) ->
                 "",  # moneda (ARS por defecto)
                 "",  # símbolo ($)
                 "",  # zona horaria (por defecto)
+                tope,  # descuento máximo (opcional)
                 "Persona Administradora",
                 "admin@example.com",
                 password,
@@ -126,10 +127,12 @@ def _entradas(*, cuit="20-12345678-6", password=PASSWORD_ADMIN, repetir=None) ->
 # ------------------------------------------------------------------ instalación
 def test_instalar_con_datos_invalidos_no_escribe_nada(app_mysql, engine_directo):
     resultado = app_mysql.test_cli_runner().invoke(
-        args=["stock", "instalar"], input=_entradas(cuit="20-12345678-9", password="corta")
+        args=["stock", "instalar"],
+        input=_entradas(cuit="20-12345678-9", tope="101", password="corta"),
     )
     assert resultado.exit_code == 1
     assert "negocio_cuit" in resultado.output and "admin_password" in resultado.output
+    assert "descuento_maximo: Un porcentaje entre 0 y 100" in resultado.output
     assert _contar(engine_directo, "usuarios") == 0
     assert _contar(engine_directo, "configuracion") == 0
     assert _contar(engine_directo, "auditoria") == 0
@@ -144,7 +147,9 @@ def test_instalar_vuelve_a_pedir_solo_lo_incorrecto(app_mysql, engine_directo):
 
 
 def test_instalar_sobre_base_vacia(app_mysql, engine_directo):
-    resultado = app_mysql.test_cli_runner().invoke(args=["stock", "instalar"], input=_entradas())
+    resultado = app_mysql.test_cli_runner().invoke(
+        args=["stock", "instalar"], input=_entradas(tope="12,5 %")
+    )
     assert resultado.exit_code == 0, resultado.output
     assert "Instalación completada" in resultado.output
     assert PASSWORD_ADMIN not in resultado.output
@@ -168,9 +173,10 @@ def test_instalar_sobre_base_vacia(app_mysql, engine_directo):
     ADMIN["id"] = admin.id
 
     # Solo configuración del negocio
-    assert set(config) == {"negocio", "moneda", "regional", "instalacion"}
+    assert set(config) == {"negocio", "moneda", "regional", "instalacion", "politicas"}
     assert '"20123456786"' in config["negocio"]  # CUIT normalizado
     assert '"ARS"' in config["moneda"]
+    assert '"12.50"' in config["politicas"]
 
     # Una sola auditoría, sin la contraseña
     assert len(audit) == 1 and audit[0].accion == "sistema.instalar"
