@@ -58,9 +58,13 @@ function mostrarRevision(r) {
   resultado.querySelector("button")?.focus();
 }
 
+// La revisión vale solo para el archivo y las opciones con que se hizo.
+form.addEventListener("change", () => resultado.replaceChildren());
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   errorGeneral.hidden = true;
+  resultado.replaceChildren();
   if (!form.archivo.files.length) {
     mostrarErrores(form, { campos: { archivo: ["Elegí un archivo .xlsx o .csv."] } });
     return;

@@ -55,6 +55,22 @@ async function descuentoMayorAlTotal() {
   assert.equal(avisos.length, 1);
 }
 
+async function revisionDeOtraPlanilla() {
+  const page = await entrar("admin", {});
+  await page.goto("/importacion");
+  const revisar = async (name, texto) => {
+    await page.setInputFiles("#i-archivo", { name, mimeType: "text/csv", buffer: Buffer.from(texto) });
+    await page.click("#form-importar [type=submit]");
+  };
+  const confirmar = page.getByRole("button", { name: "Confirmar importación" });
+  await revisar("buena.csv", "nombre,sku,precio_compra,precio_venta\nPlanilla,PLA-1,1,2\n");
+  await confirmar.waitFor();
+  await revisar("mala.csv", "nombre,sku,precio_compra,precio_venta,peso\nPlanilla,PLA-1,1,2,3\n");
+  await page.locator("#error-importar:not([hidden])").waitFor();
+  assert.match(await page.innerText("#error-importar"), /No se reconocen: peso/);
+  assert.equal(await confirmar.count(), 0, "se ofrece confirmar la planilla anterior");
+}
+
 async function medioDePago() {
   const page = await entrar("admin", {});
   await page.goto("/ventas");
@@ -70,7 +86,7 @@ async function paginaDeError() {
 }
 
 try {
-  const recorridos = [varianteQuitada, descuentoMayorAlTotal, medioDePago, paginaDeError];
+  const recorridos = [varianteQuitada, descuentoMayorAlTotal, revisionDeOtraPlanilla, medioDePago, paginaDeError];
   const fallas = (await Promise.allSettled(recorridos.map((f) => f()))).filter((r) => r.status === "rejected");
   assert.equal(fallas.length, 0, fallas.map((f) => f.reason.message).join("\n\n"));
   assert.deepEqual(errores, []);

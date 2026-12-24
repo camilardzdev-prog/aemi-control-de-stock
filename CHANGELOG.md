@@ -30,7 +30,8 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Al quitar una variante de un producto nuevo, los errores quedan en la variante que corresponde.
 - Un comprobante de compra repetido indica en qué compra está. Si esa compra se anuló, explica cómo
   volver a cargarlo.
-- La importación nombra las columnas que faltan, sobran o están repetidas.
+- La importación nombra las columnas que faltan, sobran o están repetidas, y al elegir otro archivo
+  ya no ofrece confirmar la revisión del anterior.
 - La página de error usa el diseño del sistema y ofrece volver al inicio.
 - Los números de comprobante se ven en una sola línea en Pedidos y Compras.
 
