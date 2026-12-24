@@ -159,6 +159,17 @@ def _bulto_escaneado(consulta, texto: str):
     )
 
 
+def _con_producto(variante, nombre: str, imagen: str | None, *, ver_costos: bool) -> dict:
+    return {
+        **serializar_variante(variante, ver_costos=ver_costos),
+        "producto": {
+            "id": variante.producto_id,
+            "nombre": nombre,
+            "imagen_url": imagenes.url_publica(imagen),
+        },
+    }
+
+
 def buscar_variantes(
     session: Session,
     texto: str,
@@ -194,15 +205,21 @@ def buscar_variantes(
     ).all()
     return [
         {
-            **serializar_variante(variante, ver_costos=ver_costos),
-            "producto": {
-                "id": variante.producto_id,
-                "nombre": nombre,
-                "imagen_url": imagenes.url_publica(imagen),
-            },
+            **_con_producto(variante, nombre, imagen, ver_costos=ver_costos),
             "presentacion_escaneada": (
                 {"id": bulto_id, "nombre": bulto, "factor": factor} if bulto_id else None
             ),
         }
         for variante, nombre, imagen, bulto_id, bulto, factor in filas
     ]
+
+
+def variantes_por_id(session: Session, ids: set[int], *, ver_costos: bool = False) -> list[dict]:
+    """Datos vigentes de variantes ya elegidas (una carga recuperada). Omite las desactivadas."""
+    filas = session.execute(
+        select(Variante, Producto.nombre, Producto.imagen_path)
+        .join(Producto, Producto.id == Variante.producto_id)
+        .where(Variante.id.in_(ids), Variante.activo.is_(True), Producto.activo.is_(True))
+        .order_by(Variante.id)
+    ).all()
+    return [_con_producto(v, nombre, imagen, ver_costos=ver_costos) for v, nombre, imagen in filas]

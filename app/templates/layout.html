@@ -8,7 +8,7 @@
 {% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
-<div class="panel" id="panel" data-moneda="{{ moneda }}" data-permisos="{{ permisos_usuario|join(' ') }}">
+<div class="panel" id="panel" data-usuario="{{ usuario.id }}" data-moneda="{{ moneda }}" data-permisos="{{ permisos_usuario|join(' ') }}">
   <nav class="lateral" id="lateral" aria-label="Menú principal">
     <div class="marca">
       {% if negocio.logo_url %}

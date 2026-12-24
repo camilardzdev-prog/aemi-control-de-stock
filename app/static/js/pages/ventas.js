@@ -4,7 +4,7 @@ import { cargador } from "../core/carga.js";
 import { crearCotizador } from "../core/cotizador.js";
 import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_MAXIMO, sumarCentavos } from "../core/decimal.js";
 import { cerrarIntencion, claveDe, crearEnvio, mensajeDeError, yaRegistrada } from "../core/intenciones.js";
-import { agregarAlCarrito, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar, ocupado } from "../core/ui.js";
 
@@ -151,6 +151,8 @@ const envio = crearEnvio({
     return null;
   },
   alCambiar: actualizarTotal,
+  borrador: borradorDeCarga({ nombre: "venta", items: carrito, form, vista: () => vistaCarrito, clientes: () => selectorDeCliente,
+    revisar: "Los precios y el stock son los de ahora: revisalos antes de confirmar.", alPoner: cotizador.invalidar }),
 });
 
 form.addEventListener("submit", (e) => {
@@ -259,5 +261,6 @@ if (puede("ventas.registrar")) {
   }
   form.metodo_pago.addEventListener("change", actualizarTotal);
   prepararCarrito();
+  envio.recuperar();
 }
 if (puede("ventas.ver")) cargar();

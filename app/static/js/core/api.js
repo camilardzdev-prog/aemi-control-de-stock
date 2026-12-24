@@ -17,6 +17,22 @@ export class ErrorApi extends Error {
   }
 }
 
+let vencida = false;
+/** true si ya se está yendo a la pantalla de ingreso porque venció la sesión. */
+export const sesionVencida = () => vencida;
+
+function irAIngresar() {
+  vencida = true;
+  location.assign(`/login?siguiente=${encodeURIComponent(location.pathname + location.search)}`);
+}
+
+// Sin sesión, el servidor rechaza primero el token del formulario y no responde 401.
+async function comprobarSesion(error) {
+  if (error?.code !== "csrf_invalido") return;
+  const r = await fetch("/api/v1/auth/sesion", { credentials: "same-origin" }).catch(() => null);
+  if (r?.status === 401) irAIngresar();
+}
+
 export function actualizarCsrf(token) {
   if (token && metaCsrf()) metaCsrf().content = token;
 }
@@ -70,9 +86,9 @@ export async function api(metodo, ruta, { cuerpo, clave, redirigirSiNoAutenticad
     datos = null;
   }
 
-  if (respuesta.status === 401 && redirigirSiNoAutenticado) {
-    const siguiente = encodeURIComponent(location.pathname + location.search);
-    location.assign(`/login?siguiente=${siguiente}`);
+  if (redirigirSiNoAutenticado) {
+    if (respuesta.status === 401) irAIngresar();
+    await comprobarSesion(datos?.error);
   }
   if (!respuesta.ok) throw new ErrorApi(respuesta.status, datos?.error);
   if (datos?.csrf_token) actualizarCsrf(datos.csrf_token);
@@ -110,7 +126,8 @@ export async function subir(ruta, datos, { signal } = {}) {
   } catch {
     cuerpo = null;
   }
-  if (respuesta.status === 401) location.assign(`/login?siguiente=${encodeURIComponent(location.pathname)}`);
+  if (respuesta.status === 401) irAIngresar();
+  await comprobarSesion(cuerpo?.error);
   if (!respuesta.ok) throw new ErrorApi(respuesta.status, cuerpo?.error);
   return cuerpo;
 }

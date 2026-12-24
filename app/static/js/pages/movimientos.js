@@ -2,7 +2,7 @@ import { api } from "../core/api.js";
 import { atributosTexto, consulta, fechaHora, h, paginacion, puede, tabla, tablaViva } from "../core/formato.js";
 import { cargador } from "../core/carga.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { avisarReservas } from "../core/mayorista.js";
+import { avisarReservas, borradorDeCarga } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -54,6 +54,8 @@ const envio = crearEnvio({
     ? "Stock insuficiente: " + error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")
     : null),
   alCambiar: actualizarBoton,
+  borrador: borradorDeCarga({ nombre: "movimiento", items, form, vista: () => vistaItems,
+    revisar: "Revisalo antes de registrar.", alPoner: actualizarBoton }),
 });
 
 form.addEventListener("submit", (e) => {
@@ -103,6 +105,7 @@ if (permitidos.length) {
     actualizarBoton();
   });
   prepararItems();
+  envio.recuperar();
 }
 if (puede("movimientos.ver")) {
   document.getElementById("bloque-historial").hidden = false;

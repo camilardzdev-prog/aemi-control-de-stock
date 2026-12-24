@@ -108,6 +108,7 @@ async function fotos() {
   // Si la foto no carga también va el dibujo
   await page.route("**/api/v1/archivos/**", (r) => r.abort());
   await page.goto("/ventas");
+  await page.getByRole("button", { name: "Descartar" }).click(); // la venta que quedó sin confirmar
   await agregar(page, 1, 1);
   await page.locator(".tabla-viva .miniatura svg").waitFor();
   assert.equal(await page.locator(".tabla-viva .miniatura img").count(), 0);

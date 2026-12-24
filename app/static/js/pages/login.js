@@ -1,4 +1,5 @@
 import { api, ErrorApi } from "../core/api.js";
+import { hayBorradores } from "../core/borrador.js";
 import { olvidarCache } from "../core/cache.js";
 import { mostrarErrorCampo, ocupado } from "../core/ui.js";
 
@@ -8,6 +9,8 @@ const password = document.getElementById("password");
 const errorGeneral = document.getElementById("login-error");
 const boton = document.getElementById("boton-ingresar");
 const verPassword = document.getElementById("ver-password");
+
+document.getElementById("login-borrador").hidden = !hayBorradores();
 
 /** Solo destinos de este mismo sitio (el navegador decide a dónde lleva realmente el texto). */
 function destinoSeguro(valor) {

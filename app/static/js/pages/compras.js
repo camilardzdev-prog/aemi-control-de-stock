@@ -6,7 +6,7 @@ import { aCentavos, aTexto, errorImporte, excedeMaximo, lineaCentavos, MENSAJE_M
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, insignia, paginacion, puede, reemplazarFila, tabla, tablaViva } from "../core/formato.js";
 import { crearEnvio } from "../core/intenciones.js";
-import { agregarAlCarrito, avisarReservas, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
+import { agregarAlCarrito, avisarReservas, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -19,7 +19,8 @@ const errorCompra = document.getElementById("error-compra");
 function cargarProveedores() {
   const pedido = compartir(() => api("GET", "/api/v1/proveedores?activo=1&por_pagina=100&orden=nombre"));
   const opciones = async () => (await pedido()).data.map((p) => [p.id, p.nombre_comercial]);
-  for (const id of ["c-proveedor", "f-proveedor"]) cargarOpciones(document.getElementById(id), opciones);
+  const [listos] = ["c-proveedor", "f-proveedor"].map((id) => cargarOpciones(document.getElementById(id), opciones));
+  return listos;
 }
 
 // ------------------------------------------------------------------ registro
@@ -94,6 +95,8 @@ const envio = crearEnvio({
     if (puede("compras.ver")) cargar();
   },
   alCambiar: actualizarTotal,
+  borrador: borradorDeCarga({ nombre: "compra", items, form, vista: () => vistaItems, extra: ["costo"],
+    revisar: "Revisalo antes de registrar.", antes: () => proveedores, alPoner: actualizarTotal }),
 });
 
 form.addEventListener("submit", (e) => {
@@ -185,12 +188,14 @@ function anularCompra(compra) {
 }
 
 // ------------------------------------------------------------------ arranque
+const proveedores = cargarProveedores();
 if (puede("compras.registrar")) {
   document.getElementById("bloque-nueva").hidden = false;
   if (puede("productos.editar")) document.getElementById("bloque-costos").hidden = false;
   else document.getElementById("bloque-costos").remove();
   selectorVariantes(document.getElementById("buscador"), agregar, { etiqueta: "Buscar producto que llegó" });
   prepararItems();
+  envio.recuperar();
 }
 if (puede("compras.ver")) {
   document.getElementById("bloque-historial").hidden = false;
@@ -200,4 +205,3 @@ if (puede("compras.ver")) {
   filtros.addEventListener("submit", (e) => { e.preventDefault(); filtrar.ahora(); });
   cargar();
 }
-cargarProveedores();

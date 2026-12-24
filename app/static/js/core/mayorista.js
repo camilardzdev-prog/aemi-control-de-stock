@@ -5,6 +5,7 @@
 // - celdaProducto: foto, nombre y código de una fila.
 // - itemDe: arma el ítem que se envía (el servidor recalcula y valida todo).
 import { api, esCancelado } from "./api.js";
+import { leerCampos, ponerCampos } from "./borrador.js";
 import { atributosTexto, h } from "./formato.js";
 import { icono } from "./iconos.js";
 import { aviso, esperar } from "./ui.js";
@@ -185,6 +186,73 @@ export function agregarAlCarrito(carrito, variante, producto, extra = {}) {
     fila.cantidadPresentacion = null;
   }
   return fila;
+}
+
+const VARIANTES_POR_CONSULTA = 50;
+
+/** Variantes vigentes por id, con su producto: Map id -> variante. Las desactivadas no vienen. */
+async function variantesPorId(ids) {
+  const encontradas = new Map();
+  for (let i = 0; i < ids.length; i += VARIANTES_POR_CONSULTA) {
+    const { data } = await api("GET", `/api/v1/variantes?ids=${ids.slice(i, i + VARIANTES_POR_CONSULTA).join(",")}`);
+    for (const v of data) encontradas.set(v.id, v);
+  }
+  return encontradas;
+}
+
+async function clienteVigente(id) {
+  try {
+    const { data } = await api("GET", `/api/v1/clientes/${id}`);
+    return data.activo ? data : null;
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** La fila con lo guardado y los datos de hoy. Si el bulto ya no existe, quedan sus unidades. */
+async function rearmarFila({ variante_id, presentacion_id, factor, ...escrito }, variante) {
+  const fila = { ...escrito, variante, producto: variante.producto, presentacion: null };
+  if (!presentacion_id) return fila;
+  const bulto = (await presentaciones(variante_id)).find((p) => p.id === presentacion_id) || null;
+  return { ...fila, presentacion: bulto, cantidadPresentacion: bulto ? escrito.cantidadPresentacion : null,
+    cantidad: escrito.cantidadPresentacion * (bulto?.factor ?? factor) };
+}
+
+/**
+ * Borrador de una pantalla con productos cargados, para crearEnvio (core/intenciones.js).
+ * vista y clientes son funciones porque se crean después; antes espera lo que el formulario
+ * necesita para completarse (las opciones de una lista, por ejemplo).
+ */
+export function borradorDeCarga({ nombre, revisar, items, form, vista, clientes = () => null, extra = [], antes = () => null, alPoner }) {
+  return {
+    nombre,
+    revisar,
+    leer: () => ({
+      campos: leerCampos(form),
+      cliente: clientes()?.cliente()?.id ?? null,
+      items: [...items.values()].map((f) => ({ variante_id: f.variante.id, presentacion_id: f.presentacion?.id, factor: f.presentacion?.factor,
+        cantidad: f.cantidad, cantidadPresentacion: f.cantidadPresentacion, ...Object.fromEntries(extra.map((k) => [k, f[k]])) })),
+    }),
+    async poner(guardado) {
+      const [variantes, cliente] = await Promise.all([variantesPorId(guardado.items.map((i) => i.variante_id)),
+        guardado.cliente && clientes() ? clienteVigente(guardado.cliente) : null, antes()]);
+      const vigentes = guardado.items.filter((i) => variantes.has(i.variante_id));
+      const filas = await Promise.all(vigentes.map((i) => rearmarFila(i, variantes.get(i.variante_id))));
+      ponerCampos(form, guardado.campos);
+      if (cliente) clientes().elegir(cliente);
+      for (const fila of filas) {
+        items.set(fila.variante.id, fila);
+        vista().poner(fila);
+      }
+      alPoner();
+      const quitados = guardado.items.length - filas.length;
+      return [
+        quitados ? `${quitados === 1 ? "Un producto ya no está disponible y se quitó" : `${quitados} productos ya no están disponibles y se quitaron`}.` : null,
+        guardado.cliente && !cliente ? "El cliente ya no está disponible." : null,
+      ].filter(Boolean);
+    },
+  };
 }
 
 /** Al lado del total: cuántos productos hay cargados, o que el importe se está calculando. */

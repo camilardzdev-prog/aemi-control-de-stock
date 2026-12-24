@@ -82,6 +82,10 @@ la venta y en la auditoría, y cada cambio del tope también se audita.
   reinicia con el servidor. No hay segundo factor.
 - **Vencimiento:** la sesión se cierra tras 30 minutos sin actividad
   (`SESSION_IDLE_MINUTES`) y, en cualquier caso, a las 12 horas (`SESSION_MAX_HORAS`).
+- **Carga a medio hacer** (`static/js/core/borrador.js`): si la sesión vence con una venta, un pedido,
+  una compra o un movimiento sin confirmar, queda en `sessionStorage` de esa pestaña hasta 12 horas.
+  Guarda lo escrito y los números internos de productos y cliente. Solo lo recupera el mismo usuario;
+  se borra si ingresa otro o al cerrar sesión.
 - **Cerrar sesión** cierra la sesión **en todos los dispositivos** de ese usuario.
 - Cambiar la propia contraseña cierra las demás sesiones (el dispositivo actual sigue).
 - Si un administrador **desactiva** a un usuario, le **cambia el rol** o le **restablece la

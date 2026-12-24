@@ -13,10 +13,15 @@ export async function entrar(rol, opciones) {
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errores.push(`${rol}: ${e.message}`));
   await page.goto("/login");
+  await ingresar(page, rol);
+  return page;
+}
+
+/** Completa la pantalla de ingreso, también cuando la sesión venció a mitad de un recorrido. */
+export async function ingresar(page, rol) {
   await page.fill("[name=email]", ROLES[rol]);
   await page.fill("[name=password]", CLAVE);
   await page.click("[type=submit]");
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.waitForLoadState("networkidle");
-  return page;
 }

@@ -23,10 +23,8 @@ from tests.mysql.test_navegador_db import PWD, RAIZ, pytestmark  # noqa: F401
 GUIONES = ("interfaz", "recuperacion", "cobro", "apariencia", "errores")
 
 
-def test_graficos_celular_y_desbordes(
-    url_base_temporal, entorno_limpio, monkeypatch, secret_fuerte
-):
-    """Gráficos interactivos, navegación del celular por rol y ausencia de desbordes."""
+def preparar_negocio(url_base_temporal, monkeypatch, secret_fuerte):
+    """Aplicación con un usuario por rol, diez productos y una venta. Devuelve (app, emails)."""
     preparar_cuentas(url_base_temporal, password_admin=PWD, password_empleado=PWD)
     monkeypatch.setenv("APP_ENV", "testing")
     monkeypatch.setenv("SECRET_KEY", secret_fuerte)
@@ -68,7 +66,11 @@ def test_graficos_celular_y_desbordes(
     variante = r.get_json()["data"]["variantes"][0]["id"]
     venta = {"items": [{"variante_id": variante, "cantidad": 1}], "metodo_pago": "efectivo"}
     assert nav.post("/api/v1/ventas", venta).status_code == 201
+    return app, emails
 
+
+def correr_guiones(app, emails, guiones):
+    """Corre a la vez los guiones de tests/js contra la aplicación; falla si falla alguno."""
     servidor = make_server("127.0.0.1", 0, app, threaded=True)
     hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
     hilo.start()
@@ -89,7 +91,7 @@ def test_graficos_celular_y_desbordes(
                 cwd=RAIZ,
                 env=entorno,
             )
-            for guion in GUIONES
+            for guion in guiones
         ]
         salidas = [p.communicate(timeout=150)[0] for p in procesos]
     finally:
@@ -99,3 +101,11 @@ def test_graficos_celular_y_desbordes(
             db.engine.dispose()
     fallas = [s for p, s in zip(procesos, salidas, strict=True) if p.returncode]
     assert not fallas, "\n".join(fallas)
+
+
+def test_graficos_celular_y_desbordes(
+    url_base_temporal, entorno_limpio, monkeypatch, secret_fuerte
+):
+    """Gráficos interactivos, navegación del celular por rol y ausencia de desbordes."""
+    app, emails = preparar_negocio(url_base_temporal, monkeypatch, secret_fuerte)
+    correr_guiones(app, emails, GUIONES)

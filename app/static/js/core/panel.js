@@ -1,6 +1,7 @@
 // Comportamiento común del panel: menú en celular (con teclado y Escape), menú contraído en
 // escritorio, tema claro u oscuro y cierre de sesión.
 import { api } from "./api.js";
+import { olvidarAjenos, olvidarBorradores } from "./borrador.js";
 import { olvidarCache } from "./cache.js";
 import { prepararFiltros } from "./filtros.js";
 import { aviso } from "./ui.js";
@@ -108,7 +109,9 @@ document.getElementById("boton-salir")?.addEventListener("click", async () => {
     }
   }
   olvidarCache();
+  olvidarBorradores();
   location.assign("/login");
 });
 
+olvidarAjenos();
 document.querySelectorAll("form[data-plegable]").forEach(prepararFiltros);

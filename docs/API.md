@@ -75,7 +75,7 @@ Las operaciones que crean o modifican datos exigen el header `Idempotency-Key`
 | `POST /api/v1/productos` | `productos.editar` | Alta con variantes y `stock_inicial` (idempotente) |
 | `PATCH /api/v1/productos/{id}` | `productos.editar` | `nombre`, `descripcion`, `categoria_id`, `activo`, `tiene_variantes: true` |
 | `POST /api/v1/productos/{id}/variantes` | `productos.editar` | Nueva variante (solo productos con variantes) |
-| `GET /api/v1/variantes` | `productos.ver` | Buscador rápido: `q` (obligatorio, hasta 100 caracteres), `con_stock` (`0`, `1`), `limite` (1–50, por defecto 20). Variantes activas de productos activos, cada una con `producto` (`id`, `nombre`, `imagen_url`); costos solo con `productos.ver_costos`. Orden: código exacto, prefijo de SKU, nombre por relevancia |
+| `GET /api/v1/variantes` | `productos.ver` | Buscador rápido: `q` (obligatorio, hasta 100 caracteres), `con_stock` (`0`, `1`), `limite` (1–50, por defecto 20). Variantes activas de productos activos, cada una con `producto` (`id`, `nombre`, `imagen_url`); costos solo con `productos.ver_costos`. Orden: código exacto, prefijo de SKU, nombre por relevancia. Con `ids` (hasta 50, separados por coma) en lugar de `q` devuelve esas variantes |
 | `GET /api/v1/variantes/{id}` | `productos.ver` | Detalle de variante |
 | `PATCH /api/v1/variantes/{id}` | `productos.editar` | `sku`, `codigo_barras`, `atributos`, precios, `stock_minimo`, `activo` |
 | `POST /api/v1/productos/{id}/imagen` | `productos.editar` | `multipart/form-data`, campo `imagen` (JPEG/PNG/WEBP) |

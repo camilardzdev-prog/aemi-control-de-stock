@@ -7,7 +7,7 @@ import { aCentavos, aTexto, errorImporte } from "../core/decimal.js";
 import { abrirDetalle, abrirFormulario, datosDefinicion } from "../core/dialogo.js";
 import { consulta, dinero, fechaHora, h, mostrarErrores, numero, paginacion, PAGOS_AL_CONTADO, puede, tabla, tablaViva } from "../core/formato.js";
 import { cerrarIntencion, conIntencion, crearEnvio, mensajeDeError } from "../core/intenciones.js";
-import { agregarAlCarrito, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
+import { agregarAlCarrito, borradorDeCarga, celdaProducto, celdaSubtotal, controlCantidad, itemDe, resumirCarga, selectorCliente } from "../core/mayorista.js";
 import { selectorVariantes } from "../core/selector.js";
 import { aviso, esperar } from "../core/ui.js";
 
@@ -88,6 +88,8 @@ const envio = crearEnvio({
     ? `Stock insuficiente para reservar: ${error.details.items.map((i) => `${i.sku} (disponible ${i.disponible})`).join(", ")}.`
     : null),
   alCambiar: pintarTotal,
+  borrador: borradorDeCarga({ nombre: "pedido", items, form, vista: () => vista, clientes: () => clientes,
+    revisar: "Los precios y el stock son los de ahora: revisalos antes de confirmar.", alPoner: cotizador.invalidar }),
 });
 
 form.addEventListener("submit", (e) => {
@@ -304,5 +306,6 @@ document.getElementById("filtros").addEventListener("submit", (e) => { e.prevent
 if (registrar) {
   document.getElementById("bloque-nuevo").hidden = false;
   prepararAlta();
+  envio.recuperar();
 }
 cargar();

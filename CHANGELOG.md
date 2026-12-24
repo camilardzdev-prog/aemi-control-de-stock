@@ -25,6 +25,10 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 ### Mensajes y formularios
 - Los errores de los formularios se muestran en español y junto al dato que falló.
 - «1.500» en un importe explica que hay que escribirlo sin el punto de los miles.
+- Si vence la sesión con una venta, un pedido, una compra o un movimiento a medio cargar, al ingresar
+  de nuevo en la misma pestaña se recupera, con los precios y el stock actualizados. Si la operación
+  pudo haberse registrado, no se repite. Se borra al confirmarla, descartarla, cerrar sesión o
+  ingresar con otra cuenta.
 - Recargar o cerrar la página con una venta, un pedido, una compra o un movimiento a medio cargar
   pide confirmación.
 - Al quitar una variante de un producto nuevo, los errores quedan en la variante que corresponde.

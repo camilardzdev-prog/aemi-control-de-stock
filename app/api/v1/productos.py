@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from flask import request
 
 from app.api.decoradores import idempotente
@@ -128,7 +130,18 @@ def variantes_actualizar(payload, session, variante_id: int):
 @requiere_permiso("productos.ver")
 def variantes_buscar():
     """Buscador de ventas y movimientos: variantes con el nombre de su producto, en una
-    sola consulta (código de barras exacto, SKU por prefijo o palabras del nombre)."""
+    sola consulta (código de barras exacto, SKU por prefijo o palabras del nombre).
+
+    Con ``ids`` (separados por coma) devuelve esas, para retomar una carga a medio hacer."""
+    if "ids" in request.args:
+        pedidos = request.args["ids"].split(",")
+        if len(pedidos) > busqueda.LIMITE_MAXIMO or not all(
+            re.fullmatch(r"[1-9][0-9]{0,18}", i) for i in pedidos
+        ):
+            error = f"Hasta {busqueda.LIMITE_MAXIMO} números separados por coma."
+            raise ValidacionError(details={"campos": {"ids": error}})
+        ids = {int(i) for i in pedidos}
+        return ok(busqueda.variantes_por_id(db.session, ids, ver_costos=_ver_costos()))
     texto = (request.args.get("q") or "").strip()
     errores = {}
     if not texto:

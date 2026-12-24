@@ -216,3 +216,17 @@ def test_listado_de_productos_usa_la_misma_busqueda(admin):
         2,
         1,
     )
+
+
+def test_variantes_por_id_para_retomar_una_carga(admin, empleado):
+    def pedir(nav, ids):
+        return nav.get(f"/api/v1/variantes?ids={ids}")
+
+    elegida = admin.get("/api/v1/variantes?q=remera").get_json()["data"][0]
+    r = pedir(empleado, f"{elegida['id']},999999")
+    assert r.status_code == 200
+    (dato,) = r.get_json()["data"]  # la que no existe se omite
+    assert (dato["id"], dato["producto"]) == (elegida["id"], elegida["producto"])
+    assert "precio_compra" not in dato  # sin permiso para ver costos
+    for invalido in ("", "1,", "a", "0", "-1", ",".join(["1"] * 51)):
+        assert pedir(admin, invalido).status_code == 422, invalido
