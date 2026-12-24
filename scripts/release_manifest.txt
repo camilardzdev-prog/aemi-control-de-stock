@@ -9,6 +9,7 @@ docs/*.md
 docs/capturas/*.png
 docs/capturas/venta.gif
 tareas/**
+instalador/**
 alembic.ini
 wsgi.py
 .flaskenv

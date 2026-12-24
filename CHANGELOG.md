@@ -21,6 +21,9 @@ Formato basado en *Keep a Changelog*; versionado semántico.
 - Capturas nuevas, con ventas ficticias de dos meses e ilustraciones hechas para el proyecto.
 
 ### Instalación y entrega
+- Instalador y desinstalador para Windows, en `instalador/`. Crea un MySQL propio, las claves, el
+  arranque automático y el respaldo diario. Se puede repetir, y al desinstalar conserva los datos.
+  Falta probarlo en una computadora limpia (`docs/INSTALADOR.md`).
 - `LICENSE` permite leer, instalar y ejecutar el sistema para evaluarlo. El paquete para un
   negocio exige una licencia comercial.
 - `flask stock verificar` distingue una tabla que falta de una que la cuenta de la aplicación

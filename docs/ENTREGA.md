@@ -10,6 +10,8 @@ instalación quedó completa y es independiente.
 - `requirements.lock`: dependencias de Python con versiones y hashes fijados.
 - `.env.example`: plantilla de configuración, **sin ningún valor real**.
 - Scripts de tareas programadas y de arranque como servicio (`tareas/`).
+- Instalador y desinstalador para Windows (`instalador/`). No incluye Python ni MySQL: los baja de
+  sus editores.
 - Documentación (`docs/`), `README.md`, `CHANGELOG.md`, `VERSION` y `LICENSE`.
 
 ## Qué NO incluye (y no debe incluir)

@@ -88,6 +88,9 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 La verificación del paso 3 avisa que faltan la instalación y el primer respaldo: es lo esperado. La
 [guía completa](docs/INSTALACION.md) incluye Linux y la puesta en marcha de un negocio.
 
+También hay un [instalador para Windows](docs/INSTALADOR.md), que se abre con doble clic. Está probado
+en carpetas aisladas; falta probarlo en una computadora limpia.
+
 ## Pruebas
 
 ```powershell

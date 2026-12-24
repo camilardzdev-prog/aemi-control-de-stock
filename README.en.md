@@ -96,6 +96,9 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 The check in step 3 warns that the installation and the first backup are missing: that is expected. The
 [full guide](docs/INSTALACION.md) (in Spanish) covers Linux and setting up a real shop.
 
+There is also a [Windows installer](docs/INSTALADOR.md) (guide in Spanish), opened with a double click.
+It has been tested in isolated folders, not yet on a clean computer.
+
 ## Tests
 
 ```powershell

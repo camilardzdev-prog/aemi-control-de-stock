@@ -4,6 +4,9 @@
 > servicio (arranque automático, tareas programadas y HTTPS) está en `SERVICIO.md`, y la
 > lista de control de la entrega en `ENTREGA.md`.
 
+En Windows, el **instalador** hace estos pasos solo: ver `INSTALADOR.md`. Esta guía sirve para Linux,
+para usar un MySQL existente o para hacerlo a mano.
+
 ## Requisitos
 
 - Python 3.12

@@ -43,6 +43,30 @@ powershell -ExecutionPolicy Bypass -File devtools\crear_usuarios_mysql.ps1 -Paso
 - `flask stock instalar` pide los datos del negocio y del primer administrador, y se niega
   si el sistema ya está instalado.
 
+## Instalador de Windows
+
+Está en `instalador/` y la guía para quien lo usa es `docs/INSTALADOR.md`. Por qué es un guion:
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Guion guiado, con programas oficiales** | Se lee y se prueba completo. No redistribuye MySQL. winget baja cada programa del editor y [compara su SHA-256](https://learn.microsoft.com/en-us/windows/package-manager/winget/hash) | Muestra una consola |
+| Instalador empaquetado (`.exe` o `.msi`) | Aspecto conocido | Suma una herramienta y firma digital. [Sin firma, cada versión empieza sin reputación](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) y Windows advierte |
+| Contenedores | Entorno repetible | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) pide WSL 2, virtualización y 8 GB de memoria. Es otro programa para mantener en el comercio |
+
+El MySQL es propio, y no el que ya exista, para no pedir su clave de administración ni cambiar su
+configuración.
+
+**Probarlo** sin tocar ninguna instalación (otra carpeta, otros puertos, sin servicio ni tareas):
+
+```powershell
+$env:STOCK_PROBAR_INSTALADOR = "1"; .\.venv\Scripts\python.exe -m pytest tests\mysql\test_instalador_db.py
+```
+
+**Pendiente antes de entregarlo:** una prueba en una máquina virtual limpia, con reinicio incluido.
+Además, [Python 3.12.10 es la última versión 3.12 con instalador](https://www.python.org/downloads/release/python-31212/):
+las correcciones de seguridad posteriores salen solo como código fuente. Conviene pasar el sistema a
+una versión de Python con instaladores vigentes.
+
 ## Armar el paquete de entrega (lo hace el titular, no el comprador)
 
 1. Reemplazá `LICENSE`, que solo permite leer el código, por la licencia comercial definitiva.
