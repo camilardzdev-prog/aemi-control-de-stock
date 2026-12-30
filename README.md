@@ -2,39 +2,23 @@
 
 **Español** · [English](README.en.md)
 
-Sistema web de stock, ventas y cuentas corrientes para comercios chicos y medianos. Se instala en
-el equipo del negocio, con su propia base de datos.
+La idea de Aemi surgió al ver cómo se organizan los comercios de mi zona. Quería que al registrar una venta quedara claro cuánto stock salió, quién hizo el movimiento y cuánto quedó pendiente si el cliente compró a cuenta.
 
-> **Proyecto de portafolio.** Los datos y las capturas son ficticios, y todavía no se usa en un
-> negocio real. Se puede leer, instalar y probar para evaluarlo; cualquier otro uso requiere
-> autorización ([LICENSE](LICENSE)).
+Desarrollé el sistema con Python, Flask y MySQL. Se instala en el equipo del negocio y se puede usar desde el celular en la misma red.
+
+[Ver la presentación](https://camilardzdev-prog.github.io/aemi-control-de-stock/) · [Casos técnicos](docs/CASOS.md) · [Instalación](#instalación)
+
+> Es un proyecto de portfolio con datos ficticios. Todavía no se usa en un comercio real. Podés leerlo, instalarlo y probarlo para evaluarlo. Cualquier otro uso requiere [autorización](LICENSE).
 
 ![Recorrido de una venta: el stock del producto, la búsqueda, el carrito con el total, la confirmación y el stock actualizado](docs/capturas/venta.gif)
 
-## El problema
+## Qué pasa al confirmar una venta
 
-Cuando el stock se lleva en una planilla, el número no coincide con el estante, no se sabe quién lo
-cambió y las ventas a crédito se anotan aparte. Acá:
+El servidor calcula el precio según la lista del cliente, la cantidad y la presentación. Si el total cambió desde que se armó el carrito, pide confirmación antes de guardar. Si se corta la conexión después de guardar, podés reintentar con la misma clave y recuperar la venta original.
 
-- Cada unidad entra o sale con un movimiento que no se puede editar ni borrar.
-- El conteo físico ajusta el stock a lo que hay en el estante. Si algo se vendió mientras tanto, pide
-  contarlo de nuevo.
-- Se vende al público y por mayor: listas de precios por cantidad, bultos, pedidos con reserva y
-  cuenta corriente con límite de crédito.
-- Cada rol ve solo lo que necesita. Los costos y márgenes requieren permiso.
-- Los informes muestran qué se vende, cuánto deja y qué hay que reponer.
+Cada entrada o salida queda registrada en un movimiento que no se edita ni se borra. Si alguien vende una unidad mientras otra persona hace el conteo físico, el sistema pide volver a contar ese producto antes de ajustar el saldo.
 
-La [presentación](docs/PRESENTACION.md) recorre las tareas, los roles y las decisiones técnicas.
-
-## Mi rol
-
-Donde vivo, muchos negocios necesitan un sistema de gestión seguro. De ahí salió la idea: que un comercio o un mayorista pueda llevar el stock, las ventas, los pedidos y las cuentas de sus clientes en un solo lugar.
-
-Yo definí qué tenía que hacer y qué iba primero. Para mí lo más importante era que una venta no se cobrara dos veces, que el stock siempre cerrara y que los respaldos sirvieran de verdad. Después me enfoqué en que fuera cómodo de usar, sobre todo para vender desde el celular.
-
-Probándolo encontré un error que las pruebas no detectaban: si se cortaba la conexión, el botón "Reintentar" recuperaba el gráfico, pero el resto del panel seguía con error. Ahora un solo reintento recupera todo.
-
-Busco trabajo como desarrolladora full stack junior, y este proyecto muestra cómo trabajo y cómo resuelvo problemas. Si tenés poco tiempo, empezá por los [casos resueltos](docs/CASOS.md) y después mirá la pantalla de Ventas.
+Para las ventas mayoristas también se pueden reservar unidades y fijar un límite de crédito. Los permisos de cada rol determinan quién puede consultar costos y márgenes. En el [recorrido del sistema](docs/PRESENTACION.md) se ven los distintos perfiles.
 
 ## Tecnologías
 
@@ -49,18 +33,11 @@ Busco trabajo como desarrolladora full stack junior, y este proyecto muestra có
 En [ARQUITECTURA](docs/ARQUITECTURA.md) están las capas, las carpetas y un archivo de ejemplo por
 tecnología. Los endpoints están en [API](docs/API.md).
 
-## Cuatro problemas resueltos
+## Una consulta que valía la pena revisar
 
-1. **Una venta repetida tras un corte de red.** Cada operación lleva una clave: reintentar devuelve
-   la venta original.
-2. **Vender, cobrar y anular a la vez se bloqueaban entre sí.** Las tres toman los datos en el
-   mismo orden.
-3. **El informe de un día recorría toda la historia.** Filtrar antes de agrupar lo bajó de 195 a
-   1 ms, con 60.000 ventas de prueba.
-4. **Un respaldo incompleto se daba por bueno.** Ahora se comprueba su contenido y se ensaya la
-   restauración.
+Para mostrar las ventas de un solo día, el informe agrupaba todo el historial. Cambié el orden de la consulta para filtrar primero por fecha. Con 60.000 ventas ficticias en MySQL 8.4, la mediana de 15 ejecuciones pasó de 195 a 1,1 ms.
 
-[CASOS](docs/CASOS.md) explica la causa, el costo de cada solución y cómo se comprobó.
+En [Casos técnicos](docs/CASOS.md) dejé la medición y otros ejemplos, como el orden de los bloqueos al vender y anular, y la verificación de los respaldos mediante una restauración.
 
 ## Instalación
 
@@ -120,7 +97,7 @@ npm ci --ignore-scripts
 npm run lint
 ```
 
-mypy revisa por ahora los módulos de ventas y stock. npm se usa solo para ESLint.
+mypy revisa ventas, stock y filtros. Uso npm para ejecutar ESLint.
 
 ## Límites
 
@@ -137,8 +114,6 @@ Todos los derechos reservados. Se puede leer, instalar y ejecutar para evaluarlo
 [LICENSE](LICENSE).
 
 ## Próximas mejoras
-
-Todavía no están hechas:
 
 - Interfaz en español e inglés, con selector de idioma. Hoy está solo en español.
 - Pruebas de navegador y medición de cobertura en GitHub Actions.

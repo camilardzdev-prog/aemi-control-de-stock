@@ -2,47 +2,23 @@
 
 [Español](README.md) · **English**
 
-Web system for stock, sales and customer credit, made for small and medium shops. It is installed
-on the shop's own computer, with its own database.
+I built Aemi for the kind of small shops I see in my area. I wanted a sale to answer three questions in one place. What left the shelf? Who recorded it? How much does the customer still owe?
 
-> **Portfolio project.** The data and screenshots are fictitious, and no real business uses it yet.
-> You may read, install and try it to evaluate it; any other use requires permission
-> ([LICENSE](LICENSE)). The interface and the rest of the documentation are in Spanish.
+The app runs on the shop's computer with Flask and MySQL. Staff can use it from a phone on the same local network. The interface is in Spanish.
+
+[Project walkthrough](https://camilardzdev-prog.github.io/aemi-control-de-stock/) · [Case studies](docs/CASOS.en.md) · [Installation](#installation)
+
+> This portfolio project uses fictional data. It hasn't been deployed in a real shop. You may read, install and run it for evaluation. Other uses require [permission](LICENSE).
 
 ![A sale step by step: the product's stock, the search, the cart with the total, the confirmation and the updated stock](docs/capturas/venta.gif)
 
-## The problem
+## What happens at checkout
 
-When stock lives in a spreadsheet, the number does not match the shelf, nobody knows who changed it,
-and credit sales are written down somewhere else. Here:
+The server calculates prices from the customer's price list, quantity and pack size. If the total has changed since the cashier filled the cart, the app asks for confirmation. If the connection drops after the sale is saved, retrying with the same key returns the original sale.
 
-- Every unit comes in or goes out through a movement that cannot be edited or deleted.
-- A physical count adjusts the stock to what is on the shelf. If something was sold in the meantime, it
-  asks to count it again.
-- It handles retail and wholesale: price lists by quantity, packs, orders with reserved stock, and
-  customer accounts with a credit limit.
-- Each role sees only what it needs. Costs and margins require permission.
-- Reports show what sells, how much it earns and what to restock.
+Stock movements are permanent. If someone sells an item during a physical count, the app asks for a recount before adjusting that item's balance.
 
-The [presentation](docs/PRESENTACION.md) (in Spanish) covers the tasks, the roles and the technical
-decisions.
-
-## My role
-
-Where I live, many businesses need a secure management system. That is where the idea came from: a
-shop or a wholesaler should be able to manage stock, sales, orders and customer accounts in one place.
-
-I defined what it had to do and what came first. What mattered most to me was that a sale was never
-charged twice, that the stock always added up and that the backups really worked. Then I focused on
-making it comfortable to use, especially for selling from a phone.
-
-While trying it out I found a bug the tests did not catch: if the connection dropped, the "Retry"
-button brought back the chart, but the rest of the dashboard still showed an error. Now a single retry
-recovers everything.
-
-I am looking for a junior full stack developer job, and this project shows how I work and how I solve
-problems. If you are short on time, start with the [solved cases](docs/CASOS.en.md) and then look at
-the Sales screen.
+Wholesale orders support stock reservations and customer credit limits. Roles determine who can see costs and margins. The [walkthrough](docs/PRESENTACION.md) covers each role in Spanish.
 
 ## Technologies
 
@@ -57,18 +33,11 @@ the Sales screen.
 [ARQUITECTURA](docs/ARQUITECTURA.md) describes the layers, the folders and a sample file for each
 technology. The endpoints are in [API](docs/API.md). Both are in Spanish.
 
-## Four solved problems
+## Speeding up the daily report
 
-1. **A sale repeated after a network failure.** Each operation carries a key: retrying returns the
-   original sale.
-2. **Selling, collecting and cancelling at the same time blocked each other.** All three now take the
-   data in the same order.
-3. **A one-day report scanned the whole history.** Filtering before grouping took it from 195 to
-   1 ms, with 60,000 test sales.
-4. **An incomplete backup was accepted as good.** Its content is now checked and the restore is
-   rehearsed.
+The report grouped the entire sales history even when I only needed a single day. Filtering by date first brought the median query time from 195 ms to 1.1 ms across 15 runs with 60,000 simulated sales on MySQL 8.4.
 
-[CASES](docs/CASOS.en.md) explains the cause, the cost of each solution and how it was checked.
+The [case studies](docs/CASOS.en.md) include the benchmark, how I handled lock ordering for concurrent sales and cancellations, and how to check a backup by restoring it.
 
 ## Installation
 
@@ -128,7 +97,7 @@ npm ci --ignore-scripts
 npm run lint
 ```
 
-For now mypy checks the sales and stock modules. npm is only used for ESLint.
+mypy checks the sales, stock and filter modules. npm is only used for ESLint.
 
 ## Limits
 
@@ -144,8 +113,6 @@ To report a vulnerability: [SECURITY](SECURITY.md).
 All rights reserved. You may read, install and run it to evaluate it. See [LICENSE](LICENSE).
 
 ## Roadmap
-
-Not done yet:
 
 - Interface in Spanish and English, with a language selector. Today it is only in Spanish.
 - Browser tests and coverage measurement in GitHub Actions.

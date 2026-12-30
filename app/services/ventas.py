@@ -323,7 +323,7 @@ def anular_venta(session: Session, venta_id: int, motivo: str, *, usuario_id: in
     return venta
 
 
-# ------------------------------------------------------------------ consultas
+# Consultas
 ORDEN = {"fecha": Venta.fecha, "numero": Venta.numero, "total": Venta.total}
 
 
@@ -356,7 +356,7 @@ def consulta(filtros: Filtros, *, orden: list[ColumnElement[Any]]) -> Select[Ven
     return filtros.periodo.filtrar(ventas, Venta.fecha).order_by(*orden, Venta.id.desc())
 
 
-# ------------------------------------------------------------------ serialización
+# Serialización
 def _cliente_resumen(session: Session, cliente_id: int | None) -> dict | None:
     if cliente_id is None:
         return None

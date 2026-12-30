@@ -59,7 +59,7 @@ class ItemMovimiento(TypedDict):
     cantidad: int
 
 
-# ------------------------------------------------------------------ primitivas
+# Primitivas
 def bloquear_variante(session: Session, variante_id: int) -> Variante:
     variante = session.execute(
         select(Variante)
@@ -141,7 +141,7 @@ def _clave_movimiento(clave_operacion: str, usuario_id: int, variante_id: int) -
     return f"manual:{resumen}:{variante_id}"
 
 
-# ------------------------------------------------------------------ operaciones manuales
+# Operaciones manuales
 def registrar_lote(
     session: Session,
     *,
@@ -344,7 +344,7 @@ def registrar_conteos(
     return resultado
 
 
-# ------------------------------------------------------------------ consultas
+# Consultas
 def zona_horaria_negocio(session: Session) -> ZoneInfo:
     config = session.get(Configuracion, "regional")
     nombre = (config.valor or {}).get("zona_horaria") if config else None
